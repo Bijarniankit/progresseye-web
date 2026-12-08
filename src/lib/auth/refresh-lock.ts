@@ -13,12 +13,14 @@ export interface SharedRefreshResult {
 
 type RefreshChannelMessage =
   | { type: "refresh_success"; payload: SharedRefreshResult }
+  | { type: "request_recent_refresh" }
   | { type: "session_loss" }
   | { type: "logout" };
 
 const LOCK_NAME = "pe_auth_refresh";
 const CHANNEL_NAME = "pe_auth_refresh";
 const SHARED_RESULT_WINDOW_MS = 2500;
+const CHANNEL_QUERY_TIMEOUT_MS = 40;
 
 let inFlightRefresh: Promise<SharedRefreshResult | null> | null = null;
 let lastSharedRefresh: SharedRefreshResult | null = null;
@@ -36,6 +38,16 @@ function getBroadcastChannel(): BroadcastChannel | null {
       if (!msg || typeof msg !== "object") return;
       if (msg.type === "refresh_success") {
         lastSharedRefresh = msg.payload;
+      } else if (msg.type === "request_recent_refresh") {
+        if (
+          lastSharedRefresh &&
+          Date.now() - lastSharedRefresh.receivedAt < SHARED_RESULT_WINDOW_MS
+        ) {
+          channelInstance?.postMessage({
+            type: "refresh_success",
+            payload: lastSharedRefresh,
+          } satisfies RefreshChannelMessage);
+        }
       } else if (msg.type === "session_loss" || msg.type === "logout") {
         lastSharedRefresh = null;
         onExternalSessionLoss?.();
@@ -43,6 +55,40 @@ function getBroadcastChannel(): BroadcastChannel | null {
     };
   }
   return channelInstance;
+}
+
+async function queryRecentRefreshFromPeers(
+  channel: BroadcastChannel,
+): Promise<SharedRefreshResult | null> {
+  if (lastSharedRefresh && Date.now() - lastSharedRefresh.receivedAt < SHARED_RESULT_WINDOW_MS) {
+    return lastSharedRefresh;
+  }
+
+  return new Promise<SharedRefreshResult | null>((resolve) => {
+    let settled = false;
+    const prevHandler = channel.onmessage;
+    const finish = (result: SharedRefreshResult | null) => {
+      if (settled) return;
+      settled = true;
+      channel.onmessage = prevHandler;
+      resolve(result);
+    };
+
+    const timer = setTimeout(() => finish(null), CHANNEL_QUERY_TIMEOUT_MS);
+    channel.onmessage = (event: MessageEvent<RefreshChannelMessage>) => {
+      prevHandler?.call(channel, event);
+      const msg = event.data;
+      if (
+        msg?.type === "refresh_success" &&
+        Date.now() - msg.payload.receivedAt < SHARED_RESULT_WINDOW_MS
+      ) {
+        clearTimeout(timer);
+        finish(msg.payload);
+      }
+    };
+
+    channel.postMessage({ type: "request_recent_refresh" } satisfies RefreshChannelMessage);
+  });
 }
 
 export function registerExternalSessionLossHandler(handler: (() => void) | null): void {
@@ -87,12 +133,11 @@ export async function coordinatedRefresh(
 
     if (hasWebLocks && channel) {
       return navigator.locks.request(LOCK_NAME, async () => {
-        // Re-check after acquiring the lock: another tab may have just refreshed
-        if (
-          lastSharedRefresh &&
-          Date.now() - lastSharedRefresh.receivedAt < SHARED_RESULT_WINDOW_MS
-        ) {
-          return lastSharedRefresh;
+        // Re-check after acquiring the lock (and query peers in case this tab just reloaded)
+        const recent = await queryRecentRefreshFromPeers(channel);
+        if (recent) {
+          lastSharedRefresh = recent;
+          return recent;
         }
 
         const result = await performRefresh();
