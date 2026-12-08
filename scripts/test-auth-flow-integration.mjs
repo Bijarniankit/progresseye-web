@@ -29,7 +29,7 @@ function generateTotp(secretBase32, timeStepSeconds = 30) {
   const counter = Math.floor(Date.now() / 1000 / timeStepSeconds);
   const msg = Buffer.alloc(8);
   msg.writeBigUInt64BE(BigInt(counter));
-  const hmac = crypto.createHmac("sha1", base32ToBuffer(secretBase32)).digest();
+  const hmac = crypto.createHmac("sha1", base32ToBuffer(secretBase32)).update(msg).digest();
   const offset = hmac[hmac.length - 1] & 0x0f;
   const code =
     ((hmac[offset] & 0x7f) << 24) |

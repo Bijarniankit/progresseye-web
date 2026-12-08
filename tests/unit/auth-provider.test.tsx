@@ -35,7 +35,7 @@ describe("AuthProvider & refresh-lock", () => {
 
     const { getByTestId } = render(
       <React.StrictMode>
-        <AuthProvider>
+        <AuthProvider autoRefresh>
           <AuthStatusProbe />
         </AuthProvider>
       </React.StrictMode>,

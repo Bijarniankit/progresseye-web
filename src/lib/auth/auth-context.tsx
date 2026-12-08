@@ -17,6 +17,7 @@ import {
   registerExternalSessionLossHandler,
   type SharedRefreshResult,
 } from "@/lib/auth/refresh-lock";
+import { TENANT_SLUG_COOKIE } from "@/lib/auth/tenant-slug";
 
 export interface AuthUser {
   id: string;
@@ -103,7 +104,28 @@ export function normalizeLoginOutcome(dto: LoginResponseDto): LoginOutcome {
   };
 }
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+function shouldAutoRefreshSession(): boolean {
+  if (typeof window === "undefined") return false;
+  const pathname = window.location.pathname;
+  if (
+    pathname.startsWith("/app") ||
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/platform")
+  ) {
+    return true;
+  }
+  return document.cookie
+    .split(";")
+    .some((cookie) => cookie.trim().startsWith(`${TENANT_SLUG_COOKIE}=`));
+}
+
+export function AuthProvider({
+  children,
+  autoRefresh,
+}: {
+  children: React.ReactNode;
+  autoRefresh?: boolean;
+}) {
   const [status, setStatus] = React.useState<AuthStatus>("loading");
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [accessToken, setAccessToken] = React.useState<string | null>(null);
@@ -216,13 +238,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     registerExternalSessionLossHandler(clearAuth);
 
-    void refreshSession();
+    const runInitialRefresh = autoRefresh ?? shouldAutoRefreshSession();
+    if (runInitialRefresh) {
+      void refreshSession();
+    } else {
+      setStatus("unauthenticated");
+    }
 
     return () => {
       configureApiAuthHooks({ onRefresh: null, onSessionLoss: null });
       registerExternalSessionLossHandler(null);
     };
-  }, [clearAuth, refreshSession]);
+  }, [autoRefresh, clearAuth, refreshSession]);
 
   const value = React.useMemo<AuthContextValue>(
     () => ({
