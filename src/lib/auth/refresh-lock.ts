@@ -1,13 +1,6 @@
 export interface SharedRefreshResult {
   accessToken: string;
   expiresIn: number;
-  user: {
-    id: string;
-    email: string;
-    firstName: string;
-    lastName: string;
-    roles: string[];
-  } | null;
   receivedAt: number;
 }
 
@@ -113,7 +106,7 @@ export function resetRefreshLockStateForTests(): void {
 
 /**
  * Serializes refresh across tabs via Web Locks (`navigator.locks`) and
- * reuses recent results broadcast over `BroadcastChannel`.
+ * reuses recent results (accessToken + expiresIn only) broadcast over `BroadcastChannel`.
  * No `localStorage` or `storage`-event fallback.
  * Falls back to per-tab single-flight when Web Locks or BroadcastChannel is missing.
  */

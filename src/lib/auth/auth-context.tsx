@@ -132,13 +132,23 @@ export function AuthProvider({
   const [pendingState, setPendingState] = React.useState<PendingAuthState | null>(null);
   const authGenerationRef = React.useRef(0);
 
-  const clearAuth = React.useCallback(() => {
+  const clearAuth = React.useCallback((options?: { redirectToLogin?: boolean }) => {
     authGenerationRef.current += 1;
     setInMemoryAccessToken(null);
     setAccessToken(null);
     setUser(null);
     setPendingState(null);
     setStatus("unauthenticated");
+
+    if (
+      options?.redirectToLogin &&
+      typeof window !== "undefined" &&
+      (window.location.pathname.startsWith("/app") ||
+        window.location.pathname.startsWith("/dashboard") ||
+        window.location.pathname.startsWith("/platform"))
+    ) {
+      window.location.assign("/login");
+    }
   }, []);
 
   const refreshSession = React.useCallback(async (): Promise<string | null> => {
@@ -148,24 +158,9 @@ export function AuthProvider({
         try {
           const dto = await authControllerRefresh({});
           if (!dto.accessToken) return null;
-          setInMemoryAccessToken(dto.accessToken);
-          const me = await customFetchInstance<Partial<AuthUser>>({
-            url: "/api/v1/auth/me",
-            method: "GET",
-          }).catch(() => null);
           return {
             accessToken: dto.accessToken,
             expiresIn: dto.expiresIn,
-            user:
-              me?.id && me.email
-                ? {
-                    id: me.id,
-                    email: me.email,
-                    firstName: me.firstName ?? "",
-                    lastName: me.lastName ?? "",
-                    roles: Array.isArray(me.roles) ? me.roles : [],
-                  }
-                : null,
             receivedAt: Date.now(),
           };
         } catch {
@@ -178,19 +173,36 @@ export function AuthProvider({
       }
 
       if (!result) {
-        clearAuth();
+        clearAuth({ redirectToLogin: true });
         return null;
       }
 
       setInMemoryAccessToken(result.accessToken);
       setAccessToken(result.accessToken);
-      setUser(result.user);
+      const me = await customFetchInstance<Partial<AuthUser>>({
+        url: "/api/v1/auth/me",
+        method: "GET",
+      }).catch(() => null);
+      if (startGen !== authGenerationRef.current) {
+        return null;
+      }
+      setUser(
+        me?.id && me.email
+          ? {
+              id: me.id,
+              email: me.email,
+              firstName: me.firstName ?? "",
+              lastName: me.lastName ?? "",
+              roles: Array.isArray(me.roles) ? me.roles : [],
+            }
+          : null,
+      );
       setPendingState(null);
       setStatus("authenticated");
       return result.accessToken;
     } catch {
       if (startGen === authGenerationRef.current) {
-        clearAuth();
+        clearAuth({ redirectToLogin: true });
       }
       return null;
     }
@@ -232,11 +244,12 @@ export function AuthProvider({
   }, [clearAuth]);
 
   React.useEffect(() => {
+    const handleSessionLoss = () => clearAuth({ redirectToLogin: true });
     configureApiAuthHooks({
       onRefresh: refreshSession,
-      onSessionLoss: clearAuth,
+      onSessionLoss: handleSessionLoss,
     });
-    registerExternalSessionLossHandler(clearAuth);
+    registerExternalSessionLossHandler(handleSessionLoss);
 
     const runInitialRefresh = autoRefresh ?? shouldAutoRefreshSession();
     if (runInitialRefresh) {

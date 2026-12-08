@@ -101,13 +101,6 @@ describe("AuthProvider & refresh-lock", () => {
     const performSuccess = vi.fn().mockResolvedValueOnce({
       accessToken: "recovered-token",
       expiresIn: 900,
-      user: {
-        id: "u-1",
-        email: "teacher@greenwood.com",
-        firstName: "Alice",
-        lastName: "Smith",
-        roles: ["teacher"],
-      },
       receivedAt: Date.now(),
     });
 
@@ -116,5 +109,29 @@ describe("AuthProvider & refresh-lock", () => {
 
     expect(recovered?.accessToken).toBe("recovered-token");
     expect(performSuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it("negative control: without Web Locks and BroadcastChannel, two separate refresh cycles execute two rotations (whereas BroadcastChannel reuses one)", async () => {
+    const originalLocks = navigator.locks;
+    const originalBc = globalThis.BroadcastChannel;
+
+    // 1. Negative control: disable Web Locks & BroadcastChannel
+    Object.defineProperty(navigator, "locks", { value: undefined, configurable: true });
+    // @ts-expect-error test override
+    globalThis.BroadcastChannel = undefined;
+
+    const uncoordinatedPerform = vi
+      .fn()
+      .mockResolvedValueOnce({ accessToken: "t1", expiresIn: 900, receivedAt: Date.now() })
+      .mockResolvedValueOnce({ accessToken: "t2", expiresIn: 900, receivedAt: Date.now() });
+
+    const r1 = await coordinatedRefresh(uncoordinatedPerform);
+    const r2 = await coordinatedRefresh(uncoordinatedPerform);
+    expect(r1?.accessToken).toBe("t1");
+    expect(r2?.accessToken).toBe("t2");
+    expect(uncoordinatedPerform).toHaveBeenCalledTimes(2);
+
+    Object.defineProperty(navigator, "locks", { value: originalLocks, configurable: true });
+    globalThis.BroadcastChannel = originalBc;
   });
 });
