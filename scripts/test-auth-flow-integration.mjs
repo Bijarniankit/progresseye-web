@@ -189,23 +189,25 @@ async function main() {
   const page = await context.newPage();
 
   try {
-    let loginSetCookieHeader = "";
-    page.on("response", (res) => {
-      if (res.url().includes("/api/v1/auth/login") && res.request().method() === "POST") {
-        loginSetCookieHeader = res.headers()["set-cookie"] || "";
-      }
-    });
-
     await page.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
     await page.getByLabel("School Identifier").fill(schoolSlug);
     await page.getByLabel("Email Address").fill(teacherEmail);
     await page.getByLabel("Password").fill(teacherPassword);
+
+    const loginResPromise = page.waitForResponse(
+      (res) => res.url().includes("/api/v1/auth/login") && res.request().method() === "POST",
+    );
     await page.getByRole("button", { name: "Sign In" }).click();
+    const loginRes = await loginResPromise;
+    const loginSetCookieHeader = (await loginRes.headerValue("set-cookie")) || "";
 
     await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
 
     // Assert Set-Cookie flags through Next.js /api/* rewrite (APP_ENV=test -> Secure omitted)
-    assert(loginSetCookieHeader.includes("pe_refresh_token="), "Missing pe_refresh_token cookie");
+    assert(
+      loginSetCookieHeader.includes("pe_refresh_token="),
+      `Missing pe_refresh_token cookie in Set-Cookie header: ${loginSetCookieHeader}`,
+    );
     assert(/HttpOnly/i.test(loginSetCookieHeader), "Missing HttpOnly flag");
     assert(/SameSite=Lax/i.test(loginSetCookieHeader), "Missing SameSite=Lax flag");
     assert(/Path=\/api\/v1\/auth/i.test(loginSetCookieHeader), "Missing Path=/api/v1/auth");
@@ -213,6 +215,14 @@ async function main() {
       !/;\s*Secure\b/i.test(loginSetCookieHeader),
       "Secure must be omitted under CI APP_ENV=test",
     );
+
+    const cookies = await context.cookies(`${WEB_URL}/api/v1/auth`);
+    const refreshCookie = cookies.find((c) => c.name === "pe_refresh_token");
+    assert(refreshCookie, "pe_refresh_token must be stored in browser cookie jar");
+    assert.equal(refreshCookie.httpOnly, true);
+    assert.equal(refreshCookie.sameSite, "Lax");
+    assert.equal(refreshCookie.path, "/api/v1/auth");
+    assert.equal(refreshCookie.secure, false);
 
     // Reload -> single refresh restores session
     await page.reload({ waitUntil: "networkidle" });
