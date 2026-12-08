@@ -187,6 +187,1188 @@
         "summary": "Subscribe to product updates",
         "tags": ["Public"]
       }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials"
+          }
+        },
+        "summary": "Authenticate with school slug and credentials",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired token"
+          }
+        },
+        "summary": "Rotate refresh token and obtain new access token",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Terminate current session",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/logout-all": {
+      "post": {
+        "operationId": "AuthController_logoutAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Terminate all active sessions for current user",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "operationId": "AuthController_getSessions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionListDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List active sessions for current user",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/sessions/{id}": {
+      "delete": {
+        "operationId": "AuthController_revokeSession",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke a specific active session",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "operationId": "AuthController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change current user password and revoke all other active sessions",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "AuthController_getMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get profile of currently authenticated user",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/password-strength": {
+      "post": {
+        "operationId": "AuthController_passwordStrength",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordStrengthDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Evaluate password strength and return feedback",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/first-login-password": {
+      "post": {
+        "operationId": "AuthController_firstLoginPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirstLoginPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Forced password change upon first login",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/invites/join": {
+      "post": {
+        "operationId": "AuthController_joinInvite",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinInviteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Invitation accepted, account created"
+          },
+          "400": {
+            "description": "Invalid or expired invitation token, or weak password"
+          },
+          "429": {
+            "description": "Rate limit exceeded"
+          }
+        },
+        "summary": "Accept invitation and create account",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "operationId": "AuthController_forgotPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericMessageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Request password reset email link",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "operationId": "AuthController_resetPassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericMessageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reset password using single-use compound token",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/verify-email": {
+      "post": {
+        "operationId": "AuthController_verifyEmail",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericMessageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Verify email using compound token",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/verify-email/resend": {
+      "post": {
+        "operationId": "AuthController_resendVerification",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendVerificationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericMessageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Resend email verification link",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/2fa/setup": {
+      "post": {
+        "operationId": "AuthController_setup2Fa",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorSetupResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Initialize TOTP two-factor setup and obtain secret URI",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/2fa/enable": {
+      "post": {
+        "operationId": "AuthController_enable2Fa",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Enable2FaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorEnableResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid code or setup not initiated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Verify first code to activate 2FA and receive recovery codes",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/2fa/verify": {
+      "post": {
+        "operationId": "AuthController_verify2Fa",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpVerifyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials"
+          },
+          "503": {
+            "description": "Authentication service temporarily unavailable"
+          }
+        },
+        "summary": "Complete login with 6-digit TOTP code and temporary token",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/2fa/recovery": {
+      "post": {
+        "operationId": "AuthController_verifyRecoveryCode",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoveryCodeVerifyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials"
+          }
+        },
+        "summary": "Complete login using single-use recovery code and temporary token",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/2fa/disable": {
+      "post": {
+        "operationId": "AuthController_disable2Fa",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Disable2FaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericMessageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Disable two-factor authentication",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/2fa/recovery/regenerate": {
+      "post": {
+        "operationId": "AuthController_regenerateRecoveryCodes",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegenerateRecoveryCodesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorEnableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Regenerate single-use recovery codes and revoke older codes",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/auth/sms/send-otp": {
+      "post": {
+        "operationId": "AuthController_sendSmsOtp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SmsOtpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenericMessageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Request one-time SMS verification code (stub)",
+        "tags": ["Authentication & Sessions"]
+      }
+    },
+    "/api/v1/identity/features": {
+      "get": {
+        "operationId": "RoleController_getSchoolFeatures",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "School feature flags"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List enabled feature flags for the current school tenant",
+        "tags": ["Identity & Roles"]
+      }
+    },
+    "/api/v1/identity/features/enabled": {
+      "get": {
+        "operationId": "RoleController_getEnabledSchoolFeatures",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Enabled feature keys",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnabledFeaturesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List enabled feature keys for the current school tenant",
+        "tags": ["Identity & Roles"]
+      }
+    },
+    "/api/v1/identity/permissions": {
+      "get": {
+        "operationId": "RoleController_listPermissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Permissions catalog"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List all global system permissions",
+        "tags": ["Identity & Roles"]
+      }
+    },
+    "/api/v1/identity/roles": {
+      "get": {
+        "operationId": "RoleController_getRoles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List of roles"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List all roles for the current school tenant",
+        "tags": ["Identity & Roles"]
+      },
+      "post": {
+        "operationId": "RoleController_createRole",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Role created"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a custom role with anti-escalation validation",
+        "tags": ["Identity & Roles"]
+      }
+    },
+    "/api/v1/identity/roles/{id}": {
+      "get": {
+        "operationId": "RoleController_getRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Role details"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get role details with assigned permissions",
+        "tags": ["Identity & Roles"]
+      },
+      "put": {
+        "operationId": "RoleController_updateRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Role updated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a custom role",
+        "tags": ["Identity & Roles"]
+      },
+      "delete": {
+        "operationId": "RoleController_deleteRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Role deleted"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete a custom role",
+        "tags": ["Identity & Roles"]
+      }
+    },
+    "/api/v1/identity/roles/{id}/clone": {
+      "post": {
+        "operationId": "RoleController_cloneRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Role cloned"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Clone an existing role into a custom role",
+        "tags": ["Identity & Roles"]
+      }
+    },
+    "/api/v1/identity/roles/assign": {
+      "post": {
+        "operationId": "RoleController_assignRole",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Role assigned"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Assign a role to a user",
+        "tags": ["Identity & Roles"]
+      }
+    },
+    "/api/v1/identity/roles/unassign": {
+      "post": {
+        "operationId": "RoleController_unassignRole",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Role unassigned"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unassign a role from a user",
+        "tags": ["Identity & Roles"]
+      }
+    },
+    "/api/v1/identity/users/{id}/deactivate": {
+      "post": {
+        "operationId": "RoleController_deactivateUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User deactivated"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Deactivate a user with last-admin lockout protection",
+        "tags": ["Identity & Roles"]
+      }
+    },
+    "/api/v1/identity/users/me/effective-permissions": {
+      "get": {
+        "operationId": "RoleController_getEffectivePermissionsForMe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Effective permissions and role slugs"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get effective permissions and roles for current authenticated user",
+        "tags": ["Identity & Roles"]
+      }
+    },
+    "/api/v1/identity/invites": {
+      "post": {
+        "operationId": "RoleController_createStaffInvite",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Function"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Invitation created and dispatched"
+          },
+          "400": {
+            "description": "Validation error"
+          },
+          "403": {
+            "description": "Forbidden: insufficient permissions or forbidden role"
+          },
+          "404": {
+            "description": "Role or school not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create and dispatch onboarding invite for a staff member",
+        "tags": ["Identity & Roles"]
+      }
+    },
+    "/api/v1/platform/auth/login": {
+      "post": {
+        "operationId": "PlatformAuthController_login",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "2FA challenge or setup challenge issued"
+          },
+          "401": {
+            "description": "Invalid platform credentials"
+          }
+        },
+        "summary": "Platform administrator login (2FA mandatory)",
+        "tags": ["Platform Auth"]
+      }
+    },
+    "/api/v1/platform/auth/2fa/setup": {
+      "post": {
+        "operationId": "PlatformAuthController_setup2Fa",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "TOTP secret and provisioning URI"
+          },
+          "401": {
+            "description": "Unauthorized or invalid temporary token"
+          }
+        },
+        "summary": "Initialize 2FA setup for platform admin",
+        "tags": ["Platform Auth"]
+      }
+    },
+    "/api/v1/platform/auth/2fa/enable": {
+      "post": {
+        "operationId": "PlatformAuthController_enable2Fa",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "2FA activated and full platform session issued"
+          },
+          "400": {
+            "description": "Invalid code or setup not initiated"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "summary": "Verify first code to activate platform 2FA and receive recovery codes",
+        "tags": ["Platform Auth"]
+      }
+    },
+    "/api/v1/platform/auth/2fa/verify": {
+      "post": {
+        "operationId": "PlatformAuthController_verify2Fa",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Login successful; returns platform access token"
+          },
+          "401": {
+            "description": "Invalid two-factor code or credentials"
+          }
+        },
+        "summary": "Complete platform login with 6-digit TOTP code or recovery code",
+        "tags": ["Platform Auth"]
+      }
+    },
+    "/api/v1/platform/schools": {
+      "get": {
+        "operationId": "PlatformSchoolController_listSchools",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Paginated active school list"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List active provisioned school tenants (paginated)",
+        "tags": ["Platform School Provisioning"]
+      },
+      "post": {
+        "operationId": "PlatformSchoolController_provisionSchool",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "School provisioned successfully"
+          },
+          "400": {
+            "description": "Validation error or reserved slug"
+          },
+          "403": {
+            "description": "Forbidden: platform administrative scope required"
+          },
+          "409": {
+            "description": "Conflict: school slug already exists"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Provision a new tenant school with SECURITY DEFINER and built-in roles",
+        "tags": ["Platform School Provisioning"]
+      }
+    },
+    "/api/v1/platform/schools/{id}/reseed-roles": {
+      "post": {
+        "operationId": "PlatformSchoolController_reseedRoles",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Roles reseeded successfully"
+          },
+          "403": {
+            "description": "Forbidden: platform administrative scope required"
+          },
+          "404": {
+            "description": "School not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reseed/repair 12 built-in roles for a tenant school",
+        "tags": ["Platform School Provisioning"]
+      }
+    },
+    "/api/v1/platform/schools/{id}/invites": {
+      "post": {
+        "operationId": "PlatformSchoolController_createInvite",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Principal invitation created and dispatched"
+          },
+          "400": {
+            "description": "Validation error or invalid target school"
+          },
+          "403": {
+            "description": "Forbidden: platform administrative scope required"
+          },
+          "404": {
+            "description": "School not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create and dispatch principal onboarding invite for a tenant school",
+        "tags": ["Platform School Provisioning"]
+      }
+    },
+    "/api/v1/platform/schools/{id}/features/{featureKey}": {
+      "put": {
+        "operationId": "PlatformSchoolController_toggleFeature",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "featureKey",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Feature flag updated successfully"
+          },
+          "400": {
+            "description": "Unknown feature key or invalid config schema"
+          },
+          "403": {
+            "description": "Forbidden: platform administrative scope required"
+          },
+          "404": {
+            "description": "School not found"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Enable or disable a feature flag for a tenant school",
+        "tags": ["Platform School Provisioning"]
+      }
     }
   },
   "info": {
@@ -347,6 +1529,525 @@
           }
         },
         "required": ["email", "consentGiven"]
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "schoolSlug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "clientType": {
+            "default": "web",
+            "type": "string",
+            "enum": ["web", "mobile"]
+          }
+        },
+        "required": ["schoolSlug", "email", "password"]
+      },
+      "LoginResponseDto": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "type": "number"
+          },
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+              },
+              "firstName": {
+                "type": "string"
+              },
+              "lastName": {
+                "type": "string"
+              },
+              "mustChangePassword": {
+                "type": "boolean"
+              },
+              "roles": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "isTwoFactorEnabled": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id", "email", "firstName", "lastName", "mustChangePassword", "roles"],
+            "x-nestjs_zod-self-required": true
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          },
+          "requires2Fa": {
+            "type": "boolean"
+          },
+          "temporaryToken": {
+            "type": "string"
+          }
+        },
+        "required": ["expiresIn", "user"]
+      },
+      "RefreshDto": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          },
+          "clientType": {
+            "type": "string",
+            "enum": ["web", "mobile"]
+          }
+        }
+      },
+      "RefreshResponseDto": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "expiresIn": {
+            "type": "number"
+          },
+          "refreshToken": {
+            "type": "string"
+          }
+        },
+        "required": ["accessToken", "expiresIn"]
+      },
+      "SessionListDto": {
+        "type": "object",
+        "properties": {
+          "sessions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "clientType": {
+                  "type": "string"
+                },
+                "userAgent": {
+                  "type": ["string", "null"]
+                },
+                "ipAddress": {
+                  "type": ["string", "null"]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": "string"
+                },
+                "isCurrent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "clientType",
+                "userAgent",
+                "ipAddress",
+                "createdAt",
+                "expiresAt",
+                "isCurrent"
+              ]
+            }
+          }
+        },
+        "required": ["sessions"]
+      },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128
+          }
+        },
+        "required": ["currentPassword", "newPassword"]
+      },
+      "PasswordStrengthDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "userInputs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["password"]
+      },
+      "FirstLoginPasswordDto": {
+        "type": "object",
+        "properties": {
+          "newPassword": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128
+          }
+        },
+        "required": ["newPassword"]
+      },
+      "JoinInviteDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128
+          },
+          "firstName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "lastName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": ["token", "password"]
+      },
+      "ForgotPasswordDto": {
+        "type": "object",
+        "properties": {
+          "schoolSlug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          }
+        },
+        "required": ["schoolSlug", "email"]
+      },
+      "GenericMessageResponseDto": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": ["message"]
+      },
+      "ResetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128
+          }
+        },
+        "required": ["token", "newPassword"]
+      },
+      "VerifyEmailDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["token"]
+      },
+      "ResendVerificationDto": {
+        "type": "object",
+        "properties": {
+          "schoolSlug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 255,
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          }
+        },
+        "required": ["schoolSlug", "email"]
+      },
+      "TwoFactorSetupResponseDto": {
+        "type": "object",
+        "properties": {
+          "secret": {
+            "type": "string"
+          },
+          "uri": {
+            "type": "string"
+          }
+        },
+        "required": ["secret", "uri"]
+      },
+      "Enable2FaDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 6,
+            "pattern": "^\\d{6}$"
+          }
+        },
+        "required": ["code"]
+      },
+      "TwoFactorEnableResponseDto": {
+        "type": "object",
+        "properties": {
+          "recoveryCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["recoveryCodes"]
+      },
+      "TotpVerifyDto": {
+        "type": "object",
+        "properties": {
+          "temporaryToken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "code": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 6,
+            "pattern": "^\\d{6}$"
+          }
+        },
+        "required": ["temporaryToken", "code"]
+      },
+      "RecoveryCodeVerifyDto": {
+        "type": "object",
+        "properties": {
+          "temporaryToken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "recoveryCode": {
+            "type": "string",
+            "minLength": 8
+          }
+        },
+        "required": ["temporaryToken", "recoveryCode"]
+      },
+      "Disable2FaDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 1
+          },
+          "code": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 6,
+            "pattern": "^\\d{6}$"
+          }
+        },
+        "required": ["password", "code"]
+      },
+      "RegenerateRecoveryCodesDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["password"]
+      },
+      "SmsOtpDto": {
+        "type": "object",
+        "properties": {
+          "schoolSlug": {
+            "type": "string",
+            "minLength": 1
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "minLength": 7
+          }
+        },
+        "required": ["schoolSlug", "email", "phoneNumber"]
+      },
+      "EnabledFeaturesResponseDto": {
+        "type": "object",
+        "properties": {
+          "enabledFeatures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["enabledFeatures"]
+      },
+      "Function": {
+        "type": "object",
+        "properties": {}
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "VALIDATION_ERROR",
+          "BAD_REQUEST",
+          "SPAM_VERIFICATION_FAILED",
+          "CANNOT_REMOVE_LAST_ADMIN",
+          "UNAUTHORIZED",
+          "FORBIDDEN",
+          "FORBIDDEN_INSUFFICIENT_PERMISSIONS",
+          "TWO_FACTOR_PENDING",
+          "TWO_FACTOR_REQUIRED",
+          "PASSWORD_CHANGE_REQUIRED",
+          "FEATURE_DISABLED",
+          "PRIVILEGE_ESCALATION_PREVENTED",
+          "PLATFORM_PERMISSION_FORBIDDEN",
+          "CANNOT_SELF_ASSIGN_ROLE",
+          "SYSTEM_ROLE_IMMUTABLE",
+          "NOT_FOUND",
+          "CONFLICT",
+          "UNPROCESSABLE_ENTITY",
+          "PAYLOAD_TOO_LARGE",
+          "RATE_LIMIT_EXCEEDED",
+          "INTERNAL_SERVER_ERROR",
+          "SERVICE_UNAVAILABLE"
+        ]
+      },
+      "ProblemInvalidParamDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "email"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Invalid email address"
+          }
+        },
+        "required": ["name", "reason"]
+      },
+      "ProblemDetailsDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "example": "/errors/TWO_FACTOR_REQUIRED"
+          },
+          "title": {
+            "type": "string",
+            "example": "Forbidden"
+          },
+          "status": {
+            "type": "number",
+            "example": 403
+          },
+          "detail": {
+            "type": "string",
+            "example": "Two-factor authentication enrollment is mandatory."
+          },
+          "instance": {
+            "type": "string",
+            "example": "/api/v1/identity/roles"
+          },
+          "code": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ErrorCode"
+              }
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "example": "2026-12-04T10:00:00.000Z"
+          },
+          "traceId": {
+            "type": "string",
+            "example": "req-123"
+          },
+          "invalidParams": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemInvalidParamDto"
+            }
+          },
+          "blockedPermissions": {
+            "example": ["identity.role.delete"],
+            "description": "Permission codes from the actor's own submission that the actor does not hold (on PRIVILEGE_ESCALATION_PREVENTED).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["type", "title", "status", "detail", "code", "timestamp"]
       }
     }
   }

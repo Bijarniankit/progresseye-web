@@ -65,7 +65,8 @@ services:
       REDIS_PORT: "6379"
       REDIS_URL: redis://redis:6379
       TRUSTED_PROXY_COUNT: "1"
-      CORS_ORIGIN: "http://localhost:3000,http://web:3000"
+      CORS_ORIGIN: "http://localhost:3000"
+      APP_PUBLIC_URL: "http://localhost:3000"
       TURNSTILE_ENABLED: "false"
       TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA"
       SMTP_HOST: mailpit
@@ -73,6 +74,12 @@ services:
       MAIL_FROM: noreply@progresseye.com
       LEAD_NOTIFICATION_RECIPIENT: leads@example.com
       LEAD_IP_HMAC_SECRET: test-lead-ip-hmac-secret-min-32-chars-long
+      AUTH_JWT_SECRET: ci-test-jwt-secret-at-least-32-characters-long
+      AUTH_LOG_HMAC_SECRET: ci-test-auth-log-hmac-secret-32chars
+      AUTH_GRACE_ENC_KEY: ci-test-grace-enc-key-min-32-chars!
+      AUTH_TOTP_ENC_KEY: ci-test-totp-enc-key-min-32-chars!!
+      ENABLE_PLATFORM_BOOTSTRAP: "true"
+      PLATFORM_BOOTSTRAP_SECRET: ci-test-platform-bootstrap-secret-32ch
       JWT_ACCESS_SECRET: test-jwt-access-secret-min-32-chars-long
       JWT_REFRESH_SECRET: test-jwt-refresh-secret-min-32-chars-long
     depends_on:
@@ -108,7 +115,12 @@ services:
       SMTP_PORT: "1025"
       MAIL_FROM: noreply@progresseye.com
       LEAD_NOTIFICATION_RECIPIENT: leads@example.com
+      APP_PUBLIC_URL: "http://localhost:3000"
       LEAD_IP_HMAC_SECRET: test-lead-ip-hmac-secret-min-32-chars-long
+      AUTH_JWT_SECRET: ci-test-jwt-secret-at-least-32-characters-long
+      AUTH_LOG_HMAC_SECRET: ci-test-auth-log-hmac-secret-32chars
+      AUTH_GRACE_ENC_KEY: ci-test-grace-enc-key-min-32-chars!
+      AUTH_TOTP_ENC_KEY: ci-test-totp-enc-key-min-32-chars!!
       JWT_ACCESS_SECRET: test-jwt-access-secret-min-32-chars-long
       JWT_REFRESH_SECRET: test-jwt-refresh-secret-min-32-chars-long
     depends_on:

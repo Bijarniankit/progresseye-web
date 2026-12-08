@@ -133,5 +133,42 @@
     "title": "ProgressEye 2.0 Design Tokens",
     "badge": "Internal Only",
     "routeNote": "/dev/tokens (404 in production)"
+  },
+  "auth": {
+    "login": {
+      "badge": "School Portal",
+      "title": "Sign in to ProgressEye",
+      "subtitle": "Enter your school identifier and account credentials to continue.",
+      "schoolSlugLabel": "School Identifier",
+      "schoolSlugHint": "Your school's short URL code (for example, greenwood).",
+      "schoolSlugPlaceholder": "greenwood",
+      "schoolSlugRequired": "School identifier is required.",
+      "schoolSlugInvalid": "Use lowercase letters, numbers, and hyphens (3-50 characters).",
+      "emailLabel": "Email Address",
+      "emailPlaceholder": "teacher@school.edu",
+      "emailRequired": "Email address is required.",
+      "emailInvalid": "Enter a valid email address.",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "Enter your password",
+      "passwordRequired": "Password is required.",
+      "submit": "Sign In",
+      "submitting": "Signing in...",
+      "errorInvalidCredentials": "Invalid school identifier, email, or password.",
+      "errorRateLimited": "Too many sign-in attempts. Please try again in {seconds}s.",
+      "errorGeneric": "Unable to sign in right now. Please try again.",
+      "pending2faTitle": "Two-factor verification required",
+      "pending2faBody": "Your account requires two-factor verification. The verification screen will be enabled in the next rollout.",
+      "pending2faSetupTitle": "Two-factor setup required",
+      "pending2faSetupBody": "Your role requires two-factor authentication enrollment. The setup flow will be enabled in the next rollout.",
+      "pendingPasswordTitle": "Password update required",
+      "pendingPasswordBody": "You must set a new password before continuing. The first-login password screen will be enabled in the next rollout.",
+      "pendingBackToLogin": "Use a different account",
+      "signedInTitle": "Signed in",
+      "signedInBody": "Authenticated as {email} ({roles}).",
+      "logoutButton": "Sign Out",
+      "loggingOut": "Signing out...",
+      "backToHome": "Back to ProgressEye home",
+      "needDemo": "Request a school demo"
+    }
   }
 }

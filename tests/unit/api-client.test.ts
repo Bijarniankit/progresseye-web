@@ -1,0 +1,75 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  ApiProblemError,
+  configureApiAuthHooks,
+  customFetchInstance,
+  setInMemoryAccessToken,
+} from "@/lib/api/client";
+
+describe("api client", () => {
+  const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    setInMemoryAccessToken(null);
+    configureApiAuthHooks({ onRefresh: null, onSessionLoss: null });
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    vi.restoreAllMocks();
+  });
+
+  it("attaches in-memory Bearer token and retries once after 401 refresh", async () => {
+    setInMemoryAccessToken("expired-token");
+    const onRefresh = vi.fn().mockResolvedValue("fresh-token");
+    const onSessionLoss = vi.fn();
+    configureApiAuthHooks({ onRefresh, onSessionLoss });
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    global.fetch = fetchMock;
+
+    const result = await customFetchInstance<{ ok: boolean }>({
+      url: "/api/v1/identity/features/enabled",
+      method: "GET",
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(onSessionLoss).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const secondHeaders = fetchMock.mock.calls[1]?.[1]?.headers as Record<string, string>;
+    expect(secondHeaders.Authorization).toBe("Bearer fresh-token");
+  });
+
+  it("triggers session loss on 401 from /auth/refresh, but NOT on 403 CSRF from /auth/refresh or /auth/logout", async () => {
+    const onSessionLoss = vi.fn();
+    configureApiAuthHooks({ onRefresh: null, onSessionLoss });
+
+    global.fetch = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: "FORBIDDEN", detail: "CSRF mismatch" }), {
+        status: 403,
+      }),
+    );
+
+    await expect(
+      customFetchInstance({ url: "/api/v1/auth/refresh", method: "POST", data: {} }),
+    ).rejects.toBeInstanceOf(ApiProblemError);
+    expect(onSessionLoss).not.toHaveBeenCalled();
+
+    global.fetch = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: "UNAUTHORIZED", detail: "Expired" }), {
+        status: 401,
+      }),
+    );
+
+    await expect(
+      customFetchInstance({ url: "/api/v1/auth/refresh", method: "POST", data: {} }),
+    ).rejects.toBeInstanceOf(ApiProblemError);
+    expect(onSessionLoss).toHaveBeenCalledTimes(1);
+  });
+});

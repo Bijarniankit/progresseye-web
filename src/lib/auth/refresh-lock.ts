@@ -1,0 +1,122 @@
+export interface SharedRefreshResult {
+  accessToken: string;
+  expiresIn: number;
+  user: {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    roles: string[];
+  } | null;
+  receivedAt: number;
+}
+
+type RefreshChannelMessage =
+  | { type: "refresh_success"; payload: SharedRefreshResult }
+  | { type: "session_loss" }
+  | { type: "logout" };
+
+const LOCK_NAME = "pe_auth_refresh";
+const CHANNEL_NAME = "pe_auth_refresh";
+const SHARED_RESULT_WINDOW_MS = 2500;
+
+let inFlightRefresh: Promise<SharedRefreshResult | null> | null = null;
+let lastSharedRefresh: SharedRefreshResult | null = null;
+let channelInstance: BroadcastChannel | null = null;
+let onExternalSessionLoss: (() => void) | null = null;
+
+function getBroadcastChannel(): BroadcastChannel | null {
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
+    return null;
+  }
+  if (!channelInstance) {
+    channelInstance = new BroadcastChannel(CHANNEL_NAME);
+    channelInstance.onmessage = (event: MessageEvent<RefreshChannelMessage>) => {
+      const msg = event.data;
+      if (!msg || typeof msg !== "object") return;
+      if (msg.type === "refresh_success") {
+        lastSharedRefresh = msg.payload;
+      } else if (msg.type === "session_loss" || msg.type === "logout") {
+        lastSharedRefresh = null;
+        onExternalSessionLoss?.();
+      }
+    };
+  }
+  return channelInstance;
+}
+
+export function registerExternalSessionLossHandler(handler: (() => void) | null): void {
+  onExternalSessionLoss = handler;
+  getBroadcastChannel();
+}
+
+export function broadcastLogout(): void {
+  lastSharedRefresh = null;
+  getBroadcastChannel()?.postMessage({ type: "logout" } satisfies RefreshChannelMessage);
+}
+
+export function resetRefreshLockStateForTests(): void {
+  inFlightRefresh = null;
+  lastSharedRefresh = null;
+  if (channelInstance) {
+    channelInstance.close();
+    channelInstance = null;
+  }
+  onExternalSessionLoss = null;
+}
+
+/**
+ * Serializes refresh across tabs via Web Locks (`navigator.locks`) and
+ * reuses recent results broadcast over `BroadcastChannel`.
+ * No `localStorage` or `storage`-event fallback.
+ * Falls back to per-tab single-flight when Web Locks or BroadcastChannel is missing.
+ */
+export async function coordinatedRefresh(
+  performRefresh: () => Promise<SharedRefreshResult | null>,
+): Promise<SharedRefreshResult | null> {
+  if (inFlightRefresh) {
+    return inFlightRefresh;
+  }
+
+  const run = async (): Promise<SharedRefreshResult | null> => {
+    const channel = getBroadcastChannel();
+    const hasWebLocks =
+      typeof navigator !== "undefined" &&
+      typeof navigator.locks !== "undefined" &&
+      typeof navigator.locks.request === "function";
+
+    if (hasWebLocks && channel) {
+      return navigator.locks.request(LOCK_NAME, async () => {
+        // Re-check after acquiring the lock: another tab may have just refreshed
+        if (
+          lastSharedRefresh &&
+          Date.now() - lastSharedRefresh.receivedAt < SHARED_RESULT_WINDOW_MS
+        ) {
+          return lastSharedRefresh;
+        }
+
+        const result = await performRefresh();
+        if (result) {
+          lastSharedRefresh = result;
+          channel.postMessage({
+            type: "refresh_success",
+            payload: result,
+          } satisfies RefreshChannelMessage);
+        } else {
+          lastSharedRefresh = null;
+          channel.postMessage({ type: "session_loss" } satisfies RefreshChannelMessage);
+        }
+        return result;
+      });
+    }
+
+    // Fallback when Web Locks or BroadcastChannel is unavailable: per-tab single-flight only
+    return performRefresh();
+  };
+
+  inFlightRefresh = run().finally(() => {
+    inFlightRefresh = null;
+  });
+
+  return inFlightRefresh;
+}

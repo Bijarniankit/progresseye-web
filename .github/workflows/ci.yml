@@ -221,6 +221,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Bijarniankit/progresseye-api
+          ref: b9ddfd112897ad4bfebdd80f11748568a3a6b8ec
           path: progresseye-api
 
       - name: Setup Node.js
@@ -251,6 +252,19 @@ jobs:
           cd ../progresseye-api
           DATABASE_URL="postgresql://postgres:password@localhost:5432/progresseye_test" DIRECT_URL="postgresql://postgres:password@localhost:5432/progresseye_test" pnpm exec prisma migrate deploy
 
+      - name: Bootstrap Platform Administrator (CI Host)
+        run: |
+          cd progresseye-api
+          BOOTSTRAP_OUT=$(DATABASE_URL="postgresql://postgres:password@localhost:5432/progresseye_test" \
+            ENABLE_PLATFORM_BOOTSTRAP="true" \
+            PLATFORM_BOOTSTRAP_SECRET="ci-test-platform-bootstrap-secret-32ch" \
+            PLATFORM_ADMIN_EMAIL="platform.admin@progresseye.internal" \
+            pnpm exec ts-node scripts/bootstrap-platform-admin.ts)
+          PLATFORM_ADMIN_PASSWORD=$(echo "$BOOTSTRAP_OUT" | sed -n 's/.*One-Time Password: //p' | tr -d '\r')
+          echo "::add-mask::$PLATFORM_ADMIN_PASSWORD"
+          echo "PLATFORM_ADMIN_PASSWORD=$PLATFORM_ADMIN_PASSWORD" >> "$GITHUB_ENV"
+          echo "PLATFORM_ADMIN_EMAIL=platform.admin@progresseye.internal" >> "$GITHUB_ENV"
+
       - name: Build and Start Compose Services (API, Worker, Web)
         run: |
           cd progresseye-web
@@ -278,6 +292,11 @@ jobs:
         run: |
           cd progresseye-web
           node scripts/test-lead-flow-integration.mjs
+
+      - name: Run Auth & Two-Tab Refresh Compose E2E Test
+        run: |
+          cd progresseye-web
+          node scripts/test-auth-flow-integration.mjs
 
       - name: Assert Database Row in public_leads
         run: |

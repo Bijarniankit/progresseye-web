@@ -426,6 +426,11 @@ This document records architectural, visual, and copy decisions modifying or com
 - **Trade-off**: Under `font-display: optional`, the browser enforces a 100 ms block period and a 0 ms swap window. On slow mobile network conditions (e.g., high-latency cellular connections where network round-trip and font transfer duration exceed 100 ms by calculation), first-time visitors may see the size-adjusted system fallback font instead of Poppins/Inter for their initial pageview. On subsequent navigations or repeat visits, the font is served instantly from the browser cache without shifting.
 - **Verification & Review**: This strategy empirically eliminated layout shift across all tested mobile widths (runner CLS: median 0, max 0.003 (one /contact run) across 15 + 25 runs on 320px, 360px, and 412px viewports). The visual presentation under cold fallback will be revisited in the staging real-device A/B.
 
+### D-042: `src/proxy.ts` Tenant-Slug Validation Only (No Auth Redirects in Edge/Proxy)
+- **Context**: Earlier Phase 14 plans anticipated route protection in `src/proxy.ts`. However, `progresseye-api` scopes the `pe_refresh_token` HttpOnly cookie strictly to `Path=/api/v1/auth`, so it is never transmitted to Next.js page routes, and access tokens live strictly in memory.
+- **Decision**: `src/proxy.ts` performs **tenant-slug validation only**: it strips any client-supplied `x-tenant-slug` request header, resolves and validates the tenant slug from trusted `Host` subdomain or `pe_last_school_slug` cookie (`localhost` and reserved hosts yield no slug), and returns `NextResponse.next()`. Auth routing/gating is handled client-side in `AuthProvider` (`src/lib/auth/auth-context.tsx`).
+- **Cross-Tab Refresh Lock Fallback**: `src/lib/auth/refresh-lock.ts` serializes `POST /api/v1/auth/refresh` across tabs using Web Locks (`navigator.locks`) + `BroadcastChannel("pe_auth_refresh")` with no `localStorage` fallback. If Web Locks or `BroadcastChannel` is unavailable in an environment, it falls back to per-tab single-flight (risk: two tabs refreshing simultaneously in such a browser could trigger refresh token reuse detection if outside the API 10s grace window).
+
 
 
 

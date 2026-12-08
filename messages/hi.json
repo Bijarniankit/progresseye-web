@@ -133,5 +133,42 @@
     "title": "ProgressEye 2.0 डिज़ाइन टोकन",
     "badge": "केवल आंतरिक",
     "routeNote": "/dev/tokens (उत्पादन में 404)"
+  },
+  "auth": {
+    "login": {
+      "badge": "[HI STUB] School Portal",
+      "title": "[HI STUB] Sign in to ProgressEye",
+      "subtitle": "[HI STUB] Enter your school identifier and account credentials to continue.",
+      "schoolSlugLabel": "[HI STUB] School Identifier",
+      "schoolSlugHint": "[HI STUB] Your school's short URL code (for example, greenwood).",
+      "schoolSlugPlaceholder": "greenwood",
+      "schoolSlugRequired": "[HI STUB] School identifier is required.",
+      "schoolSlugInvalid": "[HI STUB] Use lowercase letters, numbers, and hyphens (3-50 characters).",
+      "emailLabel": "[HI STUB] Email Address",
+      "emailPlaceholder": "teacher@school.edu",
+      "emailRequired": "[HI STUB] Email address is required.",
+      "emailInvalid": "[HI STUB] Enter a valid email address.",
+      "passwordLabel": "[HI STUB] Password",
+      "passwordPlaceholder": "[HI STUB] Enter your password",
+      "passwordRequired": "[HI STUB] Password is required.",
+      "submit": "[HI STUB] Sign In",
+      "submitting": "[HI STUB] Signing in...",
+      "errorInvalidCredentials": "[HI STUB] Invalid school identifier, email, or password.",
+      "errorRateLimited": "[HI STUB] Too many sign-in attempts. Please try again in {seconds}s.",
+      "errorGeneric": "[HI STUB] Unable to sign in right now. Please try again.",
+      "pending2faTitle": "[HI STUB] Two-factor verification required",
+      "pending2faBody": "[HI STUB] Your account requires two-factor verification. The verification screen will be enabled in the next rollout.",
+      "pending2faSetupTitle": "[HI STUB] Two-factor setup required",
+      "pending2faSetupBody": "[HI STUB] Your role requires two-factor authentication enrollment. The setup flow will be enabled in the next rollout.",
+      "pendingPasswordTitle": "[HI STUB] Password update required",
+      "pendingPasswordBody": "[HI STUB] You must set a new password before continuing. The first-login password screen will be enabled in the next rollout.",
+      "pendingBackToLogin": "[HI STUB] Use a different account",
+      "signedInTitle": "[HI STUB] Signed in",
+      "signedInBody": "[HI STUB] Authenticated as {email} ({roles}).",
+      "logoutButton": "[HI STUB] Sign Out",
+      "loggingOut": "[HI STUB] Signing out...",
+      "backToHome": "[HI STUB] Back to ProgressEye home",
+      "needDemo": "[HI STUB] Request a school demo"
+    }
   }
 }
