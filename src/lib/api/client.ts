@@ -45,8 +45,13 @@ export class ApiProblemError extends Error {
   }
 }
 
+export type RefreshAttemptResult =
+  | { kind: "success"; accessToken: string }
+  | { kind: "session_lost" }
+  | { kind: "transient_failure"; error?: unknown };
+
 let inMemoryAccessToken: string | null = null;
-let refreshTokenHandler: (() => Promise<string | null>) | null = null;
+let refreshTokenHandler: (() => Promise<RefreshAttemptResult>) | null = null;
 let sessionLossHandler: (() => void) | null = null;
 
 export function setInMemoryAccessToken(token: string | null): void {
@@ -58,7 +63,7 @@ export function getInMemoryAccessToken(): string | null {
 }
 
 export function configureApiAuthHooks(hooks: {
-  onRefresh: (() => Promise<string | null>) | null;
+  onRefresh: (() => Promise<RefreshAttemptResult>) | null;
   onSessionLoss: (() => void) | null;
 }): void {
   refreshTokenHandler = hooks.onRefresh;
@@ -70,10 +75,11 @@ const AUTH_SKIP_RETRY_PATHS = [
   "/api/v1/auth/refresh",
   "/api/v1/auth/logout",
   "/api/v1/auth/logout-all",
-  "/api/v1/platform/auth/login",
+  "/api/v1/auth/2fa/",
+  "/api/v1/platform/",
 ];
 
-function shouldAttemptRefreshOn401(url: string): boolean {
+export function shouldAttemptRefreshOn401(url: string): boolean {
   return !AUTH_SKIP_RETRY_PATHS.some((path) => url.includes(path));
 }
 
@@ -149,11 +155,19 @@ export const customFetchInstance = async <T>(
   let response = await execute();
 
   if (response.status === 401 && shouldAttemptRefreshOn401(targetUrl) && refreshTokenHandler) {
-    const newToken = await refreshTokenHandler();
-    if (newToken) {
-      response = await execute(newToken);
-    } else {
+    const refreshResult = await refreshTokenHandler();
+    if (refreshResult.kind === "success") {
+      response = await execute(refreshResult.accessToken);
+    } else if (refreshResult.kind === "session_lost") {
       sessionLossHandler?.();
+    } else {
+      if (refreshResult.error instanceof ApiProblemError) {
+        throw refreshResult.error;
+      }
+      throw new ApiProblemError(503, {
+        code: "SERVICE_UNAVAILABLE",
+        detail: "Session refresh temporarily unavailable. Please retry.",
+      });
     }
   }
 

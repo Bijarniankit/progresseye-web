@@ -154,5 +154,9 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 - **Context**: `tests/visual/login.visual.spec.ts` captures `/login` at `360`, `768`, and `1280` in light and dark mode, but PNG baselines are not committed and `pnpm test:visual` is not currently run in CI.
 - **Task**: Commit visual baseline PNGs and wire `pnpm test:visual` into `.github/workflows/ci.yml` (to be exercised once `14b` shell/visual baselines are finalized).
 
+### 17. Remove Unused `src/messages/` Directory
+- **Context**: Live i18n messages are loaded from `messages/` (`src/i18n/request.ts` imports `../../messages/*.json` and `src/components/providers/root-provider.tsx` imports `@messages/en.json`). `src/messages/` is an unused legacy directory.
+- **Task**: Remove `src/messages/` in a dedicated cleanup pass after Phase 14a-1.
+
 
 

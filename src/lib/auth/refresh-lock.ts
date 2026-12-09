@@ -4,6 +4,11 @@ export interface SharedRefreshResult {
   receivedAt: number;
 }
 
+export type CoordinatedRefreshOutcome =
+  | { kind: "success"; result: SharedRefreshResult }
+  | { kind: "session_lost" }
+  | { kind: "transient_failure"; error?: unknown };
+
 type RefreshChannelMessage =
   | { type: "refresh_success"; payload: SharedRefreshResult }
   | { type: "request_recent_refresh" }
@@ -15,7 +20,7 @@ const CHANNEL_NAME = "pe_auth_refresh";
 const SHARED_RESULT_WINDOW_MS = 2500;
 const CHANNEL_QUERY_TIMEOUT_MS = 40;
 
-let inFlightRefresh: Promise<SharedRefreshResult | null> | null = null;
+let inFlightRefresh: Promise<CoordinatedRefreshOutcome> | null = null;
 let lastSharedRefresh: SharedRefreshResult | null = null;
 let channelInstance: BroadcastChannel | null = null;
 let onExternalSessionLoss: (() => void) | null = null;
@@ -111,13 +116,13 @@ export function resetRefreshLockStateForTests(): void {
  * Falls back to per-tab single-flight when Web Locks or BroadcastChannel is missing.
  */
 export async function coordinatedRefresh(
-  performRefresh: () => Promise<SharedRefreshResult | null>,
-): Promise<SharedRefreshResult | null> {
+  performRefresh: () => Promise<CoordinatedRefreshOutcome>,
+): Promise<CoordinatedRefreshOutcome> {
   if (inFlightRefresh) {
     return inFlightRefresh;
   }
 
-  const run = async (): Promise<SharedRefreshResult | null> => {
+  const run = async (): Promise<CoordinatedRefreshOutcome> => {
     const channel = getBroadcastChannel();
     const hasWebLocks =
       typeof navigator !== "undefined" &&
@@ -130,26 +135,31 @@ export async function coordinatedRefresh(
         const recent = await queryRecentRefreshFromPeers(channel);
         if (recent) {
           lastSharedRefresh = recent;
-          return recent;
+          return { kind: "success", result: recent };
         }
 
-        const result = await performRefresh();
-        if (result) {
-          lastSharedRefresh = result;
+        const outcome = await performRefresh();
+        if (outcome.kind === "success") {
+          lastSharedRefresh = outcome.result;
           channel.postMessage({
             type: "refresh_success",
-            payload: result,
+            payload: outcome.result,
           } satisfies RefreshChannelMessage);
-        } else {
+        } else if (outcome.kind === "session_lost") {
           lastSharedRefresh = null;
           channel.postMessage({ type: "session_loss" } satisfies RefreshChannelMessage);
         }
-        return result;
+        return outcome;
       });
     }
 
     // Fallback when Web Locks or BroadcastChannel is unavailable: per-tab single-flight only
-    return performRefresh();
+    const outcome = await performRefresh();
+    if (outcome.kind === "session_lost") {
+      lastSharedRefresh = null;
+      channel?.postMessage({ type: "session_loss" } satisfies RefreshChannelMessage);
+    }
+    return outcome;
   };
 
   inFlightRefresh = run().finally(() => {

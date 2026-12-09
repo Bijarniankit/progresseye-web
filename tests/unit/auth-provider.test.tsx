@@ -1,12 +1,17 @@
-import { render, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, waitFor } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getInMemoryAccessToken } from "@/lib/api/client";
 import { AuthProvider, normalizeLoginOutcome, useAuth } from "@/lib/auth/auth-context";
 import { coordinatedRefresh, resetRefreshLockStateForTests } from "@/lib/auth/refresh-lock";
 
-function AuthStatusProbe() {
-  const { status } = useAuth();
-  return <div data-testid="auth-status">{status}</div>;
+function AuthStatusProbe({ onContext }: { onContext?: (ctx: ReturnType<typeof useAuth>) => void }) {
+  const ctx = useAuth();
+  React.useEffect(() => {
+    onContext?.(ctx);
+  }, [ctx, onContext]);
+  return <div data-testid="auth-status">{ctx.status}</div>;
 }
 
 describe("AuthProvider & refresh-lock", () => {
@@ -99,19 +104,25 @@ describe("AuthProvider & refresh-lock", () => {
   it("recovers cleanly when the first refreshing tab fails/closes mid-refresh without broadcasting", async () => {
     const performFail = vi.fn().mockRejectedValueOnce(new Error("Tab closed mid-refresh"));
     const performSuccess = vi.fn().mockResolvedValueOnce({
-      accessToken: "recovered-token",
-      expiresIn: 900,
-      receivedAt: Date.now(),
+      kind: "success",
+      result: {
+        accessToken: "recovered-token",
+        expiresIn: 900,
+        receivedAt: Date.now(),
+      },
     });
 
     await expect(coordinatedRefresh(performFail)).rejects.toThrow("Tab closed mid-refresh");
     const recovered = await coordinatedRefresh(performSuccess);
 
-    expect(recovered?.accessToken).toBe("recovered-token");
+    expect(recovered.kind).toBe("success");
+    if (recovered.kind === "success") {
+      expect(recovered.result.accessToken).toBe("recovered-token");
+    }
     expect(performSuccess).toHaveBeenCalledTimes(1);
   });
 
-  it("negative control: without Web Locks and BroadcastChannel, two separate refresh cycles execute two rotations (whereas BroadcastChannel reuses one)", async () => {
+  it("negative control: without Web Locks and BroadcastChannel, two separate refresh cycles execute two refresh requests", async () => {
     const originalLocks = navigator.locks;
     const originalBc = globalThis.BroadcastChannel;
 
@@ -122,16 +133,188 @@ describe("AuthProvider & refresh-lock", () => {
 
     const uncoordinatedPerform = vi
       .fn()
-      .mockResolvedValueOnce({ accessToken: "t1", expiresIn: 900, receivedAt: Date.now() })
-      .mockResolvedValueOnce({ accessToken: "t2", expiresIn: 900, receivedAt: Date.now() });
+      .mockResolvedValueOnce({
+        kind: "success",
+        result: { accessToken: "t1", expiresIn: 900, receivedAt: Date.now() },
+      })
+      .mockResolvedValueOnce({
+        kind: "success",
+        result: { accessToken: "t2", expiresIn: 900, receivedAt: Date.now() },
+      });
 
     const r1 = await coordinatedRefresh(uncoordinatedPerform);
     const r2 = await coordinatedRefresh(uncoordinatedPerform);
-    expect(r1?.accessToken).toBe("t1");
-    expect(r2?.accessToken).toBe("t2");
+    expect(r1.kind === "success" && r1.result.accessToken).toBe("t1");
+    expect(r2.kind === "success" && r2.result.accessToken).toBe("t2");
     expect(uncoordinatedPerform).toHaveBeenCalledTimes(2);
 
     Object.defineProperty(navigator, "locks", { value: originalLocks, configurable: true });
     globalThis.BroadcastChannel = originalBc;
+  });
+
+  it("clears session, QueryClient cache, and broadcasts session_loss on 401 from /auth/refresh", async () => {
+    const originalLocks = navigator.locks;
+    Object.defineProperty(navigator, "locks", {
+      value: { request: (_name: string, cb: () => Promise<unknown>) => cb() },
+      configurable: true,
+    });
+    const broadcastMessages: unknown[] = [];
+    const peerChannel = new BroadcastChannel("pe_auth_refresh");
+    peerChannel.onmessage = (event) => broadcastMessages.push(event.data);
+
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["me"], { id: "u-1" });
+
+    let latestCtx: ReturnType<typeof useAuth> | null = null;
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/api/v1/auth/refresh")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ code: "UNAUTHORIZED", detail: "Expired" }), {
+            status: 401,
+          }),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+    });
+
+    const { getByTestId } = render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider autoRefresh={false}>
+          <AuthStatusProbe onContext={(c) => (latestCtx = c)} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    act(() => {
+      latestCtx?.applyLoginResponse({
+        accessToken: "jwt-active",
+        expiresIn: 900,
+        user: {
+          id: "u-1",
+          email: "t@school.edu",
+          firstName: "Tara",
+          lastName: "Teacher",
+          mustChangePassword: false,
+          roles: ["teacher"],
+        },
+      });
+    });
+    expect(getByTestId("auth-status").textContent).toBe("authenticated");
+
+    await act(async () => {
+      const res = await latestCtx?.refreshSession();
+      expect(res?.kind).toBe("session_lost");
+    });
+
+    expect(getByTestId("auth-status").textContent).toBe("unauthenticated");
+    expect(getInMemoryAccessToken()).toBeNull();
+    expect(queryClient.getQueryData(["me"])).toBeUndefined();
+    expect(broadcastMessages).toContainEqual({ type: "session_loss" });
+    peerChannel.close();
+    Object.defineProperty(navigator, "locks", { value: originalLocks, configurable: true });
+  });
+
+  it("keeps session, never broadcasts session_loss, and shows retryable error on 403, 429, 503, and network errors from /auth/refresh", async () => {
+    const broadcastMessages: unknown[] = [];
+    const peerChannel = new BroadcastChannel("pe_auth_refresh");
+    peerChannel.onmessage = (event) => broadcastMessages.push(event.data);
+
+    const queryClient = new QueryClient();
+    let latestCtx: ReturnType<typeof useAuth> | null = null;
+
+    const { getByTestId, getByRole } = render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider autoRefresh={false}>
+          <AuthStatusProbe onContext={(c) => (latestCtx = c)} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    act(() => {
+      latestCtx?.applyLoginResponse({
+        accessToken: "jwt-keep",
+        expiresIn: 900,
+        user: {
+          id: "u-1",
+          email: "t@school.edu",
+          firstName: "Tara",
+          lastName: "Teacher",
+          mustChangePassword: false,
+          roles: ["teacher"],
+        },
+      });
+    });
+
+    const transientCases: Array<() => Promise<Response>> = [
+      () => Promise.resolve(new Response(JSON.stringify({ code: "FORBIDDEN" }), { status: 403 })),
+      () =>
+        Promise.resolve(
+          new Response(JSON.stringify({ code: "RATE_LIMIT_EXCEEDED" }), { status: 429 }),
+        ),
+      () =>
+        Promise.resolve(
+          new Response(JSON.stringify({ code: "SERVICE_UNAVAILABLE" }), { status: 503 }),
+        ),
+      () => Promise.reject(new TypeError("Failed to fetch")),
+    ];
+
+    for (const makeResponse of transientCases) {
+      global.fetch = vi.fn().mockImplementation(() => makeResponse());
+      await act(async () => {
+        const res = await latestCtx?.refreshSession();
+        expect(res?.kind).toBe("transient_failure");
+      });
+      expect(getByTestId("auth-status").textContent).toBe("authenticated");
+      expect(getInMemoryAccessToken()).toBe("jwt-keep");
+      expect(getByRole("alert").textContent).toContain("Could not refresh your session");
+    }
+
+    expect(broadcastMessages).toEqual([]);
+    peerChannel.close();
+  });
+
+  it("clears TanStack QueryClient cache and broadcasts logout on logout()", async () => {
+    const broadcastMessages: unknown[] = [];
+    const peerChannel = new BroadcastChannel("pe_auth_refresh");
+    peerChannel.onmessage = (event) => broadcastMessages.push(event.data);
+
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["me"], { id: "u-1" });
+    let latestCtx: ReturnType<typeof useAuth> | null = null;
+
+    global.fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+
+    const { getByTestId } = render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider autoRefresh={false}>
+          <AuthStatusProbe onContext={(c) => (latestCtx = c)} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    act(() => {
+      latestCtx?.applyLoginResponse({
+        accessToken: "jwt-active",
+        expiresIn: 900,
+        user: {
+          id: "u-1",
+          email: "t@school.edu",
+          firstName: "Tara",
+          lastName: "Teacher",
+          mustChangePassword: false,
+          roles: ["teacher"],
+        },
+      });
+    });
+
+    await act(async () => {
+      await latestCtx?.logout();
+    });
+
+    expect(getByTestId("auth-status").textContent).toBe("unauthenticated");
+    expect(getInMemoryAccessToken()).toBeNull();
+    expect(queryClient.getQueryData(["me"])).toBeUndefined();
+    expect(broadcastMessages).toContainEqual({ type: "logout" });
+    peerChannel.close();
   });
 });

@@ -134,8 +134,6 @@ async function main() {
     body: JSON.stringify({
       token: principalInviteToken,
       password: principalPassword,
-      firstName: "Pat",
-      lastName: "Principal",
     }),
   });
   assert(principalJoin.temporaryToken, "Principal join must require 2FA setup");
@@ -178,8 +176,6 @@ async function main() {
     body: JSON.stringify({
       token: teacherInviteToken,
       password: teacherPassword,
-      firstName: "Tara",
-      lastName: "Teacher",
     }),
   });
 
@@ -228,7 +224,7 @@ async function main() {
     await page.reload({ waitUntil: "networkidle" });
     await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
 
-    // Two-tab concurrent reload -> Web Locks + BroadcastChannel => 1 rotation, 0 TOKEN_REUSE_DETECTED
+    // Two-tab concurrent reload -> Web Locks + BroadcastChannel => 1 refresh request, 0 401/TOKEN_REUSE_DETECTED
     const page2 = await context.newPage();
     await page2.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
     await page2.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
@@ -253,19 +249,87 @@ async function main() {
     assert.equal(
       refreshStatuses.filter((s) => s === 200).length,
       1,
-      `Expected exactly 1 200 rotation across two tabs, got ${JSON.stringify(refreshStatuses)}`,
+      `Expected exactly 1 200 refresh request across two tabs, got ${JSON.stringify(refreshStatuses)}`,
     );
     assert.equal(
       refreshStatuses.filter((s) => s === 401).length,
       0,
-      `Expected zero 401/TOKEN_REUSE_DETECTED across two tabs, got ${JSON.stringify(refreshStatuses)}`,
+      `Expected zero 401/TOKEN_REUSE_DETECTED refresh responses across two tabs, got ${JSON.stringify(refreshStatuses)}`,
     );
 
-    // Logout
+    // Logout -> clears cookie, /auth/refresh returns 401, second tab signs out via broadcast
     await page.getByRole("button", { name: "Sign Out" }).click();
     await page.getByRole("heading", { name: "Sign in to ProgressEye" }).waitFor({ timeout: 15000 });
+    await page2
+      .getByRole("heading", { name: "Sign in to ProgressEye" })
+      .waitFor({ timeout: 15000 });
 
-    console.log("SUCCESS: Compose Auth E2E passed (Set-Cookie, reload, two-tab lock, logout).");
+    const postLogoutCookies = await context.cookies(`${WEB_URL}/api/v1/auth`);
+    const postLogoutRefreshCookie = postLogoutCookies.find((c) => c.name === "pe_refresh_token");
+    assert(
+      !postLogoutRefreshCookie || postLogoutRefreshCookie.expires <= Date.now() / 1000,
+      `Expected pe_refresh_token cookie to be cleared or expired after logout, got ${JSON.stringify(postLogoutRefreshCookie)}`,
+    );
+
+    const postLogoutRefreshRes = await context.request.post(`${WEB_URL}/api/v1/auth/refresh`, {
+      data: {},
+    });
+    assert.equal(
+      postLogoutRefreshRes.status(),
+      401,
+      `Expected POST /api/v1/auth/refresh after logout to return 401, got ${postLogoutRefreshRes.status()}`,
+    );
+
+    // Negative control: disable Web Locks and BroadcastChannel before app loads
+    const negContext = await browser.newContext();
+    await negContext.addInitScript(() => {
+      Object.defineProperty(navigator, "locks", { value: undefined, configurable: true });
+      window.BroadcastChannel = undefined;
+    });
+    const negPage1 = await negContext.newPage();
+    try {
+      await negPage1.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
+      await negPage1.getByLabel("School Identifier").fill(schoolSlug);
+      await negPage1.getByLabel("Email Address").fill(teacherEmail);
+      await negPage1.getByLabel("Password").fill(teacherPassword);
+      await negPage1.getByRole("button", { name: "Sign In" }).click();
+      await negPage1.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
+
+      const negPage2 = await negContext.newPage();
+      await negPage2.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
+      await negPage2.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
+
+      const negRefreshStatuses = [];
+      const trackNegRefresh = (res) => {
+        if (res.url().includes("/api/v1/auth/refresh") && res.request().method() === "POST") {
+          negRefreshStatuses.push(res.status());
+        }
+      };
+      negPage1.on("response", trackNegRefresh);
+      negPage2.on("response", trackNegRefresh);
+
+      await Promise.all([
+        negPage1.reload({ waitUntil: "networkidle" }),
+        negPage2.reload({ waitUntil: "networkidle" }),
+      ]);
+      await negPage1.waitForTimeout(500);
+
+      const neg200Count = negRefreshStatuses.filter((s) => s === 200).length;
+      const neg401Count = negRefreshStatuses.filter((s) => s === 401).length;
+      assert(
+        neg200Count > 1 || neg401Count > 0,
+        `Negative control expected uncoordinated race (>1 200 or >=1 401), got ${JSON.stringify(negRefreshStatuses)}`,
+      );
+      console.log(
+        `NEGATIVE CONTROL: Without Web Locks/BroadcastChannel, two-tab reload produced refresh statuses=${JSON.stringify(negRefreshStatuses)}.`,
+      );
+    } finally {
+      await negContext.close();
+    }
+
+    console.log(
+      `SUCCESS: Compose Auth E2E passed (Set-Cookie, reload, two-tab lock refreshStatuses=${JSON.stringify(refreshStatuses)}, logout + broadcast + 401 check, negative control).`,
+    );
   } finally {
     await browser.close();
   }

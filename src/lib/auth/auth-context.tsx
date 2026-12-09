@@ -1,9 +1,12 @@
 "use client";
 
+import { QueryClientContext } from "@tanstack/react-query";
 import * as React from "react";
 import {
+  ApiProblemError,
   configureApiAuthHooks,
   customFetchInstance,
+  type RefreshAttemptResult,
   setInMemoryAccessToken,
 } from "@/lib/api/client";
 import {
@@ -13,9 +16,9 @@ import {
 import type { LoginResponseDto } from "@/lib/api/generated/model";
 import {
   broadcastLogout,
+  type CoordinatedRefreshOutcome,
   coordinatedRefresh,
   registerExternalSessionLossHandler,
-  type SharedRefreshResult,
 } from "@/lib/auth/refresh-lock";
 import { TENANT_SLUG_COOKIE } from "@/lib/auth/tenant-slug";
 
@@ -48,9 +51,11 @@ export interface AuthContextValue {
   user: AuthUser | null;
   accessToken: string | null;
   pendingState: PendingAuthState | null;
+  refreshError: string | null;
+  clearRefreshError: () => void;
   applyLoginResponse: (dto: LoginResponseDto) => LoginOutcome;
   clearPendingState: () => void;
-  refreshSession: () => Promise<string | null>;
+  refreshSession: () => Promise<RefreshAttemptResult>;
   logout: () => Promise<void>;
 }
 
@@ -126,57 +131,86 @@ export function AuthProvider({
   children: React.ReactNode;
   autoRefresh?: boolean;
 }) {
+  const queryClient = React.useContext(QueryClientContext);
   const [status, setStatus] = React.useState<AuthStatus>("loading");
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [accessToken, setAccessToken] = React.useState<string | null>(null);
   const [pendingState, setPendingState] = React.useState<PendingAuthState | null>(null);
+  const [refreshError, setRefreshError] = React.useState<string | null>(null);
   const authGenerationRef = React.useRef(0);
 
-  const clearAuth = React.useCallback((options?: { redirectToLogin?: boolean }) => {
-    authGenerationRef.current += 1;
-    setInMemoryAccessToken(null);
-    setAccessToken(null);
-    setUser(null);
-    setPendingState(null);
-    setStatus("unauthenticated");
-
-    if (
-      options?.redirectToLogin &&
-      typeof window !== "undefined" &&
-      (window.location.pathname.startsWith("/app") ||
-        window.location.pathname.startsWith("/dashboard") ||
-        window.location.pathname.startsWith("/platform"))
-    ) {
-      window.location.assign("/login");
-    }
+  const clearRefreshError = React.useCallback(() => {
+    setRefreshError(null);
   }, []);
 
-  const refreshSession = React.useCallback(async (): Promise<string | null> => {
+  const clearAuth = React.useCallback(
+    (options?: { redirectToLogin?: boolean }) => {
+      authGenerationRef.current += 1;
+      setInMemoryAccessToken(null);
+      setAccessToken(null);
+      setUser(null);
+      setPendingState(null);
+      setRefreshError(null);
+      setStatus("unauthenticated");
+      queryClient?.clear();
+
+      if (
+        options?.redirectToLogin &&
+        typeof window !== "undefined" &&
+        (window.location.pathname.startsWith("/app") ||
+          window.location.pathname.startsWith("/dashboard") ||
+          window.location.pathname.startsWith("/platform"))
+      ) {
+        window.location.assign("/login");
+      }
+    },
+    [queryClient],
+  );
+
+  const refreshSession = React.useCallback(async (): Promise<RefreshAttemptResult> => {
     const startGen = authGenerationRef.current;
     try {
-      const result = await coordinatedRefresh(async (): Promise<SharedRefreshResult | null> => {
+      const outcome = await coordinatedRefresh(async (): Promise<CoordinatedRefreshOutcome> => {
         try {
           const dto = await authControllerRefresh({});
-          if (!dto.accessToken) return null;
+          if (!dto.accessToken) {
+            return { kind: "session_lost" };
+          }
           return {
-            accessToken: dto.accessToken,
-            expiresIn: dto.expiresIn,
-            receivedAt: Date.now(),
+            kind: "success",
+            result: {
+              accessToken: dto.accessToken,
+              expiresIn: dto.expiresIn,
+              receivedAt: Date.now(),
+            },
           };
-        } catch {
-          return null;
+        } catch (error) {
+          if (error instanceof ApiProblemError && error.status === 401) {
+            return { kind: "session_lost" };
+          }
+          return { kind: "transient_failure", error };
         }
       });
 
+      if (outcome.kind === "session_lost") {
+        if (startGen === authGenerationRef.current) {
+          clearAuth({ redirectToLogin: true });
+        }
+        return { kind: "session_lost" };
+      }
+
       if (startGen !== authGenerationRef.current) {
-        return null;
+        return { kind: "transient_failure" };
       }
 
-      if (!result) {
-        clearAuth({ redirectToLogin: true });
-        return null;
+      if (outcome.kind === "transient_failure") {
+        setRefreshError("Could not refresh your session right now. Please try again.");
+        setStatus((prev) => (prev === "loading" ? "unauthenticated" : prev));
+        return { kind: "transient_failure", error: outcome.error };
       }
 
+      const { result } = outcome;
+      setRefreshError(null);
       setInMemoryAccessToken(result.accessToken);
       setAccessToken(result.accessToken);
       const me = await customFetchInstance<Partial<AuthUser>>({
@@ -184,32 +218,32 @@ export function AuthProvider({
         method: "GET",
       }).catch(() => null);
       if (startGen !== authGenerationRef.current) {
-        return null;
+        return { kind: "transient_failure" };
       }
-      setUser(
-        me?.id && me.email
-          ? {
-              id: me.id,
-              email: me.email,
-              firstName: me.firstName ?? "",
-              lastName: me.lastName ?? "",
-              roles: Array.isArray(me.roles) ? me.roles : [],
-            }
-          : null,
-      );
+      if (me?.id && me.email) {
+        setUser({
+          id: me.id,
+          email: me.email,
+          firstName: me.firstName ?? "",
+          lastName: me.lastName ?? "",
+          roles: Array.isArray(me.roles) ? me.roles : [],
+        });
+      }
       setPendingState(null);
       setStatus("authenticated");
-      return result.accessToken;
-    } catch {
+      return { kind: "success", accessToken: result.accessToken };
+    } catch (error) {
       if (startGen === authGenerationRef.current) {
-        clearAuth({ redirectToLogin: true });
+        setRefreshError("Could not refresh your session right now. Please try again.");
+        setStatus((prev) => (prev === "loading" ? "unauthenticated" : prev));
       }
-      return null;
+      return { kind: "transient_failure", error };
     }
   }, [clearAuth]);
 
   const applyLoginResponse = React.useCallback((dto: LoginResponseDto): LoginOutcome => {
     authGenerationRef.current += 1;
+    setRefreshError(null);
     const outcome = normalizeLoginOutcome(dto);
     if (outcome.kind === "authenticated") {
       setInMemoryAccessToken(outcome.accessToken);
@@ -270,6 +304,8 @@ export function AuthProvider({
       user,
       accessToken,
       pendingState,
+      refreshError,
+      clearRefreshError,
       applyLoginResponse,
       clearPendingState,
       refreshSession,
@@ -280,6 +316,8 @@ export function AuthProvider({
       user,
       accessToken,
       pendingState,
+      refreshError,
+      clearRefreshError,
       applyLoginResponse,
       clearPendingState,
       refreshSession,
@@ -287,7 +325,35 @@ export function AuthProvider({
     ],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {refreshError ? (
+        <div
+          role="alert"
+          className="border-destructive/40 bg-destructive/10 text-destructive flex items-center justify-between gap-4 border-b px-4 py-2 text-sm"
+        >
+          <span>{refreshError}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void refreshSession()}
+              className="underline underline-offset-4"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={clearRefreshError}
+              className="text-muted-foreground underline underline-offset-4"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthContextValue {
