@@ -109,16 +109,19 @@ test.describe("Phase 8 CP3: Legal Pages & Login Stub", () => {
     }
   });
 
-  test("renders /login stub with single H1, planned rollout badge, and demo CTA", async ({
+  test("renders /login with single H1, School Portal badge, noindex meta, and demo CTA", async ({
     page,
   }) => {
     await page.goto("http://localhost:3000/login", { waitUntil: "networkidle" });
 
     const h1 = page.locator("h1");
     await expect(h1).toHaveCount(1);
-    await expect(h1).toHaveText("School Operations Portal");
+    await expect(h1).toHaveText("Sign in to ProgressEye");
 
-    const demoBtn = page.getByRole("link", { name: "Book a free demo" });
+    const robotsMeta = page.locator('meta[name="robots"]');
+    await expect(robotsMeta).toHaveAttribute("content", /noindex/i);
+
+    const demoBtn = page.getByRole("link", { name: "Request a school demo" }).first();
     await expect(demoBtn).toBeVisible();
     await expect(demoBtn).toHaveAttribute("href", "/demo");
   });

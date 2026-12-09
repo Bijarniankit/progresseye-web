@@ -4,14 +4,9 @@ This directory holds the pinned, committed OpenAPI contract exported from `progr
 
 ## Provenance
 - **Source Repository**: `progresseye-api`
-- **Source Git Commit**: `d645087` (`d64508764bf36ef2e121cbebc993f5427bb8ef52`)
-- **Export Date**: October 2026 (Phase 9)
-- **Endpoints Defined**:
-  - `GET /api/v1/health/live` (Liveness probe)
-  - `GET /api/v1/health/ready` (Readiness probe)
-  - `POST /api/v1/public/contact` (Contact lead intake)
-  - `POST /api/v1/public/demo` (Demo request intake)
-  - `POST /api/v1/public/newsletter` (Newsletter subscription intake)
+- **Source Git Commit**: `b9ddfd1` (`b9ddfd112897ad4bfebdd80f11748568a3a6b8ec`)
+- **Export Phase**: Phase 14-0b (50 operations, 31 component schemas, `ErrorCode` + `ProblemDetailsDto` + `ProblemInvalidParamDto`)
+- **Error Code Contract**: Mirrored in `docs/api/error-codes.md` (source API SHA `b9ddfd112897ad4bfebdd80f11748568a3a6b8ec`)
 
 ## Contract Drift Policy
 Web builds never query the live API during compilation. CI verifies contract synchronization via `pnpm test:contract-drift`:

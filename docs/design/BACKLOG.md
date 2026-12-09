@@ -146,5 +146,17 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 ### 14. Production Per-Route JS Size Measurement
 - **Task**: Measure production per-route JS size on staging. The production bundler is Turbopack, which does not output per-route size metrics at build time; measure real transfer sizes and parsed JS on the staging environment.
 
+### 15. Staging HTTPS Verification of `Secure` Flag on `pe_refresh_token`
+- **Context**: `docker-compose.ci.yml` runs the API with `APP_ENV=test` / `NODE_ENV=test` over `http://localhost:3000`, so `AuthController.isProd` is `false` and `Secure` is omitted on `pe_refresh_token`.
+- **Task**: Verify in staging (HTTPS with `APP_ENV=production` or `NODE_ENV=production`) that `Set-Cookie` for `pe_refresh_token` includes `Secure`, `HttpOnly`, `SameSite=Lax`, and `Path=/api/v1/auth`.
+
+### 16. Commit `/login` Visual Baselines & Wire `test:visual` into CI
+- **Context**: `tests/visual/login.visual.spec.ts` captures `/login` at `360`, `768`, and `1280` in light and dark mode, but PNG baselines are not committed and `pnpm test:visual` is not currently run in CI.
+- **Task**: Commit visual baseline PNGs and wire `pnpm test:visual` into `.github/workflows/ci.yml` (to be exercised once `14b` shell/visual baselines are finalized).
+
+### 17. Remove Unused `src/messages/` Directory
+- **Context**: Live i18n messages are loaded from `messages/` (`src/i18n/request.ts` imports `../../messages/*.json` and `src/components/providers/root-provider.tsx` imports `@messages/en.json`). `src/messages/` is an unused legacy directory.
+- **Task**: Remove `src/messages/` in a dedicated cleanup pass after Phase 14a-1.
+
 
 

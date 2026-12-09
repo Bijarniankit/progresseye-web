@@ -1,3 +1,5 @@
+import { resolveErrorAction } from "@/lib/api/error-map";
+
 export interface RequestConfig {
   url: string;
   method: string;
@@ -20,6 +22,7 @@ export interface ProblemDetailsPayload {
   instance?: string;
   code?: string;
   invalidParams?: ProblemInvalidParam[];
+  blockedPermissions?: string[];
   [key: string]: unknown;
 }
 
@@ -42,13 +45,46 @@ export class ApiProblemError extends Error {
   }
 }
 
-export const customFetchInstance = async <T>(
-  config: RequestConfig,
-  options: RequestInit = {},
-): Promise<T> => {
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
+export type RefreshAttemptResult =
+  | { kind: "success"; accessToken: string }
+  | { kind: "session_lost" }
+  | { kind: "transient_failure"; error?: unknown };
 
-  // Build full URL including query params
+let inMemoryAccessToken: string | null = null;
+let refreshTokenHandler: (() => Promise<RefreshAttemptResult>) | null = null;
+let sessionLossHandler: (() => void) | null = null;
+
+export function setInMemoryAccessToken(token: string | null): void {
+  inMemoryAccessToken = token;
+}
+
+export function getInMemoryAccessToken(): string | null {
+  return inMemoryAccessToken;
+}
+
+export function configureApiAuthHooks(hooks: {
+  onRefresh: (() => Promise<RefreshAttemptResult>) | null;
+  onSessionLoss: (() => void) | null;
+}): void {
+  refreshTokenHandler = hooks.onRefresh;
+  sessionLossHandler = hooks.onSessionLoss;
+}
+
+const AUTH_SKIP_RETRY_PATHS = [
+  "/api/v1/auth/login",
+  "/api/v1/auth/refresh",
+  "/api/v1/auth/logout",
+  "/api/v1/auth/logout-all",
+  "/api/v1/auth/2fa/",
+  "/api/v1/platform/",
+];
+
+export function shouldAttemptRefreshOn401(url: string): boolean {
+  return !AUTH_SKIP_RETRY_PATHS.some((path) => url.includes(path));
+}
+
+function buildTargetUrl(config: RequestConfig): string {
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || "/api/v1";
   let targetUrl = config.url.startsWith("http")
     ? config.url
     : `${baseUrl.replace(/\/api\/v1$/, "")}${config.url}`;
@@ -65,46 +101,85 @@ export const customFetchInstance = async <T>(
       targetUrl += (targetUrl.includes("?") ? "&" : "?") + queryString;
     }
   }
+  return targetUrl;
+}
 
-  const headers: HeadersInit = {
-    "Content-Type": "application/json",
-    ...config.headers,
-    ...options.headers,
+async function parseErrorAndThrow(response: Response, endpointUrl: string): Promise<never> {
+  const errorBody = (await response.json().catch(() => ({}))) as ProblemDetailsPayload;
+  const retryAfterHeader = response.headers.get("Retry-After");
+  const retryAfter = retryAfterHeader ? Number.parseInt(retryAfterHeader, 10) : undefined;
+  const action = resolveErrorAction(response.status, errorBody.code, { endpoint: endpointUrl });
+  if (action.isSessionLoss) {
+    sessionLossHandler?.();
+  }
+  throw new ApiProblemError(
+    response.status,
+    errorBody,
+    Number.isNaN(retryAfter) ? undefined : retryAfter,
+  );
+}
+
+export const customFetchInstance = async <T>(
+  config: RequestConfig,
+  options: RequestInit = {},
+): Promise<T> => {
+  const targetUrl = buildTargetUrl(config);
+  const execute = (tokenOverride?: string | null) => {
+    const tokenToUse = tokenOverride !== undefined ? tokenOverride : inMemoryAccessToken;
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      ...(config.headers as Record<string, string> | undefined),
+      ...(options.headers as Record<string, string> | undefined),
+    };
+    if (tokenToUse && !headers.Authorization && !headers.authorization) {
+      headers.Authorization = `Bearer ${tokenToUse}`;
+    }
+
+    const body =
+      config.data !== undefined
+        ? typeof config.data === "string"
+          ? config.data
+          : JSON.stringify(config.data)
+        : options.body;
+
+    return fetch(targetUrl, {
+      ...options,
+      method: config.method || options.method || "GET",
+      signal: config.signal || options.signal,
+      headers,
+      body,
+      credentials: "include",
+    });
   };
 
-  const body =
-    config.data !== undefined
-      ? typeof config.data === "string"
-        ? config.data
-        : JSON.stringify(config.data)
-      : options.body;
+  let response = await execute();
 
-  const response = await fetch(targetUrl, {
-    ...options,
-    method: config.method || options.method || "GET",
-    signal: config.signal || options.signal,
-    headers,
-    body,
-    credentials: "include",
-  });
+  if (response.status === 401 && shouldAttemptRefreshOn401(targetUrl) && refreshTokenHandler) {
+    const refreshResult = await refreshTokenHandler();
+    if (refreshResult.kind === "success") {
+      response = await execute(refreshResult.accessToken);
+    } else if (refreshResult.kind === "session_lost") {
+      sessionLossHandler?.();
+    } else {
+      if (refreshResult.error instanceof ApiProblemError) {
+        throw refreshResult.error;
+      }
+      throw new ApiProblemError(503, {
+        code: "SERVICE_UNAVAILABLE",
+        detail: "Session refresh temporarily unavailable. Please retry.",
+      });
+    }
+  }
 
   if (!response.ok) {
-    const errorBody = (await response.json().catch(() => ({}))) as ProblemDetailsPayload;
-    const retryAfterHeader = response.headers.get("Retry-After");
-    const retryAfter = retryAfterHeader ? Number.parseInt(retryAfterHeader, 10) : undefined;
-    throw new ApiProblemError(
-      response.status,
-      errorBody,
-      Number.isNaN(retryAfter) ? undefined : retryAfter,
-    );
+    await parseErrorAndThrow(response, targetUrl);
   }
 
-  // Handle 204 No Content
   if (response.status === 204) {
-    return {} as T;
+    return undefined as T;
   }
 
-  return response.json() as Promise<T>;
+  return (await response.json()) as T;
 };
 
 export default customFetchInstance;

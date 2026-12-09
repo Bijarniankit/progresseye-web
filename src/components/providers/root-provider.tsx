@@ -1,15 +1,18 @@
 "use client";
 
 import defaultMessages from "@messages/en.json";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type AbstractIntlMessages, NextIntlClientProvider } from "next-intl";
 import { ThemeProvider } from "next-themes";
-import type * as React from "react";
+import * as React from "react";
 import { Toaster } from "@/components/ui/sonner";
+import { AuthProvider } from "@/lib/auth/auth-context";
 
-// Only pass namespaces used by client components (nav and footer)
+// Only pass namespaces used by client components (nav, footer, auth)
 const clientMessages = {
   nav: defaultMessages.nav,
   footer: defaultMessages.footer,
+  auth: defaultMessages.auth,
 };
 
 interface RootProviderProps {
@@ -23,12 +26,26 @@ export function RootProvider({
   locale = "en",
   messages = clientMessages as unknown as AbstractIntlMessages,
 }: RootProviderProps) {
+  const [queryClient] = React.useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            retry: false,
+            staleTime: 30_000,
+          },
+        },
+      }),
+  );
+
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-      <NextIntlClientProvider locale={locale} messages={messages} timeZone="Asia/Kolkata">
-        {children}
-        <Toaster />
-      </NextIntlClientProvider>
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+        <NextIntlClientProvider locale={locale} messages={messages} timeZone="Asia/Kolkata">
+          <AuthProvider>{children}</AuthProvider>
+          <Toaster />
+        </NextIntlClientProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   );
 }
