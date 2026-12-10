@@ -2,6 +2,7 @@
 
 import { AlertCircle, ArrowLeft, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,8 @@ interface FieldErrors {
 
 export function LoginForm({ initialSchoolSlug }: LoginFormProps) {
   const t = useTranslations("auth.login");
-  const { status, user, pendingState, applyLoginResponse, clearPendingState, logout } = useAuth();
+  const router = useRouter();
+  const { status, user, applyLoginResponse, logout } = useAuth();
   const loginMutation = useAuthControllerLogin();
 
   const [schoolSlug, setSchoolSlug] = React.useState(initialSchoolSlug ?? "");
@@ -105,6 +107,15 @@ export function LoginForm({ initialSchoolSlug }: LoginFormProps) {
         // Persist last school slug non-sensitive preference cookie for future visits
         document.cookie = `${TENANT_SLUG_COOKIE}=${encodeURIComponent(normalizedSlug)}; Path=/; SameSite=Lax; Max-Age=2592000`;
         setPassword("");
+      } else if (outcome.kind === "2fa_pending") {
+        setPassword("");
+        router.push("/2fa/verify");
+      } else if (outcome.kind === "2fa_setup_pending") {
+        setPassword("");
+        router.push("/2fa/setup");
+      } else if (outcome.kind === "pwd_change_pending") {
+        setPassword("");
+        router.push("/first-login");
       }
     } catch (err) {
       if (err instanceof ApiProblemError) {
@@ -146,41 +157,6 @@ export function LoginForm({ initialSchoolSlug }: LoginFormProps) {
 
         <Button type="button" variant="outline" className="w-full" onClick={() => void logout()}>
           {t("logoutButton")}
-        </Button>
-      </div>
-    );
-  }
-
-  if (status === "pending" && pendingState) {
-    const titleKey =
-      pendingState.kind === "2fa_pending"
-        ? "pending2faTitle"
-        : pendingState.kind === "2fa_setup_pending"
-          ? "pending2faSetupTitle"
-          : "pendingPasswordTitle";
-    const bodyKey =
-      pendingState.kind === "2fa_pending"
-        ? "pending2faBody"
-        : pendingState.kind === "2fa_setup_pending"
-          ? "pending2faSetupBody"
-          : "pendingPasswordBody";
-
-    return (
-      <div
-        role="status"
-        className="w-full max-w-md p-8 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] shadow-[var(--shadow-e2)] space-y-6"
-      >
-        <div className="w-12 h-12 rounded-[var(--radius-xl)] bg-[var(--color-brand)]/10 text-[var(--color-brand)] flex items-center justify-center">
-          <ShieldCheck className="h-6 w-6" />
-        </div>
-        <div className="space-y-2">
-          <h1 className="font-display text-2xl font-bold text-[var(--color-text)]">
-            {t(titleKey)}
-          </h1>
-          <p className="text-sm text-[var(--color-text-muted)] leading-relaxed">{t(bodyKey)}</p>
-        </div>
-        <Button type="button" variant="outline" className="w-full" onClick={clearPendingState}>
-          {t("pendingBackToLogin")}
         </Button>
       </div>
     );
@@ -268,7 +244,15 @@ export function LoginForm({ initialSchoolSlug }: LoginFormProps) {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="login-password">{t("passwordLabel")}</Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="login-password">{t("passwordLabel")}</Label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-[var(--color-brand)] hover:underline"
+            >
+              {t("forgotPasswordLink")}
+            </Link>
+          </div>
           <Input
             ref={passwordRef}
             id="login-password"

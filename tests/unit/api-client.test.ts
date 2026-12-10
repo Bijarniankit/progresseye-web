@@ -122,9 +122,37 @@ describe("api client", () => {
     expect(shouldAttemptRefreshOn401("/api/v1/auth/refresh")).toBe(false);
   });
 
-  it("excludes /auth/2fa/* routes from 401 refresh retry", () => {
-    expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/verify")).toBe(false);
+  it("excludes /auth/2fa/setup, /enable, /verify, and /recovery from 401 refresh retry", () => {
     expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/setup")).toBe(false);
+    expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/enable")).toBe(false);
+    expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/verify")).toBe(false);
+    expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/recovery")).toBe(false);
+  });
+
+  it("refreshes and retries on 401 for /auth/2fa/disable and /auth/2fa/recovery/regenerate", async () => {
+    expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/disable")).toBe(true);
+    expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/recovery/regenerate")).toBe(true);
+
+    setInMemoryAccessToken("expired-token");
+    const onRefresh = vi.fn().mockResolvedValue({ kind: "success", accessToken: "fresh-token" });
+    configureApiAuthHooks({ onRefresh, onSessionLoss: vi.fn() });
+
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ recoveryCodes: ["A-1"] }), { status: 200 }),
+      );
+
+    const res = await customFetchInstance<{ recoveryCodes: string[] }>({
+      url: "/api/v1/auth/2fa/recovery/regenerate",
+      method: "POST",
+      data: {},
+    });
+    expect(res.recoveryCodes).toEqual(["A-1"]);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 
   it("excludes all /platform/* routes from 401 refresh retry", () => {
