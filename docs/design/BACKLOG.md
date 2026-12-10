@@ -158,5 +158,13 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 - **Context**: Live i18n messages are loaded from `messages/` (`src/i18n/request.ts` imports `../../messages/*.json` and `src/components/providers/root-provider.tsx` imports `@messages/en.json`). `src/messages/` is an unused legacy directory.
 - **Task**: Remove `src/messages/` in a dedicated cleanup pass after Phase 14a-1.
 
+### 18. Audit `.env.vercel` Contents from `986b1f9`
+- **Context**: Commit `986b1f9` (replaced by force-push `f5458e0` before review) temporarily contained `.env.vercel` (variable names: `NODE_ENV`, `PORT`, `NEXT_PUBLIC_APP_URL`, `API_BASE_URL`, `API_INTERNAL_URL`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_HAS_LEAD_BACKEND`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`).
+- **Task**: Confirm no private host or secret value was exposed in `.env.vercel` and rotate if so (owner decides).
+
+### 19. Unblock `Compose Lead Flow Integration` Job After Eliminating Registry Flake
+- **Context**: `Compose Lead Flow Integration` currently has `continue-on-error: true` and is non-blocking, and occasionally hits a transient npm registry timeout when Docker builds download `@pnpm/exe.linux-x64-musl`.
+- **Task**: Cache or retry the Docker build in `.github/workflows/ci.yml` to eliminate the registry flake, then remove `continue-on-error: true` and make the job a required status check after 3 clean runs.
+
 
 
