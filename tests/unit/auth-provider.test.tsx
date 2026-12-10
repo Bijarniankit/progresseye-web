@@ -99,6 +99,15 @@ describe("AuthProvider & refresh-lock", () => {
         user: baseUser,
       }).kind,
     ).toBe("2fa_setup_pending");
+
+    expect(
+      normalizeLoginOutcome({
+        requires2Fa: true,
+        temporaryToken: "tmp-setup-invite",
+        expiresIn: 900,
+        user: { ...baseUser, isTwoFactorEnabled: false } as typeof baseUser,
+      }).kind,
+    ).toBe("2fa_setup_pending");
   });
 
   it("recovers cleanly when the first refreshing tab fails/closes mid-refresh without broadcasting", async () => {
