@@ -12,7 +12,7 @@ import { ApiProblemError } from "@/lib/api/client";
 import { resolveErrorAction } from "@/lib/api/error-map";
 import { authControllerResetPassword } from "@/lib/api/generated/endpoints/authentication-sessions/authentication-sessions";
 import { useAuth } from "@/lib/auth/auth-context";
-import { captureFragmentTokenOnce } from "@/lib/auth/fragment-token";
+import { useFragmentToken } from "@/lib/auth/fragment-token";
 import { useRateLimitCountdown } from "@/lib/auth/use-rate-limit";
 
 export function ResetPasswordForm() {
@@ -20,7 +20,7 @@ export function ResetPasswordForm() {
   const tShared = useTranslations("auth.shared");
   const { status, user, logout } = useAuth();
 
-  const [token, setToken] = React.useState<string | null>(() => captureFragmentTokenOnce());
+  const [token, setToken, ready] = useFragmentToken();
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
@@ -34,6 +34,10 @@ export function ResetPasswordForm() {
 
   const newPasswordRef = React.useRef<HTMLInputElement>(null);
   const confirmPasswordRef = React.useRef<HTMLInputElement>(null);
+
+  if (!ready) {
+    return null;
+  }
 
   if (status === "authenticated" && user) {
     return <ActiveSessionGateCard email={user.email} onSignOut={logout} />;

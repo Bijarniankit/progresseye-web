@@ -14,7 +14,7 @@ import {
   authControllerVerifyEmail,
 } from "@/lib/api/generated/endpoints/authentication-sessions/authentication-sessions";
 import { useAuth } from "@/lib/auth/auth-context";
-import { captureFragmentTokenOnce } from "@/lib/auth/fragment-token";
+import { useFragmentToken } from "@/lib/auth/fragment-token";
 import { normalizeAndValidateSlug, TENANT_SLUG_COOKIE } from "@/lib/auth/tenant-slug";
 import { useRateLimitCountdown } from "@/lib/auth/use-rate-limit";
 
@@ -38,7 +38,7 @@ export function VerifyEmailForm() {
   const tShared = useTranslations("auth.shared");
   const { status, user, logout } = useAuth();
 
-  const [token, setToken] = React.useState<string | null>(() => captureFragmentTokenOnce());
+  const [token, setToken, ready] = useFragmentToken();
   const [verifyState, setVerifyState] = React.useState<
     "idle" | "verifying" | "verified" | "expired"
   >(() => (token ? "verifying" : "expired"));
@@ -84,7 +84,11 @@ export function VerifyEmailForm() {
         setToken(null);
         setVerifyState("expired");
       });
-  }, [token, status]);
+  }, [token, status, setToken]);
+
+  if (!ready) {
+    return null;
+  }
 
   if (status === "authenticated" && user) {
     return <ActiveSessionGateCard email={user.email} onSignOut={logout} />;

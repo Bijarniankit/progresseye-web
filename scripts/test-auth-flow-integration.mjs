@@ -132,6 +132,7 @@ async function flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId
     await page.goto(`${WEB_URL}/join-school#token=${encodeURIComponent(inviteToken)}`, {
       waitUntil: "networkidle",
     });
+    await page.waitForFunction(() => window.location.hash === "", { timeout: 15000 });
     assert.equal(await page.evaluate(() => window.location.hash), "");
 
     await page.getByLabel("New Password").fill(principalPassword);
@@ -277,6 +278,7 @@ async function flowD_ForgotAndResetPassword(browser, { schoolSlug, teacherEmail 
     await page.goto(`${WEB_URL}/reset-password#token=${encodeURIComponent(resetToken)}`, {
       waitUntil: "networkidle",
     });
+    await page.waitForFunction(() => window.location.hash === "", { timeout: 15000 });
     assert.equal(await page.evaluate(() => window.location.hash), "");
 
     await page.getByLabel("New Password").fill(newTeacherPassword);
@@ -336,6 +338,7 @@ async function flowE_VerifyEmailAndResend(browser, { schoolSlug, principalToken,
     await page.goto(`${WEB_URL}/verify-email#token=${encodeURIComponent(verifyToken)}`, {
       waitUntil: "networkidle",
     });
+    await page.waitForFunction(() => window.location.hash === "", { timeout: 15000 });
     assert.equal(await page.evaluate(() => window.location.hash), "");
     await page.getByRole("heading", { name: "Email verified" }).waitFor({ timeout: 15000 });
   } finally {

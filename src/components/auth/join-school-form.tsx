@@ -14,7 +14,7 @@ import { resolveErrorAction } from "@/lib/api/error-map";
 import { authControllerJoinInvite } from "@/lib/api/generated/endpoints/authentication-sessions/authentication-sessions";
 import type { LoginResponseDto } from "@/lib/api/generated/model";
 import { useAuth } from "@/lib/auth/auth-context";
-import { captureFragmentTokenOnce } from "@/lib/auth/fragment-token";
+import { useFragmentToken } from "@/lib/auth/fragment-token";
 import { useRateLimitCountdown } from "@/lib/auth/use-rate-limit";
 
 export function JoinSchoolForm() {
@@ -23,7 +23,7 @@ export function JoinSchoolForm() {
   const router = useRouter();
   const { status, user, logout, applyLoginResponse } = useAuth();
 
-  const [token, setToken] = React.useState<string | null>(() => captureFragmentTokenOnce());
+  const [token, setToken, ready] = useFragmentToken();
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
@@ -37,6 +37,10 @@ export function JoinSchoolForm() {
 
   const passwordRef = React.useRef<HTMLInputElement>(null);
   const confirmPasswordRef = React.useRef<HTMLInputElement>(null);
+
+  if (!ready) {
+    return null;
+  }
 
   if (status === "authenticated" && user) {
     return <ActiveSessionGateCard email={user.email} onSignOut={logout} />;
