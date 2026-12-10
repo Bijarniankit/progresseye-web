@@ -70,7 +70,7 @@ export function ExpiredLinkCard({
       <div className="mt-6 flex flex-col gap-3">
         <Link
           href={actionHref}
-          className="inline-flex h-10 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-brand)] px-4 text-sm font-medium text-[var(--color-on-brand)] hover:opacity-90"
+          className="inline-flex h-10 items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-brand)] px-4 text-sm font-medium text-[var(--color-brand-foreground)] hover:opacity-90"
         >
           {actionLabel}
         </Link>

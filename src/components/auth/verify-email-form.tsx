@@ -119,7 +119,7 @@ export function VerifyEmailForm() {
         <div className="mt-6">
           <Link
             href="/login"
-            className="inline-flex h-10 w-full items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-brand)] px-4 text-sm font-medium text-[var(--color-on-brand)] hover:opacity-90"
+            className="inline-flex h-10 w-full items-center justify-center rounded-[var(--radius-md)] bg-[var(--color-brand)] px-4 text-sm font-medium text-[var(--color-brand-foreground)] hover:opacity-90"
           >
             {tShared("backToLogin")}
           </Link>
