@@ -159,4 +159,15 @@ describe("api client", () => {
     expect(shouldAttemptRefreshOn401("/api/v1/platform/auth/login")).toBe(false);
     expect(shouldAttemptRefreshOn401("/api/v1/platform/schools")).toBe(false);
   });
+
+  it("omits Content-Type application/json on bodyless requests", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    global.fetch = fetchMock;
+
+    await customFetchInstance({ url: "/api/v1/auth/2fa/setup", method: "POST" });
+    const sentHeaders = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(sentHeaders["Content-Type"]).toBeUndefined();
+  });
 });

@@ -134,21 +134,21 @@ export const customFetchInstance = async <T>(
   const targetUrl = buildTargetUrl(config);
   const execute = (tokenOverride?: string | null) => {
     const tokenToUse = tokenOverride !== undefined ? tokenOverride : inMemoryAccessToken;
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      ...(config.headers as Record<string, string> | undefined),
-      ...(options.headers as Record<string, string> | undefined),
-    };
-    if (tokenToUse && !headers.Authorization && !headers.authorization) {
-      headers.Authorization = `Bearer ${tokenToUse}`;
-    }
-
     const body =
       config.data !== undefined
         ? typeof config.data === "string"
           ? config.data
           : JSON.stringify(config.data)
         : options.body;
+
+    const headers: Record<string, string> = {
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(config.headers as Record<string, string> | undefined),
+      ...(options.headers as Record<string, string> | undefined),
+    };
+    if (tokenToUse && !headers.Authorization && !headers.authorization) {
+      headers.Authorization = `Bearer ${tokenToUse}`;
+    }
 
     return fetch(targetUrl, {
       ...options,
