@@ -201,10 +201,17 @@ async function flowB_LoginWithTotpAndRecovery(
     await page.getByRole("link", { name: "Use a recovery code instead" }).click();
     await page.waitForURL("**/2fa/recovery", { timeout: 15000 });
 
+    const recoveryResPromise = page.waitForResponse(
+      (res) => res.url().includes("/api/v1/auth/2fa/recovery") && res.request().method() === "POST",
+    );
     await page.getByLabel("Recovery code").fill(recoveryCodes[0]);
     await page.getByRole("button", { name: "Verify recovery code" }).click();
+    const recoveryRes = await recoveryResPromise;
+    const recoveryBody = await recoveryRes.json();
+    assert(recoveryBody.accessToken, "Expected principal accessToken from recovery login");
     await page.waitForURL("**/login", { timeout: 15000 });
     await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
+    return recoveryBody.accessToken;
   } finally {
     await context.close();
   }
@@ -511,27 +518,9 @@ async function main() {
       flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId }),
     );
 
-    await runFlow("b: login with TOTP challenge and recovery code", () =>
+    const principalToken = await runFlow("b: login with TOTP challenge and recovery code", () =>
       flowB_LoginWithTotpAndRecovery(browser, { schoolSlug, ...principalCtx }),
     );
-
-    // Get principal accessToken via API TOTP login for provisioning teacher test accounts
-    const pApiLogin = await apiJson("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({
-        schoolSlug,
-        email: principalCtx.principalEmail,
-        password: principalCtx.principalPassword,
-      }),
-    });
-    const pApiVerify = await apiJson("/auth/2fa/verify", {
-      method: "POST",
-      body: JSON.stringify({
-        temporaryToken: pApiLogin.temporaryToken,
-        code: generateTotp(principalCtx.totpSecret),
-      }),
-    });
-    const principalToken = pApiVerify.accessToken;
 
     const roles = await apiJson("/identity/roles", {
       headers: { Authorization: `Bearer ${principalToken}` },
