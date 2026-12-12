@@ -324,7 +324,7 @@ async function flowE_VerifyEmailAndResend(browser, { schoolSlug, principalToken,
     body: JSON.stringify({ token: inviteToken, password }),
   });
 
-  runComposeSql(`UPDATE users SET email_verified = false WHERE email = '${email}';`);
+  runComposeSql(`UPDATE users SET email_verified_at = NULL WHERE email = '${email}';`);
 
   const seenIds = new Set();
   const listBefore = await fetch(`${MAILPIT_URL}/messages`).then((r) => r.json());
