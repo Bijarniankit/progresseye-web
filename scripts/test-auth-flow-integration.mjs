@@ -342,12 +342,13 @@ async function flowE_VerifyEmailAndResend(browser, { schoolSlug, principalToken,
     await page.getByRole("heading", { name: "Check your inbox" }).waitFor({ timeout: 15000 });
 
     const verifyToken = await readLatestTokenFromMailpit(email, seenIds);
-    await page.goto(`${WEB_URL}/verify-email#token=${encodeURIComponent(verifyToken)}`, {
+    const verifyPage = await context.newPage();
+    await verifyPage.goto(`${WEB_URL}/verify-email#token=${encodeURIComponent(verifyToken)}`, {
       waitUntil: "networkidle",
     });
-    await page.waitForFunction(() => window.location.hash === "", { timeout: 15000 });
-    assert.equal(await page.evaluate(() => window.location.hash), "");
-    await page.getByRole("heading", { name: "Email verified" }).waitFor({ timeout: 15000 });
+    await verifyPage.waitForFunction(() => window.location.hash === "", { timeout: 15000 });
+    assert.equal(await verifyPage.evaluate(() => window.location.hash), "");
+    await verifyPage.getByRole("heading", { name: "Email verified" }).waitFor({ timeout: 15000 });
   } finally {
     await context.close();
   }
