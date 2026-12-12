@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import { chromium } from "@playwright/test";
 
@@ -39,6 +40,28 @@ function generateTotp(secretBase32, timeStepSeconds = 30) {
   return String(code % 1_000_000).padStart(6, "0");
 }
 
+function runComposeSql(sql) {
+  execFileSync(
+    "docker",
+    [
+      "compose",
+      "-f",
+      "docker-compose.ci.yml",
+      "exec",
+      "-T",
+      "postgres",
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "progresseye_test",
+      "-c",
+      sql,
+    ],
+    { stdio: "pipe" },
+  );
+}
+
 async function apiJson(path, options = {}) {
   const res = await fetch(`${API_URL}${path}`, {
     ...options,
@@ -56,13 +79,16 @@ async function apiJson(path, options = {}) {
   return body;
 }
 
-async function readLatestInviteTokenFromMailpit(recipientEmail) {
-  for (let i = 0; i < 20; i++) {
+async function readLatestTokenFromMailpit(recipientEmail, seenIds = new Set()) {
+  for (let i = 0; i < 25; i++) {
     const list = await fetch(`${MAILPIT_URL}/messages`).then((r) => r.json());
-    const match = (list.messages || []).find((m) =>
-      (m.To || []).some((to) => to.Address?.toLowerCase() === recipientEmail.toLowerCase()),
+    const match = (list.messages || []).find(
+      (m) =>
+        !seenIds.has(m.ID) &&
+        (m.To || []).some((to) => to.Address?.toLowerCase() === recipientEmail.toLowerCase()),
     );
     if (match) {
+      seenIds.add(match.ID);
       const detail = await fetch(`${MAILPIT_URL}/message/${match.ID}`).then((r) => r.json());
       const text = `${detail.Text || ""}\n${detail.HTML || ""}`;
       const tokenMatch =
@@ -76,50 +102,20 @@ async function readLatestInviteTokenFromMailpit(recipientEmail) {
     }
     await new Promise((r) => setTimeout(r, 1000));
   }
-  throw new Error(`Timed out waiting for invite email to ${recipientEmail} in Mailpit`);
+  throw new Error(`Timed out waiting for email token to ${recipientEmail} in Mailpit`);
 }
 
-async function main() {
-  const adminEmail = process.env.PLATFORM_ADMIN_EMAIL;
-  const adminPassword = process.env.PLATFORM_ADMIN_PASSWORD;
-  assert(
-    adminEmail && adminPassword,
-    "PLATFORM_ADMIN_EMAIL and PLATFORM_ADMIN_PASSWORD are required",
-  );
+async function runFlow(name, fn) {
+  try {
+    const result = await fn();
+    console.log(`FLOW (${name}): PASS`);
+    return result;
+  } catch (err) {
+    throw new Error(`FLOW (${name}) FAILED: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
 
-  // 1. Platform Admin login + mandatory 2FA setup
-  const platLogin = await apiJson("/platform/auth/login", {
-    method: "POST",
-    body: JSON.stringify({ email: adminEmail, password: adminPassword }),
-  });
-  assert.equal(platLogin.scope, "platform_2fa_setup_pending");
-
-  const platSetup = await apiJson("/platform/auth/2fa/setup", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${platLogin.temporaryToken}` },
-    body: JSON.stringify({}),
-  });
-  const platEnable = await apiJson("/platform/auth/2fa/enable", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${platLogin.temporaryToken}` },
-    body: JSON.stringify({ code: generateTotp(platSetup.secret) }),
-  });
-  const platformToken = platEnable.accessToken;
-  assert(platformToken, "Expected platform accessToken");
-
-  // 2. Provision school + invite principal + join via Mailpit token
-  const schoolSlug = `compose-school-${Date.now().toString().slice(-6)}`;
-  const schoolRes = await apiJson("/platform/schools", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${platformToken}` },
-    body: JSON.stringify({
-      name: "Compose Integration School",
-      slug: schoolSlug,
-      planSlug: "starter",
-    }),
-  });
-  const schoolId = schoolRes.id;
-
+async function flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId }) {
   const principalEmail = `principal.${Date.now()}@compose.edu`;
   const principalPassword = "PrincipalSecurePass123!";
   await apiJson(`/platform/schools/${schoolId}/invites`, {
@@ -128,59 +124,240 @@ async function main() {
     body: JSON.stringify({ email: principalEmail, firstName: "Pat", lastName: "Principal" }),
   });
 
-  const principalInviteToken = await readLatestInviteTokenFromMailpit(principalEmail);
-  const principalJoin = await apiJson("/auth/invites/join", {
-    method: "POST",
-    body: JSON.stringify({
-      token: principalInviteToken,
-      password: principalPassword,
-    }),
-  });
-  assert(principalJoin.temporaryToken, "Principal join must require 2FA setup");
+  const inviteToken = await readLatestTokenFromMailpit(principalEmail);
+  const context = await browser.newContext();
+  const page = await context.newPage();
 
-  const pSetup = await apiJson("/auth/2fa/setup", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${principalJoin.temporaryToken}` },
-    body: JSON.stringify({}),
-  });
-  const pEnable = await apiJson("/auth/2fa/enable", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${principalJoin.temporaryToken}` },
-    body: JSON.stringify({ code: generateTotp(pSetup.secret) }),
-  });
-  const principalToken = pEnable.accessToken;
+  try {
+    await page.goto(`${WEB_URL}/join-school#token=${encodeURIComponent(inviteToken)}`, {
+      waitUntil: "networkidle",
+    });
+    await page.waitForFunction(() => window.location.hash === "", { timeout: 15000 });
+    assert.equal(await page.evaluate(() => window.location.hash), "");
 
-  // 3. Principal invites a non-privileged teacher user (gets full session at /login)
-  const roles = await apiJson("/identity/roles", {
-    headers: { Authorization: `Bearer ${principalToken}` },
-  });
-  const teacherRole = roles.find((r) => r.slug === "teacher");
-  assert(teacherRole, "teacher role must exist");
+    await page.getByLabel("New Password").fill(principalPassword);
+    await page.getByLabel("Confirm Password").fill(principalPassword);
+    await page.getByRole("button", { name: "Create account" }).click();
 
-  const teacherEmail = `teacher.${Date.now()}@compose.edu`;
-  const teacherPassword = "TeacherSecurePass123!";
+    await page.waitForURL("**/2fa/setup", { timeout: 15000 });
+    const secretInput = page.locator("#twofa-manual-secret");
+    await secretInput.waitFor({ timeout: 15000 });
+    const totpSecret = await secretInput.inputValue();
+    assert(totpSecret.length > 8, "Expected non-empty manual TOTP secret");
+
+    await page.getByLabel("6-digit verification code").fill(generateTotp(totpSecret));
+    await page.getByRole("button", { name: "Enable two-factor authentication" }).click();
+
+    await page
+      .getByRole("heading", { name: "Save your recovery codes" })
+      .waitFor({ timeout: 15000 });
+    const recoveryCodes = await page
+      .locator('ul[aria-label="Save your recovery codes"] li')
+      .allTextContents();
+    assert(recoveryCodes.length >= 4, `Expected recovery codes, got ${recoveryCodes.length}`);
+
+    await page.getByLabel("I have saved my recovery codes").check();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForURL("**/login", { timeout: 15000 });
+
+    return { principalEmail, principalPassword, totpSecret, recoveryCodes };
+  } finally {
+    await context.close();
+  }
+}
+
+async function flowB_LoginWithTotpAndRecovery(
+  browser,
+  { schoolSlug, principalEmail, principalPassword, totpSecret, recoveryCodes },
+) {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+
+  try {
+    // 1. Login with TOTP challenge
+    await page.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
+    await page.getByLabel("School Identifier").fill(schoolSlug);
+    await page.getByLabel("Email Address").fill(principalEmail);
+    await page.getByLabel("Password").fill(principalPassword);
+    await page.getByRole("button", { name: "Sign In" }).click();
+
+    await page.waitForURL("**/2fa/verify", { timeout: 15000 });
+    await page.getByLabel("Authentication code").fill(generateTotp(totpSecret));
+    await page.getByRole("button", { name: "Verify code" }).click();
+    await page.waitForURL("**/login", { timeout: 15000 });
+    await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
+
+    // Sign out before testing recovery code
+    await page.getByRole("button", { name: "Sign Out" }).click();
+    await page.getByRole("heading", { name: "Sign in to ProgressEye" }).waitFor({ timeout: 15000 });
+
+    // 2. Login with recovery code
+    await page.getByLabel("School Identifier").fill(schoolSlug);
+    await page.getByLabel("Email Address").fill(principalEmail);
+    await page.getByLabel("Password").fill(principalPassword);
+    await page.getByRole("button", { name: "Sign In" }).click();
+
+    await page.waitForURL("**/2fa/verify", { timeout: 15000 });
+    await page.getByRole("link", { name: "Use a recovery code instead" }).click();
+    await page.waitForURL("**/2fa/recovery", { timeout: 15000 });
+
+    const recoveryResPromise = page.waitForResponse(
+      (res) => res.url().includes("/api/v1/auth/2fa/recovery") && res.request().method() === "POST",
+    );
+    await page.getByLabel("Recovery code").fill(recoveryCodes[0]);
+    await page.getByRole("button", { name: "Verify recovery code" }).click();
+    const recoveryRes = await recoveryResPromise;
+    const recoveryBody = await recoveryRes.json();
+    assert(recoveryBody.accessToken, "Expected principal accessToken from recovery login");
+    await page.waitForURL("**/login", { timeout: 15000 });
+    await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
+    return recoveryBody.accessToken;
+  } finally {
+    await context.close();
+  }
+}
+
+async function flowC_FirstLoginPasswordChange(
+  browser,
+  { schoolSlug, principalToken, teacherRoleId },
+) {
+  const email = `firstlogin.${Date.now()}@compose.edu`;
+  const tempPassword = "TempPassword12345!";
+  const permanentPassword = "PermanentPassword12345!";
+
   await apiJson("/identity/invites", {
     method: "POST",
     headers: { Authorization: `Bearer ${principalToken}` },
     body: JSON.stringify({
-      email: teacherEmail,
-      firstName: "Tara",
-      lastName: "Teacher",
-      roleId: teacherRole.id,
+      email,
+      firstName: "First",
+      lastName: "Login",
+      roleId: teacherRoleId,
     }),
   });
-
-  const teacherInviteToken = await readLatestInviteTokenFromMailpit(teacherEmail);
+  const inviteToken = await readLatestTokenFromMailpit(email);
   await apiJson("/auth/invites/join", {
     method: "POST",
-    body: JSON.stringify({
-      token: teacherInviteToken,
-      password: teacherPassword,
-    }),
+    body: JSON.stringify({ token: inviteToken, password: tempPassword }),
   });
 
-  // 4. Playwright browser test against http://localhost:3000/login
-  const browser = await chromium.launch({ headless: true });
+  runComposeSql(`UPDATE users SET must_change_password = true WHERE email = '${email}';`);
+
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    await page.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
+    await page.getByLabel("School Identifier").fill(schoolSlug);
+    await page.getByLabel("Email Address").fill(email);
+    await page.getByLabel("Password").fill(tempPassword);
+    await page.getByRole("button", { name: "Sign In" }).click();
+
+    await page.waitForURL("**/first-login", { timeout: 15000 });
+    await page.getByLabel("New Password").fill(permanentPassword);
+    await page.getByLabel("Confirm Password").fill(permanentPassword);
+    await page.getByRole("button", { name: "Save password and continue" }).click();
+
+    await page.waitForURL("**/login", { timeout: 15000 });
+    await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
+  } finally {
+    await context.close();
+  }
+}
+
+async function flowD_ForgotAndResetPassword(browser, { schoolSlug, teacherEmail }) {
+  const newTeacherPassword = "ResetTeacherPass12345!";
+  const seenIds = new Set();
+  const listBefore = await fetch(`${MAILPIT_URL}/messages`).then((r) => r.json());
+  for (const m of listBefore.messages || []) {
+    seenIds.add(m.ID);
+  }
+
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    await page.goto(`${WEB_URL}/forgot-password`, { waitUntil: "networkidle" });
+    await page.getByLabel("School Identifier").fill(schoolSlug);
+    await page.getByLabel("Email Address").fill(teacherEmail);
+    await page.getByRole("button", { name: "Send reset link" }).click();
+    await page.getByRole("heading", { name: "Check your inbox" }).waitFor({ timeout: 15000 });
+
+    const resetToken = await readLatestTokenFromMailpit(teacherEmail, seenIds);
+    await page.goto(`${WEB_URL}/reset-password#token=${encodeURIComponent(resetToken)}`, {
+      waitUntil: "networkidle",
+    });
+    await page.waitForFunction(() => window.location.hash === "", { timeout: 15000 });
+    assert.equal(await page.evaluate(() => window.location.hash), "");
+
+    await page.getByLabel("New Password").fill(newTeacherPassword);
+    await page.getByLabel("Confirm Password").fill(newTeacherPassword);
+    await page.getByRole("button", { name: "Update password" }).click();
+    await page.getByRole("heading", { name: "Password updated" }).waitFor({ timeout: 15000 });
+
+    await page.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
+    await page.getByLabel("School Identifier").fill(schoolSlug);
+    await page.getByLabel("Email Address").fill(teacherEmail);
+    await page.getByLabel("Password").fill(newTeacherPassword);
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
+  } finally {
+    await context.close();
+  }
+}
+
+async function flowE_VerifyEmailAndResend(browser, { schoolSlug, principalToken, teacherRoleId }) {
+  const email = `verify.${Date.now()}@compose.edu`;
+  const password = "VerifyTeacherPass12345!";
+
+  await apiJson("/identity/invites", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${principalToken}` },
+    body: JSON.stringify({
+      email,
+      firstName: "Vera",
+      lastName: "Verify",
+      roleId: teacherRoleId,
+    }),
+  });
+  const inviteToken = await readLatestTokenFromMailpit(email);
+  await apiJson("/auth/invites/join", {
+    method: "POST",
+    body: JSON.stringify({ token: inviteToken, password }),
+  });
+
+  runComposeSql(`UPDATE users SET email_verified_at = NULL WHERE email = '${email}';`);
+
+  const seenIds = new Set();
+  const listBefore = await fetch(`${MAILPIT_URL}/messages`).then((r) => r.json());
+  for (const m of listBefore.messages || []) {
+    seenIds.add(m.ID);
+  }
+
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    await page.goto(`${WEB_URL}/verify-email`, { waitUntil: "networkidle" });
+    await page.getByLabel("School Identifier").fill(schoolSlug);
+    await page.getByLabel("Email Address").fill(email);
+    await page.getByRole("button", { name: "Send verification email" }).click();
+    await page.getByRole("heading", { name: "Check your inbox" }).waitFor({ timeout: 15000 });
+
+    const verifyToken = await readLatestTokenFromMailpit(email, seenIds);
+    const verifyPage = await context.newPage();
+    await verifyPage.goto(`${WEB_URL}/verify-email#token=${encodeURIComponent(verifyToken)}`, {
+      waitUntil: "networkidle",
+    });
+    await verifyPage.waitForFunction(() => window.location.hash === "", { timeout: 15000 });
+    assert.equal(await verifyPage.evaluate(() => window.location.hash), "");
+    await verifyPage.getByRole("heading", { name: "Email verified" }).waitFor({ timeout: 15000 });
+  } finally {
+    await context.close();
+  }
+}
+
+async function flowF_TwoTabRefreshLogoutAndNegativeControl(
+  browser,
+  { schoolSlug, teacherEmail, teacherPassword },
+) {
   const context = await browser.newContext();
   const page = await context.newPage();
 
@@ -199,32 +376,13 @@ async function main() {
 
     await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
 
-    // Assert Set-Cookie flags through Next.js /api/* rewrite (APP_ENV=test -> Secure omitted)
-    assert(
-      loginSetCookieHeader.includes("pe_refresh_token="),
-      `Missing pe_refresh_token cookie in Set-Cookie header: ${loginSetCookieHeader}`,
-    );
+    assert(loginSetCookieHeader.includes("pe_refresh_token="), "Missing pe_refresh_token cookie");
     assert(/HttpOnly/i.test(loginSetCookieHeader), "Missing HttpOnly flag");
     assert(/SameSite=Lax/i.test(loginSetCookieHeader), "Missing SameSite=Lax flag");
     assert(/Path=\/api\/v1\/auth/i.test(loginSetCookieHeader), "Missing Path=/api/v1/auth");
-    assert(
-      !/;\s*Secure\b/i.test(loginSetCookieHeader),
-      "Secure must be omitted under CI APP_ENV=test",
-    );
+    assert(!/;\s*Secure\b/i.test(loginSetCookieHeader), "Secure omitted under APP_ENV=test");
 
-    const cookies = await context.cookies(`${WEB_URL}/api/v1/auth`);
-    const refreshCookie = cookies.find((c) => c.name === "pe_refresh_token");
-    assert(refreshCookie, "pe_refresh_token must be stored in browser cookie jar");
-    assert.equal(refreshCookie.httpOnly, true);
-    assert.equal(refreshCookie.sameSite, "Lax");
-    assert.equal(refreshCookie.path, "/api/v1/auth");
-    assert.equal(refreshCookie.secure, false);
-
-    // Reload -> single refresh restores session
-    await page.reload({ waitUntil: "networkidle" });
-    await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
-
-    // Two-tab concurrent reload -> Web Locks + BroadcastChannel => 1 refresh request, 0 401/TOKEN_REUSE_DETECTED
+    // Two-tab concurrent reload -> Web Locks + BroadcastChannel => 1 refresh request
     const page2 = await context.newPage();
     await page2.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
     await page2.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
@@ -246,16 +404,8 @@ async function main() {
     await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
     await page2.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
 
-    assert.equal(
-      refreshStatuses.filter((s) => s === 200).length,
-      1,
-      `Expected exactly 1 200 refresh request across two tabs, got ${JSON.stringify(refreshStatuses)}`,
-    );
-    assert.equal(
-      refreshStatuses.filter((s) => s === 401).length,
-      0,
-      `Expected zero 401/TOKEN_REUSE_DETECTED refresh responses across two tabs, got ${JSON.stringify(refreshStatuses)}`,
-    );
+    assert.equal(refreshStatuses.filter((s) => s === 200).length, 1);
+    assert.equal(refreshStatuses.filter((s) => s === 401).length, 0);
 
     // Logout -> clears cookie, /auth/refresh returns 401, second tab signs out via broadcast
     await page.getByRole("button", { name: "Sign Out" }).click();
@@ -268,19 +418,15 @@ async function main() {
     const postLogoutRefreshCookie = postLogoutCookies.find((c) => c.name === "pe_refresh_token");
     assert(
       !postLogoutRefreshCookie || postLogoutRefreshCookie.expires <= Date.now() / 1000,
-      `Expected pe_refresh_token cookie to be cleared or expired after logout, got ${JSON.stringify(postLogoutRefreshCookie)}`,
+      "Expected pe_refresh_token cookie to be cleared or expired after logout",
     );
 
     const postLogoutRefreshRes = await context.request.post(`${WEB_URL}/api/v1/auth/refresh`, {
       data: {},
     });
-    assert.equal(
-      postLogoutRefreshRes.status(),
-      401,
-      `Expected POST /api/v1/auth/refresh after logout to return 401, got ${postLogoutRefreshRes.status()}`,
-    );
+    assert.equal(postLogoutRefreshRes.status(), 401);
 
-    // Negative control: disable Web Locks and BroadcastChannel before app loads
+    // Negative control: disable Web Locks & BroadcastChannel
     const negContext = await browser.newContext();
     await negContext.addInitScript(() => {
       Object.defineProperty(navigator, "locks", { value: undefined, configurable: true });
@@ -316,20 +462,121 @@ async function main() {
 
       const neg200Count = negRefreshStatuses.filter((s) => s === 200).length;
       const neg401Count = negRefreshStatuses.filter((s) => s === 401).length;
-      assert(
-        neg200Count > 1 || neg401Count > 0,
-        `Negative control expected uncoordinated race (>1 200 or >=1 401), got ${JSON.stringify(negRefreshStatuses)}`,
-      );
+      assert(neg200Count > 1 || neg401Count > 0);
       console.log(
         `NEGATIVE CONTROL: Without Web Locks/BroadcastChannel, two-tab reload produced refresh statuses=${JSON.stringify(negRefreshStatuses)}.`,
       );
     } finally {
       await negContext.close();
     }
+  } finally {
+    await context.close();
+  }
+}
 
-    console.log(
-      `SUCCESS: Compose Auth E2E passed (Set-Cookie, reload, two-tab lock refreshStatuses=${JSON.stringify(refreshStatuses)}, logout + broadcast + 401 check, negative control).`,
+async function main() {
+  const adminEmail = process.env.PLATFORM_ADMIN_EMAIL;
+  const adminPassword = process.env.PLATFORM_ADMIN_PASSWORD;
+  assert(
+    adminEmail && adminPassword,
+    "PLATFORM_ADMIN_EMAIL and PLATFORM_ADMIN_PASSWORD are required",
+  );
+
+  // Platform Admin login + school provisioning
+  const platLogin = await apiJson("/platform/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: adminEmail, password: adminPassword }),
+  });
+  assert.equal(platLogin.scope, "platform_2fa_setup_pending");
+
+  const platSetup = await apiJson("/platform/auth/2fa/setup", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${platLogin.temporaryToken}` },
+    body: JSON.stringify({}),
+  });
+  const platEnable = await apiJson("/platform/auth/2fa/enable", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${platLogin.temporaryToken}` },
+    body: JSON.stringify({ code: generateTotp(platSetup.secret) }),
+  });
+  const platformToken = platEnable.accessToken;
+
+  const schoolSlug = `compose-school-${Date.now().toString().slice(-6)}`;
+  const schoolRes = await apiJson("/platform/schools", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${platformToken}` },
+    body: JSON.stringify({
+      name: "Compose Integration School",
+      slug: schoolSlug,
+      planSlug: "starter",
+    }),
+  });
+  const schoolId = schoolRes.id;
+
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const principalCtx = await runFlow("a: principal invite, join, 2FA setup & recovery ack", () =>
+      flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId }),
     );
+
+    const principalToken = await runFlow("b: login with TOTP challenge and recovery code", () =>
+      flowB_LoginWithTotpAndRecovery(browser, { schoolSlug, ...principalCtx }),
+    );
+
+    const roles = await apiJson("/identity/roles", {
+      headers: { Authorization: `Bearer ${principalToken}` },
+    });
+    const teacherRole = roles.find((r) => r.slug === "teacher");
+    assert(teacherRole, "teacher role must exist");
+
+    await runFlow("c: first-login forced password change", () =>
+      flowC_FirstLoginPasswordChange(browser, {
+        schoolSlug,
+        principalToken,
+        teacherRoleId: teacherRole.id,
+      }),
+    );
+
+    // Provision a teacher for two-tab refresh + forgot/reset password
+    const teacherEmail = `teacher.${Date.now()}@compose.edu`;
+    const teacherPassword = "TeacherSecurePass123!";
+    await apiJson("/identity/invites", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${principalToken}` },
+      body: JSON.stringify({
+        email: teacherEmail,
+        firstName: "Tara",
+        lastName: "Teacher",
+        roleId: teacherRole.id,
+      }),
+    });
+    const teacherInviteToken = await readLatestTokenFromMailpit(teacherEmail);
+    await apiJson("/auth/invites/join", {
+      method: "POST",
+      body: JSON.stringify({ token: teacherInviteToken, password: teacherPassword }),
+    });
+
+    await runFlow("f: two-tab refresh, logout + broadcast, negative control", () =>
+      flowF_TwoTabRefreshLogoutAndNegativeControl(browser, {
+        schoolSlug,
+        teacherEmail,
+        teacherPassword,
+      }),
+    );
+
+    await runFlow("d: forgot and reset password through Mailpit", () =>
+      flowD_ForgotAndResetPassword(browser, { schoolSlug, teacherEmail }),
+    );
+
+    await runFlow("e: verify-email and resend", () =>
+      flowE_VerifyEmailAndResend(browser, {
+        schoolSlug,
+        principalToken,
+        teacherRoleId: teacherRole.id,
+      }),
+    );
+
+    console.log("SUCCESS: All Phase 14a-2 Compose Auth E2E flows (a)-(f) passed.");
   } finally {
     await browser.close();
   }

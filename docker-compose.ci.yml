@@ -78,8 +78,6 @@ services:
       AUTH_LOG_HMAC_SECRET: ci-test-auth-log-hmac-secret-32chars
       AUTH_GRACE_ENC_KEY: ci-test-grace-enc-key-min-32-chars!
       AUTH_TOTP_ENC_KEY: ci-test-totp-enc-key-min-32-chars!!
-      ENABLE_PLATFORM_BOOTSTRAP: "true"
-      PLATFORM_BOOTSTRAP_SECRET: ci-test-platform-bootstrap-secret-32ch
       JWT_ACCESS_SECRET: test-jwt-access-secret-min-32-chars-long
       JWT_REFRESH_SECRET: test-jwt-refresh-secret-min-32-chars-long
     depends_on:

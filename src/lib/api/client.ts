@@ -75,12 +75,20 @@ const AUTH_SKIP_RETRY_PATHS = [
   "/api/v1/auth/refresh",
   "/api/v1/auth/logout",
   "/api/v1/auth/logout-all",
-  "/api/v1/auth/2fa/",
-  "/api/v1/platform/",
+  "/api/v1/auth/2fa/setup",
+  "/api/v1/auth/2fa/enable",
+  "/api/v1/auth/2fa/verify",
+  "/api/v1/auth/2fa/recovery",
 ];
 
+const AUTH_SKIP_RETRY_PREFIXES = ["/api/v1/platform/"];
+
 export function shouldAttemptRefreshOn401(url: string): boolean {
-  return !AUTH_SKIP_RETRY_PATHS.some((path) => url.includes(path));
+  const pathname = url.split("?")[0] ?? url;
+  if (AUTH_SKIP_RETRY_PREFIXES.some((prefix) => pathname.includes(prefix))) {
+    return false;
+  }
+  return !AUTH_SKIP_RETRY_PATHS.some((path) => pathname.endsWith(path));
 }
 
 function buildTargetUrl(config: RequestConfig): string {
@@ -126,21 +134,21 @@ export const customFetchInstance = async <T>(
   const targetUrl = buildTargetUrl(config);
   const execute = (tokenOverride?: string | null) => {
     const tokenToUse = tokenOverride !== undefined ? tokenOverride : inMemoryAccessToken;
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      ...(config.headers as Record<string, string> | undefined),
-      ...(options.headers as Record<string, string> | undefined),
-    };
-    if (tokenToUse && !headers.Authorization && !headers.authorization) {
-      headers.Authorization = `Bearer ${tokenToUse}`;
-    }
-
     const body =
       config.data !== undefined
         ? typeof config.data === "string"
           ? config.data
           : JSON.stringify(config.data)
         : options.body;
+
+    const headers: Record<string, string> = {
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(config.headers as Record<string, string> | undefined),
+      ...(options.headers as Record<string, string> | undefined),
+    };
+    if (tokenToUse && !headers.Authorization && !headers.authorization) {
+      headers.Authorization = `Bearer ${tokenToUse}`;
+    }
 
     return fetch(targetUrl, {
       ...options,

@@ -74,6 +74,15 @@ export function normalizeLoginOutcome(dto: LoginResponseDto): LoginOutcome {
   };
 
   if (dto.requires2Fa && dto.temporaryToken) {
+    const isTwoFactorEnabled = (dto.user as { isTwoFactorEnabled?: boolean } | undefined)
+      ?.isTwoFactorEnabled;
+    if (isTwoFactorEnabled === false) {
+      return {
+        kind: "2fa_setup_pending",
+        temporaryToken: dto.temporaryToken,
+        user,
+      };
+    }
     return {
       kind: "2fa_pending",
       temporaryToken: dto.temporaryToken,

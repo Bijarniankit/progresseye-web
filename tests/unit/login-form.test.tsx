@@ -7,6 +7,11 @@ import { LoginForm } from "@/components/auth/login-form";
 import { AuthProvider } from "@/lib/auth/auth-context";
 import { resetRefreshLockStateForTests } from "@/lib/auth/refresh-lock";
 
+const pushMock = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: pushMock, replace: vi.fn() }),
+}));
+
 function renderLoginForm(initialSchoolSlug?: string | null) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -26,6 +31,7 @@ describe("LoginForm", () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
+    pushMock.mockReset();
     resetRefreshLockStateForTests();
   });
 
@@ -135,7 +141,7 @@ describe("LoginForm", () => {
     });
   });
 
-  it("renders interim state for 2fa_pending, 2fa_setup_pending, and pwd_change_pending with reset button", async () => {
+  it("routes 2fa_pending, 2fa_setup_pending, and pwd_change_pending to their dedicated screens", async () => {
     const responses = [
       { requires2Fa: true, temporaryToken: "t1", expiresIn: 300 },
       { temporaryToken: "t2", expiresIn: 900 },
@@ -176,13 +182,9 @@ describe("LoginForm", () => {
 
     renderLoginForm("greenwood");
 
-    const expectedTitles = [
-      "Two-factor verification required",
-      "Two-factor setup required",
-      "Password update required",
-    ];
+    const expectedRoutes = ["/2fa/verify", "/2fa/setup", "/first-login"];
 
-    for (const expectedTitle of expectedTitles) {
+    for (const expectedRoute of expectedRoutes) {
       fireEvent.change(screen.getByLabelText("Email Address"), {
         target: { value: "teacher@greenwood.com" },
       });
@@ -192,9 +194,8 @@ describe("LoginForm", () => {
       fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
 
       await waitFor(() => {
-        expect(screen.getByRole("heading", { name: expectedTitle })).toBeDefined();
+        expect(pushMock).toHaveBeenCalledWith(expectedRoute);
       });
-      fireEvent.click(screen.getByRole("button", { name: "Use a different account" }));
     }
   });
 });
