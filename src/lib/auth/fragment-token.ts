@@ -19,8 +19,12 @@ export function readFragmentToken(): string | null {
     return paramToken || null;
   }
 
-  const bare = decodeURIComponent(stripped).trim();
-  return bare || null;
+  try {
+    const bare = decodeURIComponent(stripped).trim();
+    return bare || null;
+  } catch {
+    return null;
+  }
 }
 
 export function clearFragmentHash(): void {

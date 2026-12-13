@@ -61,8 +61,24 @@ export interface AuthContextValue {
 
 const AuthContext = React.createContext<AuthContextValue | null>(null);
 
+function readScopeFromTemporaryToken(temporaryToken?: string): string | undefined {
+  if (!temporaryToken) return undefined;
+  const parts = temporaryToken.split(".");
+  if (parts.length !== 3 || !parts[1]) return undefined;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const payload = JSON.parse(atob(padded)) as { scope?: unknown };
+    return typeof payload.scope === "string" ? payload.scope : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Normalizes Orval's flat `LoginResponseDto` into a strict discriminated union.
+ * Routes on explicit server `scope` (response body or JWT claim) first,
+ * falling back to `requires2Fa` / `mustChangePassword` when no scope is present.
  */
 export function normalizeLoginOutcome(dto: LoginResponseDto): LoginOutcome {
   const user: AuthUser = {
@@ -73,37 +89,42 @@ export function normalizeLoginOutcome(dto: LoginResponseDto): LoginOutcome {
     roles: Array.isArray(dto.user.roles) ? dto.user.roles : [],
   };
 
-  if (dto.requires2Fa && dto.temporaryToken) {
-    const isTwoFactorEnabled = (dto.user as { isTwoFactorEnabled?: boolean } | undefined)
-      ?.isTwoFactorEnabled;
-    if (isTwoFactorEnabled === false) {
+  const explicitScope =
+    (dto as { scope?: string }).scope ?? readScopeFromTemporaryToken(dto.temporaryToken);
+
+  if (dto.temporaryToken) {
+    if (explicitScope === "2fa_setup_pending" || explicitScope === "platform_2fa_setup_pending") {
       return {
         kind: "2fa_setup_pending",
         temporaryToken: dto.temporaryToken,
         user,
       };
     }
-    return {
-      kind: "2fa_pending",
-      temporaryToken: dto.temporaryToken,
-      user,
-    };
-  }
-
-  if (dto.mustChangePassword && dto.temporaryToken) {
-    return {
-      kind: "pwd_change_pending",
-      temporaryToken: dto.temporaryToken,
-      user,
-    };
-  }
-
-  if (dto.temporaryToken && !dto.accessToken) {
-    return {
-      kind: "2fa_setup_pending",
-      temporaryToken: dto.temporaryToken,
-      user,
-    };
+    if (explicitScope === "pwd_change_pending" || dto.mustChangePassword) {
+      return {
+        kind: "pwd_change_pending",
+        temporaryToken: dto.temporaryToken,
+        user,
+      };
+    }
+    if (
+      explicitScope === "2fa_pending" ||
+      explicitScope === "platform_2fa_pending" ||
+      dto.requires2Fa
+    ) {
+      return {
+        kind: "2fa_pending",
+        temporaryToken: dto.temporaryToken,
+        user,
+      };
+    }
+    if (!dto.accessToken) {
+      return {
+        kind: "2fa_setup_pending",
+        temporaryToken: dto.temporaryToken,
+        user,
+      };
+    }
   }
 
   if (!dto.accessToken) {

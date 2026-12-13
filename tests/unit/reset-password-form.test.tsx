@@ -41,7 +41,7 @@ describe("ResetPasswordForm", () => {
     const secretToken = "reset-tok-123.secretXYZ";
     window.history.replaceState(null, "", `/reset-password#token=${secretToken}`);
 
-    global.fetch = vi.fn().mockImplementation((url: string) => {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
       if (String(url).includes("/api/v1/auth/reset-password")) {
         return Promise.resolve(
           new Response(JSON.stringify({ code: "BAD_REQUEST" }), { status: 400 }),
@@ -49,6 +49,7 @@ describe("ResetPasswordForm", () => {
       }
       return Promise.resolve(new Response("{}", { status: 200 }));
     });
+    global.fetch = fetchMock;
 
     const { container } = renderResetPassword(true);
 
@@ -66,8 +67,19 @@ describe("ResetPasswordForm", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toBeDefined();
     });
+    const resetPostCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).includes("/api/v1/auth/reset-password"),
+    );
+    expect(resetPostCalls).toHaveLength(1);
     expect(container.innerHTML).not.toContain(secretToken);
     expect(window.location.href).not.toContain(secretToken);
+  });
+
+  it("handles malformed percent-encoded URL fragment without crashing", () => {
+    window.history.replaceState(null, "", "/reset-password#%E0%A4%A");
+    renderResetPassword();
+    expect(window.location.hash).toBe("");
+    expect(screen.getByRole("heading", { name: "Link used or expired" })).toBeDefined();
   });
 
   it("shows link used or expired state when reloaded without a hash", () => {

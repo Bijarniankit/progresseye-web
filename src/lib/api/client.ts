@@ -70,25 +70,28 @@ export function configureApiAuthHooks(hooks: {
   sessionLossHandler = hooks.onSessionLoss;
 }
 
-const AUTH_SKIP_RETRY_PATHS = [
-  "/api/v1/auth/login",
-  "/api/v1/auth/refresh",
-  "/api/v1/auth/logout",
-  "/api/v1/auth/logout-all",
-  "/api/v1/auth/2fa/setup",
-  "/api/v1/auth/2fa/enable",
-  "/api/v1/auth/2fa/verify",
-  "/api/v1/auth/2fa/recovery",
-];
+function hasExplicitAuthorizationHeader(headers?: HeadersInit): boolean {
+  if (!headers) return false;
+  if (headers instanceof Headers) {
+    return headers.has("authorization");
+  }
+  if (Array.isArray(headers)) {
+    return headers.some(([key]) => key.toLowerCase() === "authorization");
+  }
+  return Object.keys(headers).some((key) => key.toLowerCase() === "authorization");
+}
 
-const AUTH_SKIP_RETRY_PREFIXES = ["/api/v1/platform/"];
-
-export function shouldAttemptRefreshOn401(url: string): boolean {
-  const pathname = url.split("?")[0] ?? url;
-  if (AUTH_SKIP_RETRY_PREFIXES.some((prefix) => pathname.includes(prefix))) {
+export function shouldAttemptRefreshOn401(
+  url: string,
+  options?: { hasExplicitAuth?: boolean; hasInMemoryToken?: boolean },
+): boolean {
+  const pathname = (url.split("?")[0] ?? url).trim();
+  if (pathname.endsWith("/api/v1/auth/refresh")) {
     return false;
   }
-  return !AUTH_SKIP_RETRY_PATHS.some((path) => pathname.endsWith(path));
+  const hasExplicitAuth = options?.hasExplicitAuth ?? false;
+  const hasInMemoryToken = options?.hasInMemoryToken ?? Boolean(inMemoryAccessToken);
+  return hasInMemoryToken && !hasExplicitAuth;
 }
 
 function buildTargetUrl(config: RequestConfig): string {
@@ -160,9 +163,21 @@ export const customFetchInstance = async <T>(
     });
   };
 
+  const sentWithExplicitAuth =
+    hasExplicitAuthorizationHeader(config.headers) ||
+    hasExplicitAuthorizationHeader(options.headers);
+  const sentWithInMemoryToken = Boolean(inMemoryAccessToken) && !sentWithExplicitAuth;
+
   let response = await execute();
 
-  if (response.status === 401 && shouldAttemptRefreshOn401(targetUrl) && refreshTokenHandler) {
+  if (
+    response.status === 401 &&
+    shouldAttemptRefreshOn401(targetUrl, {
+      hasExplicitAuth: sentWithExplicitAuth,
+      hasInMemoryToken: sentWithInMemoryToken,
+    }) &&
+    refreshTokenHandler
+  ) {
     const refreshResult = await refreshTokenHandler();
     if (refreshResult.kind === "success") {
       response = await execute(refreshResult.accessToken);

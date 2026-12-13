@@ -4,7 +4,6 @@ import {
   configureApiAuthHooks,
   customFetchInstance,
   setInMemoryAccessToken,
-  shouldAttemptRefreshOn401,
 } from "@/lib/api/client";
 
 describe("api client", () => {
@@ -113,26 +112,62 @@ describe("api client", () => {
     expect(onSessionLoss).toHaveBeenCalledTimes(1);
   });
 
-  it("excludes /auth/login from 401 refresh retry", () => {
-    expect(shouldAttemptRefreshOn401("/api/v1/auth/login")).toBe(false);
-    expect(shouldAttemptRefreshOn401("/api/v1/identity/features/enabled")).toBe(true);
-  });
+  it("does NOT refresh on 401 for pending-token, public, or platform endpoints", async () => {
+    const onRefresh = vi.fn().mockResolvedValue({ kind: "success", accessToken: "fresh-token" });
+    configureApiAuthHooks({ onRefresh, onSessionLoss: vi.fn() });
 
-  it("excludes /auth/refresh from 401 refresh retry", () => {
-    expect(shouldAttemptRefreshOn401("/api/v1/auth/refresh")).toBe(false);
-  });
+    // 1. Public / unauthenticated endpoints (no in-memory access token)
+    setInMemoryAccessToken(null);
+    const publicEndpoints = [
+      "/api/v1/auth/invites/join",
+      "/api/v1/auth/forgot-password",
+      "/api/v1/auth/reset-password",
+      "/api/v1/auth/verify-email",
+      "/api/v1/auth/verify-email/resend",
+      "/api/v1/auth/password-strength",
+      "/api/v1/auth/2fa/verify",
+      "/api/v1/auth/2fa/recovery",
+      "/api/v1/platform/auth/login",
+    ];
+    for (const url of publicEndpoints) {
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+        );
+      await expect(customFetchInstance({ url, method: "POST", data: {} })).rejects.toBeInstanceOf(
+        ApiProblemError,
+      );
+    }
 
-  it("excludes /auth/2fa/setup, /enable, /verify, and /recovery from 401 refresh retry", () => {
-    expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/setup")).toBe(false);
-    expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/enable")).toBe(false);
-    expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/verify")).toBe(false);
-    expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/recovery")).toBe(false);
+    // 2. Explicit Authorization header endpoints (pending temporaryToken or platformToken),
+    // even if an in-memory tenant token exists
+    setInMemoryAccessToken("tenant-token");
+    const explicitAuthEndpoints = [
+      "/api/v1/auth/first-login-password",
+      "/api/v1/auth/2fa/setup",
+      "/api/v1/auth/2fa/enable",
+      "/api/v1/platform/schools",
+    ];
+    for (const url of explicitAuthEndpoints) {
+      global.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+        );
+      await expect(
+        customFetchInstance({
+          url,
+          method: "POST",
+          headers: { Authorization: "Bearer explicit-pending-or-platform-token" },
+        }),
+      ).rejects.toBeInstanceOf(ApiProblemError);
+    }
+
+    expect(onRefresh).not.toHaveBeenCalled();
   });
 
   it("refreshes and retries on 401 for /auth/2fa/disable and /auth/2fa/recovery/regenerate", async () => {
-    expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/disable")).toBe(true);
-    expect(shouldAttemptRefreshOn401("/api/v1/auth/2fa/recovery/regenerate")).toBe(true);
-
     setInMemoryAccessToken("expired-token");
     const onRefresh = vi.fn().mockResolvedValue({ kind: "success", accessToken: "fresh-token" });
     configureApiAuthHooks({ onRefresh, onSessionLoss: vi.fn() });
@@ -142,22 +177,22 @@ describe("api client", () => {
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
       )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+      )
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ recoveryCodes: ["A-1"] }), { status: 200 }),
       );
 
+    await customFetchInstance({ url: "/api/v1/auth/2fa/disable", method: "POST", data: {} });
     const res = await customFetchInstance<{ recoveryCodes: string[] }>({
       url: "/api/v1/auth/2fa/recovery/regenerate",
       method: "POST",
       data: {},
     });
     expect(res.recoveryCodes).toEqual(["A-1"]);
-    expect(onRefresh).toHaveBeenCalledTimes(1);
-  });
-
-  it("excludes all /platform/* routes from 401 refresh retry", () => {
-    expect(shouldAttemptRefreshOn401("/api/v1/platform/auth/login")).toBe(false);
-    expect(shouldAttemptRefreshOn401("/api/v1/platform/schools")).toBe(false);
+    expect(onRefresh).toHaveBeenCalledTimes(2);
   });
 
   it("omits Content-Type application/json on bodyless requests", async () => {

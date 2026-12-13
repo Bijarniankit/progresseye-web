@@ -34,6 +34,7 @@ export function ResetPasswordForm() {
 
   const newPasswordRef = React.useRef<HTMLInputElement>(null);
   const confirmPasswordRef = React.useRef<HTMLInputElement>(null);
+  const submitInFlightRef = React.useRef(false);
 
   if (!ready) {
     return null;
@@ -77,6 +78,7 @@ export function ResetPasswordForm() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submitInFlightRef.current) return;
     setFormError(null);
 
     const errors: { newPassword?: string; confirmPassword?: string } = {};
@@ -102,6 +104,7 @@ export function ResetPasswordForm() {
       return;
     }
 
+    submitInFlightRef.current = true;
     setSubmitting(true);
     clearCountdown();
     try {
@@ -124,6 +127,7 @@ export function ResetPasswordForm() {
         setFormError(tShared("errorGeneric"));
       }
     } finally {
+      submitInFlightRef.current = false;
       setSubmitting(false);
     }
   };

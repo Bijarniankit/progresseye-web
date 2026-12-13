@@ -37,13 +37,10 @@ export function JoinSchoolForm() {
 
   const passwordRef = React.useRef<HTMLInputElement>(null);
   const confirmPasswordRef = React.useRef<HTMLInputElement>(null);
+  const submitInFlightRef = React.useRef(false);
 
   if (!ready) {
     return null;
-  }
-
-  if (status === "authenticated" && user) {
-    return <ActiveSessionGateCard email={user.email} onSignOut={logout} />;
   }
 
   if (succeeded) {
@@ -68,6 +65,10 @@ export function JoinSchoolForm() {
     );
   }
 
+  if (status === "authenticated" && user) {
+    return <ActiveSessionGateCard email={user.email} onSignOut={logout} />;
+  }
+
   if (!token) {
     return (
       <ExpiredLinkCard badge={t("badge")} actionHref="/login" actionLabel={t("requestNewLink")} />
@@ -76,6 +77,7 @@ export function JoinSchoolForm() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submitInFlightRef.current) return;
     setFormError(null);
 
     const errors: { password?: string; confirmPassword?: string } = {};
@@ -101,6 +103,7 @@ export function JoinSchoolForm() {
       return;
     }
 
+    submitInFlightRef.current = true;
     setSubmitting(true);
     clearCountdown();
     try {
@@ -136,6 +139,7 @@ export function JoinSchoolForm() {
         setFormError(tShared("errorGeneric"));
       }
     } finally {
+      submitInFlightRef.current = false;
       setSubmitting(false);
     }
   };

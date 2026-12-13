@@ -100,12 +100,13 @@ describe("AuthProvider & refresh-lock", () => {
       }).kind,
     ).toBe("2fa_setup_pending");
 
+    const setupJwt = `h.${btoa(JSON.stringify({ scope: "2fa_setup_pending" }))}.s`;
     expect(
       normalizeLoginOutcome({
         requires2Fa: true,
-        temporaryToken: "tmp-setup-invite",
+        temporaryToken: setupJwt,
         expiresIn: 900,
-        user: { ...baseUser, isTwoFactorEnabled: false } as typeof baseUser,
+        user: baseUser,
       }).kind,
     ).toBe("2fa_setup_pending");
   });

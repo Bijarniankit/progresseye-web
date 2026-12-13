@@ -4,9 +4,11 @@ import { expect, test } from "@playwright/test";
 const AUTH_ROUTES = [
   "/forgot-password",
   "/reset-password",
+  "/reset-password#token=axe-test-token",
   "/verify-email",
   "/first-login",
   "/join-school",
+  "/join-school#token=axe-test-token",
   "/2fa/setup",
   "/2fa/verify",
   "/2fa/recovery",

@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TotpQrCode } from "@/components/auth/totp-qr-code";
 import { TwoFactorSetupForm } from "@/components/auth/two-factor-setup-form";
 import { AuthProvider, useAuth } from "@/lib/auth/auth-context";
 import { resetRefreshLockStateForTests } from "@/lib/auth/refresh-lock";
@@ -161,5 +162,20 @@ describe("TwoFactorSetupForm", () => {
       value: originalRevokeObjectUrl,
       configurable: true,
     });
+  });
+
+  it("renders QR code with fixed #000000 foreground on #FFFFFF background in both light and dark themes", () => {
+    const { container } = render(
+      <div className="dark">
+        <TotpQrCode
+          uri="otpauth://totp/ProgressEye:principal@greenwood.com?secret=JBSWY3DPEHPK3PXP"
+          label="Authenticator QR code"
+        />
+      </div>,
+    );
+    const paths = Array.from(container.querySelectorAll("svg path"));
+    expect(paths.length).toBeGreaterThanOrEqual(2);
+    expect(paths[0]?.getAttribute("fill")).toBe("#FFFFFF");
+    expect(paths[1]?.getAttribute("fill")).toBe("#000000");
   });
 });

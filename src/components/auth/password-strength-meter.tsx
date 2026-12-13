@@ -30,8 +30,8 @@ export function PasswordStrengthMeter({
   }, [cooldownSeconds]);
 
   React.useEffect(() => {
-    if (!password || cooldownSeconds > 0) {
-      if (!password) {
+    if (!password || password.length < 8 || cooldownSeconds > 0) {
+      if (!password || password.length < 8) {
         setScore(null);
       }
       return;
