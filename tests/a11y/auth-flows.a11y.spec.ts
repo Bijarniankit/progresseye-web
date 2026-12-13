@@ -6,6 +6,7 @@ const AUTH_ROUTES = [
   "/reset-password",
   "/reset-password#token=axe-test-token",
   "/verify-email",
+  "/verify-email#token=axe-test-token",
   "/first-login",
   "/join-school",
   "/join-school#token=axe-test-token",

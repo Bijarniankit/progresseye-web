@@ -134,4 +134,44 @@ describe("ResetPasswordForm", () => {
       expect(screen.getByRole("heading", { name: "Choose a new password" })).toBeDefined();
     });
   });
+
+  it("does not block form submission when POST /auth/password-strength returns 429", async () => {
+    window.history.replaceState(null, "", "/reset-password#token=reset-tok-429");
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/auth/password-strength")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ code: "RATE_LIMIT_EXCEEDED" }), {
+            status: 429,
+            headers: { "Retry-After": "45" },
+          }),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ message: "Password reset" }), { status: 200 }),
+      );
+    });
+    global.fetch = fetchMock;
+
+    renderResetPassword();
+
+    fireEvent.change(screen.getByLabelText("New Password"), {
+      target: { value: "VeryStrongPass!2026" },
+    });
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.some(([url]) => String(url).includes("/auth/password-strength")),
+      ).toBe(true);
+    });
+
+    fireEvent.change(screen.getByLabelText("Confirm Password"), {
+      target: { value: "VeryStrongPass!2026" },
+    });
+    const submitBtn = screen.getByRole("button", { name: "Update password" });
+    expect((submitBtn as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(submitBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Password updated" })).toBeDefined();
+    });
+  });
 });

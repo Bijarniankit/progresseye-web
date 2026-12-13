@@ -348,6 +348,7 @@ async function flowE_VerifyEmailAndResend(browser, { schoolSlug, principalToken,
     });
     await verifyPage.waitForFunction(() => window.location.hash === "", { timeout: 15000 });
     assert.equal(await verifyPage.evaluate(() => window.location.hash), "");
+    await verifyPage.getByRole("button", { name: "Confirm your email" }).click();
     await verifyPage.getByRole("heading", { name: "Email verified" }).waitFor({ timeout: 15000 });
   } finally {
     await context.close();

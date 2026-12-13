@@ -52,7 +52,9 @@ export interface AuthContextValue {
   accessToken: string | null;
   pendingState: PendingAuthState | null;
   refreshError: string | null;
+  authNotice: string | null;
   clearRefreshError: () => void;
+  setAuthNotice: (notice: string | null) => void;
   applyLoginResponse: (dto: LoginResponseDto) => LoginOutcome;
   clearPendingState: () => void;
   refreshSession: () => Promise<RefreshAttemptResult>;
@@ -61,6 +63,7 @@ export interface AuthContextValue {
 
 const AuthContext = React.createContext<AuthContextValue | null>(null);
 
+// Decodes the JWT payload for UI routing only (unverified; the server remains the authority).
 function readScopeFromTemporaryToken(temporaryToken?: string): string | undefined {
   if (!temporaryToken) return undefined;
   const parts = temporaryToken.split(".");
@@ -77,8 +80,8 @@ function readScopeFromTemporaryToken(temporaryToken?: string): string | undefine
 
 /**
  * Normalizes Orval's flat `LoginResponseDto` into a strict discriminated union.
- * Routes on explicit server `scope` (response body or JWT claim) first,
- * falling back to `requires2Fa` / `mustChangePassword` when no scope is present.
+ * Explicit server `scope` (response body or JWT claim) takes precedence over boolean flags;
+ * `requires2Fa` and `mustChangePassword` are used only when no explicit scope is present.
  */
 export function normalizeLoginOutcome(dto: LoginResponseDto): LoginOutcome {
   const user: AuthUser = {
@@ -100,23 +103,35 @@ export function normalizeLoginOutcome(dto: LoginResponseDto): LoginOutcome {
         user,
       };
     }
-    if (explicitScope === "pwd_change_pending" || dto.mustChangePassword) {
+    if (explicitScope === "pwd_change_pending") {
       return {
         kind: "pwd_change_pending",
         temporaryToken: dto.temporaryToken,
         user,
       };
     }
-    if (
-      explicitScope === "2fa_pending" ||
-      explicitScope === "platform_2fa_pending" ||
-      dto.requires2Fa
-    ) {
+    if (explicitScope === "2fa_pending" || explicitScope === "platform_2fa_pending") {
       return {
         kind: "2fa_pending",
         temporaryToken: dto.temporaryToken,
         user,
       };
+    }
+    if (!explicitScope) {
+      if (dto.mustChangePassword) {
+        return {
+          kind: "pwd_change_pending",
+          temporaryToken: dto.temporaryToken,
+          user,
+        };
+      }
+      if (dto.requires2Fa) {
+        return {
+          kind: "2fa_pending",
+          temporaryToken: dto.temporaryToken,
+          user,
+        };
+      }
     }
     if (!dto.accessToken) {
       return {
@@ -167,6 +182,7 @@ export function AuthProvider({
   const [accessToken, setAccessToken] = React.useState<string | null>(null);
   const [pendingState, setPendingState] = React.useState<PendingAuthState | null>(null);
   const [refreshError, setRefreshError] = React.useState<string | null>(null);
+  const [authNotice, setAuthNotice] = React.useState<string | null>(null);
   const authGenerationRef = React.useRef(0);
 
   const clearRefreshError = React.useCallback(() => {
@@ -274,6 +290,7 @@ export function AuthProvider({
   const applyLoginResponse = React.useCallback((dto: LoginResponseDto): LoginOutcome => {
     authGenerationRef.current += 1;
     setRefreshError(null);
+    setAuthNotice(null);
     const outcome = normalizeLoginOutcome(dto);
     if (outcome.kind === "authenticated") {
       setInMemoryAccessToken(outcome.accessToken);
@@ -335,7 +352,9 @@ export function AuthProvider({
       accessToken,
       pendingState,
       refreshError,
+      authNotice,
       clearRefreshError,
+      setAuthNotice,
       applyLoginResponse,
       clearPendingState,
       refreshSession,
@@ -347,6 +366,7 @@ export function AuthProvider({
       accessToken,
       pendingState,
       refreshError,
+      authNotice,
       clearRefreshError,
       applyLoginResponse,
       clearPendingState,

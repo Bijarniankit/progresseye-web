@@ -223,6 +223,9 @@
       "successBody": "Your email address has been verified. You can now sign in.",
       "resendTitle": "Request a new verification link",
       "resendSubtitle": "Enter your school identifier and email address to receive a new verification link.",
+      "confirmTitle": "Confirm your email address",
+      "confirmBody": "Click the button below to complete email verification for your account.",
+      "confirmButton": "Confirm your email",
       "resendSubmit": "Send verification email",
       "resendSubmitting": "Sending...",
       "resendSuccessTitle": "Check your inbox",
@@ -268,7 +271,10 @@
       "downloadCodes": "Download .txt",
       "acknowledgeLabel": "I have saved my recovery codes",
       "continueButton": "Continue",
-      "errorInvalidCode": "The verification code was invalid or expired. Please try again."
+      "errorInvalidCode": "The verification code was invalid or expired. Please try again.",
+      "errorMissingRecoveryCodes": "Two-factor setup could not confirm recovery codes. Please try again.",
+      "errorSessionExpired": "Your two-factor setup session expired. Please sign in again.",
+      "errorCopyFailed": "Could not copy to clipboard. Please copy the text manually."
     },
     "twoFactorVerify": {
       "badge": "Two-Factor Verification",

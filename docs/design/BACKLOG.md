@@ -166,5 +166,9 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 - **Context**: `Compose Lead Flow Integration` currently has `continue-on-error: true` and is non-blocking, and occasionally hits a transient npm registry timeout when Docker builds download `@pnpm/exe.linux-x64-musl`.
 - **Task**: Cache or retry the Docker build in `.github/workflows/ci.yml` to eliminate the registry flake, then remove `continue-on-error: true` and make the job a required status check after 3 clean runs.
 
+### 20. Review Per-IP Rate Limit on `POST /api/v1/auth/password-strength`
+- **Context**: `POST /api/v1/auth/password-strength` in `progresseye-api` uses the global `ThrottlerModule` per-IP limit (`THROTTLE_LIMIT`), which can be exhausted by multiple users behind a single school NAT IP.
+- **Task**: Review dedicated or higher-threshold throttling for `POST /api/v1/auth/password-strength` in `progresseye-api` so shared school networks do not hit false `429` responses.
+
 
 

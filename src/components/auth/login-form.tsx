@@ -27,7 +27,7 @@ interface FieldErrors {
 export function LoginForm({ initialSchoolSlug }: LoginFormProps) {
   const t = useTranslations("auth.login");
   const router = useRouter();
-  const { status, user, applyLoginResponse, logout } = useAuth();
+  const { status, user, authNotice, applyLoginResponse, logout } = useAuth();
   const loginMutation = useAuthControllerLogin();
 
   const [schoolSlug, setSchoolSlug] = React.useState(initialSchoolSlug ?? "");
@@ -163,7 +163,9 @@ export function LoginForm({ initialSchoolSlug }: LoginFormProps) {
   }
 
   const displayedFormError =
-    retryAfterSeconds > 0 ? t("errorRateLimited", { seconds: retryAfterSeconds }) : formError;
+    retryAfterSeconds > 0
+      ? t("errorRateLimited", { seconds: retryAfterSeconds })
+      : (formError ?? authNotice);
 
   return (
     <div className="w-full max-w-md p-8 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] shadow-[var(--shadow-e2)] space-y-6">

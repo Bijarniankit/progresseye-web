@@ -223,6 +223,9 @@
       "successBody": "[HI STUB] Your email address has been verified. You can now sign in.",
       "resendTitle": "[HI STUB] Request a new verification link",
       "resendSubtitle": "[HI STUB] Enter your school identifier and email address to receive a new verification link.",
+      "confirmTitle": "[HI STUB] Confirm your email address",
+      "confirmBody": "[HI STUB] Click the button below to complete email verification for your account.",
+      "confirmButton": "[HI STUB] Confirm your email",
       "resendSubmit": "[HI STUB] Send verification email",
       "resendSubmitting": "[HI STUB] Sending...",
       "resendSuccessTitle": "[HI STUB] Check your inbox",
@@ -268,7 +271,10 @@
       "downloadCodes": "[HI STUB] Download .txt",
       "acknowledgeLabel": "[HI STUB] I have saved my recovery codes",
       "continueButton": "[HI STUB] Continue",
-      "errorInvalidCode": "[HI STUB] The verification code was invalid or expired. Please try again."
+      "errorInvalidCode": "[HI STUB] The verification code was invalid or expired. Please try again.",
+      "errorMissingRecoveryCodes": "[HI STUB] Two-factor setup could not confirm recovery codes. Please try again.",
+      "errorSessionExpired": "[HI STUB] Your two-factor setup session expired. Please sign in again.",
+      "errorCopyFailed": "[HI STUB] Could not copy to clipboard. Please copy the text manually."
     },
     "twoFactorVerify": {
       "badge": "[HI STUB] Two-Factor Verification",

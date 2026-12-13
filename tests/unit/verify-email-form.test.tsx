@@ -37,7 +37,7 @@ describe("VerifyEmailForm", () => {
     vi.restoreAllMocks();
   });
 
-  it("reads fragment token once under StrictMode, clears hash, and verifies email", async () => {
+  it("reads fragment token once under StrictMode without auto-POSTing, then verifies on click and clears hash", async () => {
     window.history.replaceState(null, "", "/verify-email#token=verify-tok-1");
     const fetchMock = vi
       .fn()
@@ -47,6 +47,12 @@ describe("VerifyEmailForm", () => {
     renderVerifyEmail(true);
 
     expect(window.location.hash).toBe("");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const confirmButton = screen.getByRole("button", { name: "Confirm your email" });
+    fireEvent.click(confirmButton);
+    fireEvent.click(confirmButton);
+
     await waitFor(() => {
       expect(screen.getByRole("heading", { name: "Email verified" })).toBeDefined();
     });

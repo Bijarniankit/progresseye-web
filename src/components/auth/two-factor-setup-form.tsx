@@ -27,7 +27,7 @@ export function TwoFactorSetupForm() {
   const t = useTranslations("auth.twoFactorSetup");
   const tShared = useTranslations("auth.shared");
   const router = useRouter();
-  const { pendingState, applyLoginResponse, clearPendingState } = useAuth();
+  const { pendingState, applyLoginResponse, clearPendingState, setAuthNotice } = useAuth();
 
   const [setupData, setSetupData] = React.useState<{ secret: string; uri: string } | null>(null);
   const [loadingSetup, setLoadingSetup] = React.useState(true);
@@ -55,6 +55,25 @@ export function TwoFactorSetupForm() {
   }, []);
 
   React.useEffect(() => {
+    if (
+      !recoveryCodes ||
+      recoveryCodes.length === 0 ||
+      acknowledged ||
+      typeof window === "undefined"
+    ) {
+      return;
+    }
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [recoveryCodes, acknowledged]);
+
+  React.useEffect(() => {
     if (!pendingState || pendingState.kind !== "2fa_setup_pending") {
       if (!recoveryCodes) {
         router.replace("/login");
@@ -70,13 +89,19 @@ export function TwoFactorSetupForm() {
       .then((res) => {
         setSetupData({ secret: res.secret, uri: res.uri });
       })
-      .catch(() => {
+      .catch((err) => {
+        if (err instanceof ApiProblemError && err.status === 401) {
+          setAuthNotice(t("errorSessionExpired"));
+          clearPendingState();
+          router.replace("/login");
+          return;
+        }
         setFormError(tShared("errorGeneric"));
       })
       .finally(() => {
         setLoadingSetup(false);
       });
-  }, [pendingState, recoveryCodes, router, tShared]);
+  }, [pendingState, recoveryCodes, router, t, tShared, clearPendingState, setAuthNotice]);
 
   if ((!pendingState || pendingState.kind !== "2fa_setup_pending") && !recoveryCodes) {
     return null;
@@ -84,16 +109,24 @@ export function TwoFactorSetupForm() {
 
   const handleCopySecret = async () => {
     if (!setupData?.secret || typeof navigator === "undefined" || !navigator.clipboard) return;
-    await navigator.clipboard.writeText(setupData.secret);
-    setCopiedSecret(true);
-    window.setTimeout(() => setCopiedSecret(false), 2000);
+    try {
+      await navigator.clipboard.writeText(setupData.secret);
+      setCopiedSecret(true);
+      window.setTimeout(() => setCopiedSecret(false), 2000);
+    } catch {
+      setFormError(t("errorCopyFailed"));
+    }
   };
 
   const handleCopyCodes = async () => {
     if (!recoveryCodes || typeof navigator === "undefined" || !navigator.clipboard) return;
-    await navigator.clipboard.writeText(recoveryCodes.join("\n"));
-    setCopiedCodes(true);
-    window.setTimeout(() => setCopiedCodes(false), 2000);
+    try {
+      await navigator.clipboard.writeText(recoveryCodes.join("\n"));
+      setCopiedCodes(true);
+      window.setTimeout(() => setCopiedCodes(false), 2000);
+    } catch {
+      setFormError(t("errorCopyFailed"));
+    }
   };
 
   const handleDownloadCodes = () => {
@@ -106,7 +139,9 @@ export function TwoFactorSetupForm() {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => {
+      URL.revokeObjectURL(url);
+    }, 1000);
   };
 
   const handleAcknowledgeAndContinue = () => {
@@ -134,6 +169,15 @@ export function TwoFactorSetupForm() {
           {t("recoveryTitle")}
         </h1>
         <p className="mt-2 text-sm text-[var(--color-text-muted)]">{t("recoveryBody")}</p>
+
+        {formError && (
+          <div
+            role="alert"
+            className="mt-4 rounded-[var(--radius-md)] border border-[var(--color-danger)]/30 bg-[var(--color-danger)]/10 px-3 py-2 text-sm text-[var(--color-danger)]"
+          >
+            {formError}
+          </div>
+        )}
 
         <ul
           className="mt-5 grid grid-cols-2 gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 font-mono text-sm text-[var(--color-text)]"
@@ -204,16 +248,28 @@ export function TwoFactorSetupForm() {
         { code: trimmedCode },
         { headers: { Authorization: `Bearer ${pendingState.temporaryToken}` } },
       )) as unknown as { recoveryCodes?: string[] } & Partial<LoginResponseDto>;
+      const codes = Array.isArray(res.recoveryCodes) ? res.recoveryCodes : [];
+      if (codes.length === 0) {
+        completionDtoRef.current = null;
+        setFormError(t("errorMissingRecoveryCodes"));
+        return;
+      }
       completionDtoRef.current = res;
       setSetupData(null);
       setCode("");
-      setRecoveryCodes(Array.isArray(res.recoveryCodes) ? res.recoveryCodes : []);
+      setRecoveryCodes(codes);
     } catch (err) {
       if (err instanceof ApiProblemError) {
+        if (err.status === 401) {
+          setAuthNotice(t("errorSessionExpired"));
+          clearPendingState();
+          router.replace("/login");
+          return;
+        }
         const action = resolveErrorAction(err.status, err.problem.code);
         if (action.action === "SHOW_RATE_LIMIT" || err.status === 429) {
           startCountdown(err.retryAfter ?? 60);
-        } else if (err.status === 400 || err.status === 401) {
+        } else if (err.status === 400) {
           setFormError(t("errorInvalidCode"));
         } else {
           setFormError(tShared("errorGeneric"));

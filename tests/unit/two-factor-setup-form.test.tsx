@@ -139,7 +139,12 @@ describe("TwoFactorSetupForm", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Download .txt" }));
     expect(createObjectUrlSpy).toHaveBeenCalledTimes(1);
-    expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:codes-1");
+    await waitFor(
+      () => {
+        expect(revokeObjectUrlSpy).toHaveBeenCalledWith("blob:codes-1");
+      },
+      { timeout: 2000 },
+    );
 
     const continueBtn = screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement;
     expect(continueBtn.disabled).toBe(true);
@@ -177,5 +182,288 @@ describe("TwoFactorSetupForm", () => {
     expect(paths.length).toBeGreaterThanOrEqual(2);
     expect(paths[0]?.getAttribute("fill")).toBe("#FFFFFF");
     expect(paths[1]?.getAttribute("fill")).toBe("#000000");
+  });
+
+  it("shows an error state with retry path when enable2Fa returns no recoveryCodes array", async () => {
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/2fa/setup")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              secret: "JBSWY3DPEHPK3PXP",
+              uri: "otpauth://totp/ProgressEye:principal@greenwood.com?secret=JBSWY3DPEHPK3PXP",
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({ recoveryCodes: [] }), { status: 200 }));
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+          <AuthProvider autoRefresh={false}>
+            <Pending2faSetupSeed>
+              <TwoFactorSetupForm />
+            </Pending2faSetupSeed>
+          </AuthProvider>
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("JBSWY3DPEHPK3PXP")).toBeDefined();
+    });
+    fireEvent.change(screen.getByLabelText("6-digit verification code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enable two-factor authentication" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("could not confirm recovery codes");
+    });
+    expect(screen.queryByRole("heading", { name: "Save your recovery codes" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Enable two-factor authentication" })).toBeDefined();
+  });
+
+  it("registers a beforeunload warning while recovery codes are displayed and unacknowledged", async () => {
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/2fa/setup")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              secret: "JBSWY3DPEHPK3PXP",
+              uri: "otpauth://totp/ProgressEye:principal@greenwood.com?secret=JBSWY3DPEHPK3PXP",
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ recoveryCodes: ["RC-1111", "RC-2222"] }), { status: 200 }),
+      );
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+          <AuthProvider autoRefresh={false}>
+            <Pending2faSetupSeed>
+              <TwoFactorSetupForm />
+            </Pending2faSetupSeed>
+          </AuthProvider>
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("JBSWY3DPEHPK3PXP")).toBeDefined();
+    });
+    fireEvent.change(screen.getByLabelText("6-digit verification code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enable two-factor authentication" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("RC-1111")).toBeDefined();
+    });
+
+    const unloadEvent = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unloadEvent);
+    expect(unloadEvent.defaultPrevented).toBe(true);
+  });
+
+  it("clears pending state and redirects to /login with notice on 401 from /2fa/setup or /2fa/enable", async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }));
+
+    const qc1 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const first = render(
+      <QueryClientProvider client={qc1}>
+        <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+          <AuthProvider autoRefresh={false}>
+            <Pending2faSetupSeed>
+              <TwoFactorSetupForm />
+            </Pending2faSetupSeed>
+          </AuthProvider>
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith("/login");
+    });
+    first.unmount();
+
+    replaceMock.mockClear();
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/2fa/setup")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              secret: "JBSWY3DPEHPK3PXP",
+              uri: "otpauth://totp/ProgressEye:principal@greenwood.com?secret=JBSWY3DPEHPK3PXP",
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+      );
+    });
+
+    const qc2 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc2}>
+        <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+          <AuthProvider autoRefresh={false}>
+            <Pending2faSetupSeed>
+              <TwoFactorSetupForm />
+            </Pending2faSetupSeed>
+          </AuthProvider>
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("JBSWY3DPEHPK3PXP")).toBeDefined();
+    });
+    fireEvent.change(screen.getByLabelText("6-digit verification code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enable two-factor authentication" }));
+
+    await waitFor(() => {
+      expect(replaceMock).toHaveBeenCalledWith("/login");
+    });
+    expect(screen.queryByText(/Verification code is invalid/i)).toBeNull();
+  });
+
+  it("revokes recovery-code Blob URL on a timeout rather than synchronously", async () => {
+    const originalCreateObjectUrl = URL.createObjectURL;
+    const originalRevokeObjectUrl = URL.revokeObjectURL;
+    const createObjectUrlMock = vi.fn().mockReturnValue("blob:recovery-delayed");
+    const revokeObjectUrlMock = vi.fn();
+    Object.defineProperty(URL, "createObjectURL", {
+      value: createObjectUrlMock,
+      configurable: true,
+    });
+    Object.defineProperty(URL, "revokeObjectURL", {
+      value: revokeObjectUrlMock,
+      configurable: true,
+    });
+
+    try {
+      global.fetch = vi.fn().mockImplementation((url: string) => {
+        if (String(url).includes("/2fa/setup")) {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                secret: "JBSWY3DPEHPK3PXP",
+                uri: "otpauth://totp/ProgressEye:principal@greenwood.com?secret=JBSWY3DPEHPK3PXP",
+              }),
+              { status: 200 },
+            ),
+          );
+        }
+        return Promise.resolve(
+          new Response(JSON.stringify({ recoveryCodes: ["RC-1111"] }), { status: 200 }),
+        );
+      });
+
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={qc}>
+          <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+            <AuthProvider autoRefresh={false}>
+              <Pending2faSetupSeed>
+                <TwoFactorSetupForm />
+              </Pending2faSetupSeed>
+            </AuthProvider>
+          </NextIntlClientProvider>
+        </QueryClientProvider>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByDisplayValue("JBSWY3DPEHPK3PXP")).toBeDefined();
+      });
+      fireEvent.change(screen.getByLabelText("6-digit verification code"), {
+        target: { value: "123456" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Enable two-factor authentication" }));
+      await waitFor(() => {
+        expect(screen.getByRole("button", { name: "Download .txt" })).toBeDefined();
+      });
+
+      vi.useFakeTimers();
+      fireEvent.click(screen.getByRole("button", { name: "Download .txt" }));
+      expect(revokeObjectUrlMock).not.toHaveBeenCalled();
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(revokeObjectUrlMock).toHaveBeenCalledWith("blob:recovery-delayed");
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(URL, "createObjectURL", {
+        value: originalCreateObjectUrl,
+        configurable: true,
+      });
+      Object.defineProperty(URL, "revokeObjectURL", {
+        value: originalRevokeObjectUrl,
+        configurable: true,
+      });
+    }
+  });
+
+  it("catches clipboard write rejections and displays an error message", async () => {
+    const originalClipboard = navigator.clipboard;
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error("Clipboard denied")) },
+      configurable: true,
+    });
+
+    try {
+      global.fetch = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            secret: "JBSWY3DPEHPK3PXP",
+            uri: "otpauth://totp/ProgressEye:principal@greenwood.com?secret=JBSWY3DPEHPK3PXP",
+          }),
+          { status: 200 },
+        ),
+      );
+
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={qc}>
+          <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+            <AuthProvider autoRefresh={false}>
+              <Pending2faSetupSeed>
+                <TwoFactorSetupForm />
+              </Pending2faSetupSeed>
+            </AuthProvider>
+          </NextIntlClientProvider>
+        </QueryClientProvider>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByDisplayValue("JBSWY3DPEHPK3PXP")).toBeDefined();
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Copy key" }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("alert").textContent).toContain("Could not copy to clipboard");
+      });
+    } finally {
+      Object.defineProperty(navigator, "clipboard", {
+        value: originalClipboard,
+        configurable: true,
+      });
+    }
   });
 });

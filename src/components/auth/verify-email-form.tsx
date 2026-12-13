@@ -40,8 +40,8 @@ export function VerifyEmailForm() {
 
   const [token, setToken, ready] = useFragmentToken();
   const [verifyState, setVerifyState] = React.useState<
-    "idle" | "verifying" | "verified" | "expired"
-  >(() => (token ? "verifying" : "expired"));
+    "ready_to_confirm" | "verifying" | "verified" | "expired"
+  >(() => (token ? "ready_to_confirm" : "expired"));
   const verifyStartedRef = React.useRef(false);
 
   const [schoolSlug, setSchoolSlug] = React.useState("");
@@ -66,6 +66,12 @@ export function VerifyEmailForm() {
   }, []);
 
   React.useEffect(() => {
+    if (token && !verifyStartedRef.current) {
+      setVerifyState((prev) => (prev === "expired" ? "ready_to_confirm" : prev));
+    }
+  }, [token]);
+
+  const handleConfirmEmail = async () => {
     if (!token || status === "authenticated" || status === "loading") {
       return;
     }
@@ -75,16 +81,15 @@ export function VerifyEmailForm() {
     verifyStartedRef.current = true;
     setVerifyState("verifying");
 
-    void authControllerVerifyEmail({ token })
-      .then(() => {
-        setToken(null);
-        setVerifyState("verified");
-      })
-      .catch(() => {
-        setToken(null);
-        setVerifyState("expired");
-      });
-  }, [token, status, setToken]);
+    try {
+      await authControllerVerifyEmail({ token });
+      setToken(null);
+      setVerifyState("verified");
+    } catch {
+      setToken(null);
+      setVerifyState("expired");
+    }
+  };
 
   if (!ready) {
     return null;
@@ -92,6 +97,23 @@ export function VerifyEmailForm() {
 
   if (status === "authenticated" && user) {
     return <ActiveSessionGateCard email={user.email} onSignOut={logout} />;
+  }
+
+  if (verifyState === "ready_to_confirm" && token) {
+    return (
+      <div className="w-full max-w-md rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-6 sm:p-8 shadow-sm">
+        <div className="inline-flex items-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1 text-xs font-medium text-[var(--color-text-muted)]">
+          {t("badge")}
+        </div>
+        <h1 className="mt-3 font-display text-2xl font-bold text-[var(--color-text)]">
+          {t("confirmTitle")}
+        </h1>
+        <p className="mt-2 text-sm text-[var(--color-text-muted)]">{t("confirmBody")}</p>
+        <Button type="button" className="mt-6 w-full" onClick={() => void handleConfirmEmail()}>
+          {t("confirmButton")}
+        </Button>
+      </div>
+    );
   }
 
   if (verifyState === "verifying") {
