@@ -70,17 +70,28 @@ export function configureApiAuthHooks(hooks: {
   sessionLossHandler = hooks.onSessionLoss;
 }
 
-const AUTH_SKIP_RETRY_PATHS = [
-  "/api/v1/auth/login",
-  "/api/v1/auth/refresh",
-  "/api/v1/auth/logout",
-  "/api/v1/auth/logout-all",
-  "/api/v1/auth/2fa/",
-  "/api/v1/platform/",
-];
+function hasExplicitAuthorizationHeader(headers?: HeadersInit): boolean {
+  if (!headers) return false;
+  if (headers instanceof Headers) {
+    return headers.has("authorization");
+  }
+  if (Array.isArray(headers)) {
+    return headers.some(([key]) => key.toLowerCase() === "authorization");
+  }
+  return Object.keys(headers).some((key) => key.toLowerCase() === "authorization");
+}
 
-export function shouldAttemptRefreshOn401(url: string): boolean {
-  return !AUTH_SKIP_RETRY_PATHS.some((path) => url.includes(path));
+export function shouldAttemptRefreshOn401(
+  url: string,
+  options?: { hasExplicitAuth?: boolean; hasInMemoryToken?: boolean },
+): boolean {
+  const pathname = (url.split("?")[0] ?? url).trim();
+  if (pathname.endsWith("/api/v1/auth/refresh")) {
+    return false;
+  }
+  const hasExplicitAuth = options?.hasExplicitAuth ?? false;
+  const hasInMemoryToken = options?.hasInMemoryToken ?? Boolean(inMemoryAccessToken);
+  return hasInMemoryToken && !hasExplicitAuth;
 }
 
 function buildTargetUrl(config: RequestConfig): string {
@@ -126,21 +137,21 @@ export const customFetchInstance = async <T>(
   const targetUrl = buildTargetUrl(config);
   const execute = (tokenOverride?: string | null) => {
     const tokenToUse = tokenOverride !== undefined ? tokenOverride : inMemoryAccessToken;
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      ...(config.headers as Record<string, string> | undefined),
-      ...(options.headers as Record<string, string> | undefined),
-    };
-    if (tokenToUse && !headers.Authorization && !headers.authorization) {
-      headers.Authorization = `Bearer ${tokenToUse}`;
-    }
-
     const body =
       config.data !== undefined
         ? typeof config.data === "string"
           ? config.data
           : JSON.stringify(config.data)
         : options.body;
+
+    const headers: Record<string, string> = {
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(config.headers as Record<string, string> | undefined),
+      ...(options.headers as Record<string, string> | undefined),
+    };
+    if (tokenToUse && !headers.Authorization && !headers.authorization) {
+      headers.Authorization = `Bearer ${tokenToUse}`;
+    }
 
     return fetch(targetUrl, {
       ...options,
@@ -152,9 +163,21 @@ export const customFetchInstance = async <T>(
     });
   };
 
+  const sentWithExplicitAuth =
+    hasExplicitAuthorizationHeader(config.headers) ||
+    hasExplicitAuthorizationHeader(options.headers);
+  const sentWithInMemoryToken = Boolean(inMemoryAccessToken) && !sentWithExplicitAuth;
+
   let response = await execute();
 
-  if (response.status === 401 && shouldAttemptRefreshOn401(targetUrl) && refreshTokenHandler) {
+  if (
+    response.status === 401 &&
+    shouldAttemptRefreshOn401(targetUrl, {
+      hasExplicitAuth: sentWithExplicitAuth,
+      hasInMemoryToken: sentWithInMemoryToken,
+    }) &&
+    refreshTokenHandler
+  ) {
     const refreshResult = await refreshTokenHandler();
     if (refreshResult.kind === "success") {
       response = await execute(refreshResult.accessToken);

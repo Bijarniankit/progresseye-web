@@ -99,6 +99,16 @@ describe("AuthProvider & refresh-lock", () => {
         user: baseUser,
       }).kind,
     ).toBe("2fa_setup_pending");
+
+    const setupJwt = `h.${btoa(JSON.stringify({ scope: "2fa_setup_pending" }))}.s`;
+    expect(
+      normalizeLoginOutcome({
+        requires2Fa: true,
+        temporaryToken: setupJwt,
+        expiresIn: 900,
+        user: baseUser,
+      }).kind,
+    ).toBe("2fa_setup_pending");
   });
 
   it("recovers cleanly when the first refreshing tab fails/closes mid-refresh without broadcasting", async () => {
@@ -316,5 +326,123 @@ describe("AuthProvider & refresh-lock", () => {
     expect(queryClient.getQueryData(["me"])).toBeUndefined();
     expect(broadcastMessages).toContainEqual({ type: "logout" });
     peerChannel.close();
+  });
+
+  it("normalizeLoginOutcome gives explicit scope precedence over boolean flags and falls back to flags only when no scope is present", () => {
+    const makeJwt = (scope?: string) => {
+      const header = btoa(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+      const payload = btoa(JSON.stringify(scope ? { sub: "u-1", scope } : { sub: "u-1" }));
+      return `${header}.${payload}.sig`;
+    };
+
+    // Explicit scope overrides conflicting mustChangePassword / requires2Fa flags
+    expect(
+      normalizeLoginOutcome({
+        temporaryToken: makeJwt("2fa_pending"),
+        expiresIn: 900,
+        user: {
+          id: "u-1",
+          email: "u@school.edu",
+          firstName: "A",
+          lastName: "B",
+          mustChangePassword: true,
+          roles: ["teacher"],
+        },
+      }).kind,
+    ).toBe("2fa_pending");
+
+    expect(
+      normalizeLoginOutcome({
+        temporaryToken: makeJwt("2fa_setup_pending"),
+        expiresIn: 900,
+        user: {
+          id: "u-1",
+          email: "u@school.edu",
+          firstName: "A",
+          lastName: "B",
+          mustChangePassword: true,
+          roles: ["principal"],
+        },
+      }).kind,
+    ).toBe("2fa_setup_pending");
+
+    expect(
+      normalizeLoginOutcome({
+        temporaryToken: makeJwt("platform_2fa_setup_pending"),
+        expiresIn: 900,
+        user: {
+          id: "u-1",
+          email: "u@school.edu",
+          firstName: "A",
+          lastName: "B",
+          mustChangePassword: true,
+          roles: ["platform_admin"],
+        },
+      }).kind,
+    ).toBe("2fa_setup_pending");
+
+    expect(
+      normalizeLoginOutcome({
+        temporaryToken: makeJwt("pwd_change_pending"),
+        expiresIn: 900,
+        requires2Fa: true,
+        user: {
+          id: "u-1",
+          email: "u@school.edu",
+          firstName: "A",
+          lastName: "B",
+          mustChangePassword: false,
+          roles: ["teacher"],
+        },
+      }).kind,
+    ).toBe("pwd_change_pending");
+
+    expect(
+      normalizeLoginOutcome({
+        temporaryToken: makeJwt("platform_2fa_pending"),
+        expiresIn: 900,
+        user: {
+          id: "u-1",
+          email: "u@school.edu",
+          firstName: "A",
+          lastName: "B",
+          mustChangePassword: true,
+          roles: ["platform_admin"],
+        },
+      }).kind,
+    ).toBe("2fa_pending");
+
+    // No explicit scope: falls back to requires2Fa and mustChangePassword
+    expect(
+      normalizeLoginOutcome({
+        temporaryToken: makeJwt(),
+        expiresIn: 900,
+        mustChangePassword: true,
+        user: {
+          id: "u-1",
+          email: "u@school.edu",
+          firstName: "A",
+          lastName: "B",
+          mustChangePassword: true,
+          roles: ["teacher"],
+        },
+      }).kind,
+    ).toBe("pwd_change_pending");
+
+    expect(
+      normalizeLoginOutcome({
+        temporaryToken: makeJwt(),
+        expiresIn: 900,
+        requires2Fa: true,
+        user: {
+          id: "u-1",
+          email: "u@school.edu",
+          firstName: "A",
+          lastName: "B",
+          mustChangePassword: false,
+          roles: ["teacher"],
+        },
+      }).kind,
+    ).toBe("2fa_pending");
   });
 });
