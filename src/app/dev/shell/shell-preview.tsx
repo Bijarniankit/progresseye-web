@@ -155,8 +155,8 @@ export function ShellPreview() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Top Bar (56px / h-14) */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface-card)]/95 px-4 sm:px-6 backdrop-blur-sm">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 sm:gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface-card)]/95 px-3 sm:px-6 backdrop-blur-sm">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             {/* Mobile Drawer Trigger */}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
@@ -197,7 +197,7 @@ export function ShellPreview() {
           </div>
 
           {/* Right Controls: Language, Theme, Notification Bell (TODO-REAL-DATA), User Menu */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <Button
               type="button"
               variant="ghost"
