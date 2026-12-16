@@ -247,6 +247,8 @@ describe("AppSessionGate", () => {
       );
     });
     expect(screen.queryByText("SECURITY_SETTINGS_CONTENT")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Dashboard" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Security Settings" })).toBeNull();
     expect(
       fetchMock.mock.calls.some(
         ([u]) =>
@@ -294,5 +296,82 @@ describe("AppSessionGate", () => {
     expect(screen.queryByText("other-school")).toBeNull();
     expect(screen.getByText("School Workspace")).toBeDefined();
     document.cookie = "pe_last_school_slug=; path=/; max-age=0";
+  });
+
+  it("ignores first DNS label on staging-like hosts without NEXT_PUBLIC_TENANT_BASE_DOMAIN and resolves subdomain when configured", async () => {
+    document.cookie = "pe_last_school_slug=; path=/; max-age=0";
+    const originalLocation = window.location;
+    Object.defineProperty(window, "location", {
+      value: { ...originalLocation, hostname: "staging.progresseye.com" },
+      configurable: true,
+    });
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/effective-permissions")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ permissions: [], roles: ["teacher"] }), { status: 200 }),
+        );
+      }
+      if (String(url).includes("/features/enabled")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ enabledFeatures: [] }), { status: 200 }),
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    });
+
+    try {
+      const qc1 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const { unmount } = render(
+        <QueryClientProvider client={qc1}>
+          <ThemeProvider attribute="class" defaultTheme="light">
+            <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+              <AuthProvider autoRefresh={false}>
+                <SeedAuth />
+                <AppSessionGate>
+                  <div>STAGING_HOST_CONTENT</div>
+                </AppSessionGate>
+              </AuthProvider>
+            </NextIntlClientProvider>
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText("STAGING_HOST_CONTENT")).toBeDefined();
+      });
+      expect(screen.queryByText("staging")).toBeNull();
+      expect(screen.getByText("School Workspace")).toBeDefined();
+      unmount();
+
+      vi.stubEnv("NEXT_PUBLIC_TENANT_BASE_DOMAIN", "progresseye.com");
+      Object.defineProperty(window, "location", {
+        value: { ...originalLocation, hostname: "oakridge.progresseye.com" },
+        configurable: true,
+      });
+
+      const qc2 = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={qc2}>
+          <ThemeProvider attribute="class" defaultTheme="light">
+            <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+              <AuthProvider autoRefresh={false}>
+                <SeedAuth />
+                <AppSessionGate>
+                  <div>TENANT_HOST_CONTENT</div>
+                </AppSessionGate>
+              </AuthProvider>
+            </NextIntlClientProvider>
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
+
+      await waitFor(() => {
+        expect(screen.getByText("TENANT_HOST_CONTENT")).toBeDefined();
+      });
+      expect(screen.getByText("oakridge")).toBeDefined();
+    } finally {
+      vi.unstubAllEnvs();
+      Object.defineProperty(window, "location", { value: originalLocation, configurable: true });
+    }
   });
 });

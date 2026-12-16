@@ -51,10 +51,13 @@ function readSchoolSlugFromBrowser(): string | null {
       // ignore malformed cookie
     }
   }
-  const host = window.location.hostname;
-  if (host && host !== "localhost" && host !== "127.0.0.1") {
-    const label = host.split(".")[0];
-    if (label && label !== "www" && label !== "app") return label;
+  const baseDomain = process.env.NEXT_PUBLIC_TENANT_BASE_DOMAIN?.trim().toLowerCase();
+  const host = window.location.hostname.toLowerCase();
+  if (baseDomain && host.endsWith(`.${baseDomain}`)) {
+    const sub = host.slice(0, -(baseDomain.length + 1));
+    if (sub && !sub.includes(".") && sub !== "www" && sub !== "app") {
+      return sub;
+    }
   }
   return null;
 }
@@ -208,7 +211,7 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
   if (isTwoFactorRequired) {
     return (
       <AppShell
-        navItems={filterNavItems(APP_NAV_ITEMS, null, null)}
+        navItems={[]}
         pageTitle={pageTitle}
         schoolSlug={schoolSlug}
         user={resolvedUser}

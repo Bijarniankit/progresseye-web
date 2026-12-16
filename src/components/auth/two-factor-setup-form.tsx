@@ -35,6 +35,7 @@ export function TwoFactorSetupForm({
   const isAuthenticatedMode = mode === "authenticated";
   const t = useTranslations("auth.twoFactorSetup");
   const tShared = useTranslations("auth.shared");
+  const tShell = useTranslations("app.shell");
   const router = useRouter();
   const { pendingState, applyLoginResponse, clearPendingState, setAuthNotice } = useAuth();
 
@@ -82,31 +83,31 @@ export function TwoFactorSetupForm({
     };
   }, [recoveryCodes, acknowledged]);
 
-  React.useEffect(() => {
-    if (!isAuthenticatedMode && (!pendingState || pendingState.kind !== "2fa_setup_pending")) {
-      if (!recoveryCodes) {
-        router.replace("/login");
-      }
-      return;
-    }
-    if (setupStartedRef.current) return;
-    setupStartedRef.current = true;
-
+  const loadSetup = React.useCallback(() => {
     const requestOptions =
       !isAuthenticatedMode && pendingState?.kind === "2fa_setup_pending"
         ? { headers: { Authorization: `Bearer ${pendingState.temporaryToken}` } }
         : undefined;
+
+    setLoadingSetup(true);
+    setFormError(null);
+    clearCountdown();
 
     void authControllerSetup2Fa(requestOptions)
       .then((res) => {
         setSetupData({ secret: res.secret, uri: res.uri });
       })
       .catch((err) => {
-        if (err instanceof ApiProblemError && err.status === 401) {
-          if (!isAuthenticatedMode) {
+        if (err instanceof ApiProblemError) {
+          if (err.status === 401 && !isAuthenticatedMode) {
             setAuthNotice(t("errorSessionExpired"));
             clearPendingState();
             router.replace("/login");
+            return;
+          }
+          const action = resolveErrorAction(err.status, err.problem.code);
+          if (action.action === "SHOW_RATE_LIMIT" || err.status === 429) {
+            startCountdown(err.retryAfter ?? 60);
             return;
           }
         }
@@ -118,13 +119,35 @@ export function TwoFactorSetupForm({
   }, [
     isAuthenticatedMode,
     pendingState,
-    recoveryCodes,
     router,
     t,
     tShared,
     clearPendingState,
     setAuthNotice,
+    clearCountdown,
+    startCountdown,
   ]);
+
+  const loadSetupRef = React.useRef(loadSetup);
+  loadSetupRef.current = loadSetup;
+
+  React.useEffect(() => {
+    if (!isAuthenticatedMode && (!pendingState || pendingState.kind !== "2fa_setup_pending")) {
+      if (!recoveryCodes) {
+        router.replace("/login");
+      }
+      return;
+    }
+    if (setupStartedRef.current) return;
+    setupStartedRef.current = true;
+    loadSetupRef.current();
+  }, [isAuthenticatedMode, pendingState, recoveryCodes, router]);
+
+  const handleRetrySetup = () => {
+    setupStartedRef.current = false;
+    setupStartedRef.current = true;
+    loadSetup();
+  };
 
   if (
     !isAuthenticatedMode &&
@@ -345,62 +368,67 @@ export function TwoFactorSetupForm({
         <p className="mt-6 text-sm text-[var(--color-text-muted)]" role="status">
           {t("loading")}
         </p>
-      ) : (
-        setupData && (
-          <div className="mt-6 space-y-5">
-            <div className="flex justify-center">
-              <DynamicTotpQrCode uri={setupData.uri} label={t("qrLabel")} />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="twofa-manual-secret">{t("manualSecretLabel")}</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="twofa-manual-secret"
-                  readOnly
-                  value={setupData.secret}
-                  className="font-mono text-xs"
-                />
-                <Button type="button" variant="outline" onClick={() => void handleCopySecret()}>
-                  {copiedSecret ? t("copiedSecret") : t("copySecret")}
-                </Button>
-              </div>
-            </div>
-
-            <form onSubmit={handleSubmit} noValidate className="space-y-5">
-              <div className="space-y-1.5">
-                <Label htmlFor="twofa-setup-code">{t("codeLabel")}</Label>
-                <Input
-                  ref={codeRef}
-                  id="twofa-setup-code"
-                  name="code"
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder={t("codePlaceholder")}
-                  aria-invalid={Boolean(codeError)}
-                  aria-describedby={codeError ? "twofa-setup-code-error" : undefined}
-                />
-                {codeError && (
-                  <p id="twofa-setup-code-error" className="text-xs font-medium text-destructive">
-                    {codeError}
-                  </p>
-                )}
-              </div>
-
-              <Button
-                type="submit"
-                className="w-full"
-                disabled={submitting || retryAfterSeconds > 0}
-              >
-                {submitting ? t("submitting") : t("submit")}
-              </Button>
-            </form>
+      ) : setupData ? (
+        <div className="mt-6 space-y-5">
+          <div className="flex justify-center">
+            <DynamicTotpQrCode uri={setupData.uri} label={t("qrLabel")} />
           </div>
-        )
+
+          <div className="space-y-1.5">
+            <Label htmlFor="twofa-manual-secret">{t("manualSecretLabel")}</Label>
+            <div className="flex gap-2">
+              <Input
+                id="twofa-manual-secret"
+                readOnly
+                value={setupData.secret}
+                className="font-mono text-xs"
+              />
+              <Button type="button" variant="outline" onClick={() => void handleCopySecret()}>
+                {copiedSecret ? t("copiedSecret") : t("copySecret")}
+              </Button>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} noValidate className="space-y-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="twofa-setup-code">{t("codeLabel")}</Label>
+              <Input
+                ref={codeRef}
+                id="twofa-setup-code"
+                name="code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder={t("codePlaceholder")}
+                aria-invalid={Boolean(codeError)}
+                aria-describedby={codeError ? "twofa-setup-code-error" : undefined}
+              />
+              {codeError && (
+                <p id="twofa-setup-code-error" className="text-xs font-medium text-destructive">
+                  {codeError}
+                </p>
+              )}
+            </div>
+
+            <Button type="submit" className="w-full" disabled={submitting || retryAfterSeconds > 0}>
+              {submitting ? t("submitting") : t("submit")}
+            </Button>
+          </form>
+        </div>
+      ) : (
+        <div className="mt-6">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleRetrySetup}
+            disabled={retryAfterSeconds > 0}
+          >
+            {tShell("retry")}
+          </Button>
+        </div>
       )}
 
       <div className="mt-6 border-t border-[var(--color-border)] pt-4 text-center text-xs">

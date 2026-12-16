@@ -333,4 +333,54 @@ describe("SecuritySettingsView", () => {
       });
     }
   });
+
+  it("canceling disable 2FA confirm dialog closes it without calling POST /auth/2fa/disable", async () => {
+    const fetchMock = createSecurityFetchMock();
+    global.fetch = fetchMock;
+    renderSecuritySettings();
+
+    await waitFor(() => {
+      expect(screen.getByText("Current session")).toBeDefined();
+    });
+    fireEvent.change(
+      screen.getByLabelText("Current password", { selector: "#disable-2fa-password" }),
+      { target: { value: "NewStrongPass!2026" } },
+    );
+    fireEvent.change(screen.getByLabelText("6-digit authenticator code"), {
+      target: { value: "654321" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Disable two-factor authentication" }));
+    expect(screen.getByText("Disable two-factor authentication?")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByText("Disable two-factor authentication?")).toBeNull();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/auth/2fa/disable"))).toBe(false);
+  });
+
+  it("logout-everywhere confirm dialog does nothing on Cancel and calls POST /auth/logout-all once on Confirm", async () => {
+    const fetchMock = createSecurityFetchMock();
+    global.fetch = fetchMock;
+    renderSecuritySettings();
+
+    await waitFor(() => {
+      expect(screen.getByText("Current session")).toBeDefined();
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    expect(screen.getByText("Sign out of all active sessions?")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByText("Sign out of all active sessions?")).toBeNull();
+    expect(
+      fetchMock.mock.calls.filter(([u]) => String(u).includes("/auth/logout-all")),
+    ).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign out everywhere" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.filter(([u]) => String(u).includes("/auth/logout-all")),
+      ).toHaveLength(1);
+    });
+  });
 });

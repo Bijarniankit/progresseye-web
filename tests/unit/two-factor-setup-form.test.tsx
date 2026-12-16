@@ -520,4 +520,145 @@ describe("TwoFactorSetupForm", () => {
     expect(onAuthenticatedComplete).toHaveBeenCalledTimes(1);
     expect(pushMock).not.toHaveBeenCalled();
   });
+
+  it("shows Retry button on POST /auth/2fa/setup failure and loads setup on retry in pending mode", async () => {
+    let setupCalls = 0;
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/2fa/setup")) {
+        setupCalls += 1;
+        if (setupCalls === 1) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ code: "INTERNAL_ERROR", detail: "Upstream error." }), {
+              status: 500,
+            }),
+          );
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              secret: "RETRY-SECRET-PENDING",
+              uri: "otpauth://totp/ProgressEye:u@greenwood.com?secret=RETRY-SECRET-PENDING",
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+          <AuthProvider autoRefresh={false}>
+            <Pending2faSetupSeed>
+              <TwoFactorSetupForm />
+            </Pending2faSetupSeed>
+          </AuthProvider>
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Retry" })).toBeDefined();
+    });
+    expect(screen.getByRole("alert")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("RETRY-SECRET-PENDING")).toBeDefined();
+    });
+    expect(setupCalls).toBe(2);
+  });
+
+  it("shows Retry button with Retry-After countdown on 429 and loads setup on retry in authenticated mode", async () => {
+    let setupCalls = 0;
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/2fa/setup")) {
+        setupCalls += 1;
+        if (setupCalls === 1) {
+          return Promise.resolve(
+            new Response(JSON.stringify({ code: "RATE_LIMIT_EXCEEDED" }), {
+              status: 429,
+              headers: { "Retry-After": "1" },
+            }),
+          );
+        }
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              secret: "RETRY-SECRET-AUTH",
+              uri: "otpauth://totp/ProgressEye:u@heritage.edu?secret=RETRY-SECRET-AUTH",
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+          <AuthProvider autoRefresh={false}>
+            <TwoFactorSetupForm mode="authenticated" />
+          </AuthProvider>
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert").textContent).toContain("1");
+    });
+    const retryBtn = screen.getByRole("button", { name: "Retry" }) as HTMLButtonElement;
+    expect(retryBtn.disabled).toBe(true);
+
+    await waitFor(
+      () => {
+        expect((screen.getByRole("button", { name: "Retry" }) as HTMLButtonElement).disabled).toBe(
+          false,
+        );
+      },
+      { timeout: 2500 },
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("RETRY-SECRET-AUTH")).toBeDefined();
+    });
+    expect(setupCalls).toBe(2);
+  });
+
+  it("issues exactly ONE POST /auth/2fa/setup when mounted inside <React.StrictMode>", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          secret: "STRICT-SECRET",
+          uri: "otpauth://totp/ProgressEye:u@heritage.edu?secret=STRICT-SECRET",
+        }),
+        { status: 200 },
+      ),
+    );
+    global.fetch = fetchMock;
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <React.StrictMode>
+        <QueryClientProvider client={qc}>
+          <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+            <AuthProvider autoRefresh={false}>
+              <TwoFactorSetupForm mode="authenticated" />
+            </AuthProvider>
+          </NextIntlClientProvider>
+        </QueryClientProvider>
+      </React.StrictMode>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("STRICT-SECRET")).toBeDefined();
+    });
+    const setupCalls = fetchMock.mock.calls.filter(([u]) => String(u).includes("/2fa/setup"));
+    expect(setupCalls).toHaveLength(1);
+  });
 });
