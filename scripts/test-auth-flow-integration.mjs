@@ -166,10 +166,8 @@ async function flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId
   }
 }
 
-async function flowB_LoginWithTotpAndRecovery(
-  browser,
-  { schoolSlug, principalEmail, principalPassword, totpSecret, recoveryCodes },
-) {
+async function flowB_LoginWithTotpAndRecovery(browser, principalCtx) {
+  const { schoolSlug, principalEmail, principalPassword, totpSecret, recoveryCodes } = principalCtx;
   const context = await browser.newContext();
   const page = await context.newPage();
 
@@ -182,6 +180,7 @@ async function flowB_LoginWithTotpAndRecovery(
     await page.getByRole("button", { name: "Sign In" }).click();
 
     await page.waitForURL("**/2fa/verify", { timeout: 15000 });
+    principalCtx.lastTotpStep = Math.floor(Date.now() / 30000);
     await page.getByLabel("Authentication code").fill(generateTotp(totpSecret));
     await page.getByRole("button", { name: "Verify code" }).click();
     await page.waitForURL("**/login", { timeout: 15000 });
@@ -482,6 +481,7 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     principalEmail,
     principalPassword,
     principalTotpSecret,
+    lastPrincipalTotpStep,
     principalToken,
     teacherRoleId,
     accountantRoleId,
@@ -518,9 +518,11 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     await principalPage.getByRole("button", { name: "Sign In" }).click();
 
     await principalPage.waitForURL("**/2fa/verify", { timeout: 15000 });
-    // Wait only when fewer than 3 seconds remain in the current 30s TOTP window
+    // Wait only when fewer than 3 seconds remain in the current 30s TOTP window,
+    // or if flowB already consumed this exact 30s window's TOTP step.
     const msRemainingInWindow = 30000 - (Date.now() % 30000);
-    if (msRemainingInWindow < 3000) {
+    const currentStep = Math.floor(Date.now() / 30000);
+    if (msRemainingInWindow < 3000 || currentStep === lastPrincipalTotpStep) {
       await new Promise((r) => setTimeout(r, msRemainingInWindow + 500));
     }
     await principalPage.getByLabel("Authentication code").fill(generateTotp(principalTotpSecret));
@@ -707,6 +709,7 @@ async function main() {
         principalEmail: principalCtx.principalEmail,
         principalPassword: principalCtx.principalPassword,
         principalTotpSecret: principalCtx.totpSecret,
+        lastPrincipalTotpStep: principalCtx.lastTotpStep,
         principalToken,
         teacherRoleId: teacherRole.id,
         accountantRoleId: accountantRole.id,
