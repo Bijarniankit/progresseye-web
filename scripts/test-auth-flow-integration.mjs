@@ -532,7 +532,7 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     await principalPage.getByText("Roles & user access").waitFor({ timeout: 15000 });
     await principalPage.getByRole("link", { name: "Security Settings", exact: true }).click();
     await principalPage.waitForURL("**/settings/security", { timeout: 15000 });
-    await principalPage.getByText("Current session").waitFor({ timeout: 15000 });
+    await principalPage.getByText("Current session", { exact: true }).waitFor({ timeout: 15000 });
   } finally {
     await principalContext.close();
   }
