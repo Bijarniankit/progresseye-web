@@ -56,6 +56,7 @@ export interface AppShellProps {
   onLogout: () => void | Promise<void>;
   onLogoutAll: () => void | Promise<void>;
   disableNavigation?: boolean;
+  activeHref?: string;
   locale?: "en" | "hi";
   onToggleLocale?: () => void;
 }
@@ -76,16 +77,16 @@ export function AppShell({
   onLogout,
   onLogoutAll,
   disableNavigation = false,
+  activeHref,
   locale = "en",
   onToggleLocale,
 }: AppShellProps) {
   const t = useTranslations("app.shell");
   const pathname = usePathname();
+  const activePath = activeHref ?? pathname;
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
-  const [collapsedOverride, setCollapsedOverride] = React.useState<boolean | null>(() =>
-    readSidebarCollapsedPreference(),
-  );
+  const [collapsedOverride, setCollapsedOverride] = React.useState<boolean | null>(null);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [bellOpen, setBellOpen] = React.useState(false);
   const [userMenuOpen, setUserMenuOpen] = React.useState(false);
@@ -94,6 +95,7 @@ export function AppShell({
 
   React.useEffect(() => {
     setMounted(true);
+    setCollapsedOverride(readSidebarCollapsedPreference());
   }, []);
 
   const isDark = mounted && resolvedTheme === "dark";
@@ -138,8 +140,8 @@ export function AppShell({
           const Icon = ICON_MAP[item.icon];
           const label = t(item.labelKey);
           const isActive =
-            pathname === item.href ||
-            (item.href !== "/dashboard" && pathname?.startsWith(item.href));
+            activePath === item.href ||
+            (item.href !== "/dashboard" && activePath?.startsWith(item.href));
 
           const linkEl = (
             <Link
@@ -428,7 +430,7 @@ export function AppShell({
                       setUserMenuOpen(false);
                       setLogoutAllConfirmOpen(true);
                     }}
-                    className="flex min-h-11 w-full items-center gap-2 rounded-[var(--radius-md)] px-2.5 py-2 text-xs text-[var(--color-status-danger)] hover:bg-[var(--color-surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-border-focus)]"
+                    className="flex min-h-11 w-full items-center gap-2 rounded-[var(--radius-md)] px-2.5 py-2 text-xs font-medium text-[var(--color-danger-text)] hover:bg-[var(--color-surface-raised)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-border-focus)]"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     <span>{t("signOutEverywhere")}</span>

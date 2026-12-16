@@ -9,28 +9,32 @@ import { AppSessionGate } from "@/components/app/app-session-gate";
 import { AuthProvider, useAuth } from "@/lib/auth/auth-context";
 import { resetRefreshLockStateForTests } from "@/lib/auth/refresh-lock";
 
+let mockedPathname = "/dashboard";
 const replaceMock = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: replaceMock }),
-  usePathname: () => "/dashboard",
+  usePathname: () => mockedPathname,
 }));
 
-function SeedAuth() {
+function SeedAuth({ schoolSlug }: { schoolSlug?: string }) {
   const { applyLoginResponse } = useAuth();
   React.useEffect(() => {
-    applyLoginResponse({
-      accessToken: "jwt-tenant-1",
-      expiresIn: 900,
-      user: {
-        id: "u-1",
-        email: "teacher@heritage.edu",
-        firstName: "Tara",
-        lastName: "Teacher",
-        mustChangePassword: false,
-        roles: ["teacher"],
+    applyLoginResponse(
+      {
+        accessToken: "jwt-tenant-1",
+        expiresIn: 900,
+        user: {
+          id: "u-1",
+          email: "teacher@heritage.edu",
+          firstName: "Tara",
+          lastName: "Teacher",
+          mustChangePassword: false,
+          roles: ["teacher"],
+        },
       },
-    });
-  }, [applyLoginResponse]);
+      schoolSlug,
+    );
+  }, [applyLoginResponse, schoolSlug]);
   return null;
 }
 
@@ -204,5 +208,91 @@ describe("AppSessionGate", () => {
     await waitFor(() => {
       expect(screen.getByText("WORKSPACE_UNLOCKED")).toBeDefined();
     });
+  });
+
+  it("intercepts /settings/security with 2FA gate when /effective-permissions returns TWO_FACTOR_REQUIRED without calling change-password or logout-all", async () => {
+    mockedPathname = "/settings/security";
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/effective-permissions")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({ code: "TWO_FACTOR_REQUIRED", detail: "2FA enrollment required." }),
+            { status: 403 },
+          ),
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    });
+    global.fetch = fetchMock;
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ThemeProvider attribute="class" defaultTheme="light">
+          <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+            <AuthProvider autoRefresh={false}>
+              <SeedAuth />
+              <AppSessionGate>
+                <div>SECURITY_SETTINGS_CONTENT</div>
+              </AppSessionGate>
+            </AuthProvider>
+          </NextIntlClientProvider>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getAllByText("Set up two-factor authentication").length).toBeGreaterThanOrEqual(
+        1,
+      );
+    });
+    expect(screen.queryByText("SECURITY_SETTINGS_CONTENT")).toBeNull();
+    expect(
+      fetchMock.mock.calls.some(
+        ([u]) =>
+          String(u).includes("/auth/change-password") || String(u).includes("/auth/logout-all"),
+      ),
+    ).toBe(false);
+    mockedPathname = "/dashboard";
+  });
+
+  it("hides mismatched pe_last_school_slug cookie when it disagrees with sessionSchoolSlug", async () => {
+    document.cookie = "pe_last_school_slug=other-school; path=/";
+    global.fetch = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/effective-permissions")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ permissions: [], roles: ["teacher"] }), { status: 200 }),
+        );
+      }
+      if (String(url).includes("/features/enabled")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ enabledFeatures: [] }), { status: 200 }),
+        );
+      }
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    });
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ThemeProvider attribute="class" defaultTheme="light">
+          <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+            <AuthProvider autoRefresh={false}>
+              <SeedAuth schoolSlug="heritage-academy" />
+              <AppSessionGate>
+                <div>DASHBOARD_CONTENT</div>
+              </AppSessionGate>
+            </AuthProvider>
+          </NextIntlClientProvider>
+        </ThemeProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("DASHBOARD_CONTENT")).toBeDefined();
+    });
+    expect(screen.queryByText("other-school")).toBeNull();
+    expect(screen.getByText("School Workspace")).toBeDefined();
+    document.cookie = "pe_last_school_slug=; path=/; max-age=0";
   });
 });

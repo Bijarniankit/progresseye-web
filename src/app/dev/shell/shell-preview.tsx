@@ -6,6 +6,8 @@ import * as React from "react";
 import { AppShellSkeleton } from "@/components/app/app-session-gate";
 import { AppShell } from "@/components/app/app-shell";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { APP_NAV_ITEMS } from "@/lib/navigation/nav-registry";
 
 type PreviewState = "default" | "loading" | "refresh_error" | "two_factor_gate" | "link_expired";
@@ -13,21 +15,21 @@ type PreviewState = "default" | "loading" | "refresh_error" | "two_factor_gate" 
 export function ShellPreview() {
   const tShell = useTranslations("app.shell");
   const tDash = useTranslations("app.dashboard");
+  const tSetup = useTranslations("auth.twoFactorSetup");
   const tShared = useTranslations("auth.shared");
-  const [previewState, setPreviewState] = React.useState<PreviewState>(() => {
-    if (typeof window !== "undefined") {
-      const param = new URLSearchParams(window.location.search).get("state");
-      if (
-        param === "loading" ||
-        param === "refresh_error" ||
-        param === "two_factor_gate" ||
-        param === "link_expired"
-      ) {
-        return param;
-      }
+  const [previewState, setPreviewState] = React.useState<PreviewState>("default");
+
+  React.useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get("state");
+    if (
+      param === "loading" ||
+      param === "refresh_error" ||
+      param === "two_factor_gate" ||
+      param === "link_expired"
+    ) {
+      setPreviewState(param);
     }
-    return "default";
-  });
+  }, []);
 
   if (previewState === "loading") {
     return <AppShellSkeleton label={tShell("loadingWorkspace")} />;
@@ -66,12 +68,14 @@ export function ShellPreview() {
       <div className="min-h-dvh bg-[var(--color-surface)] flex items-center justify-center p-4">
         <div className="w-full max-w-md rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-6 sm:p-8 shadow-[var(--shadow-e1)]">
           <div className="inline-flex items-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-3 py-1 text-xs font-medium text-[var(--color-text-muted)]">
-            {tDash("badge")}
+            {tSetup("badge")}
           </div>
           <h1 className="mt-3 font-display text-2xl font-bold text-[var(--color-text)]">
-            {tShared("expiredTitle")}
+            {tShared("linkExpiredTitle")}
           </h1>
-          <p className="mt-2 text-sm text-[var(--color-text-muted)]">{tShared("expiredBody")}</p>
+          <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+            {tShared("linkExpiredBody")}
+          </p>
           <div className="mt-6">
             <Button type="button" onClick={() => setPreviewState("default")}>
               {tShared("backToLogin")}
@@ -86,6 +90,7 @@ export function ShellPreview() {
     <AppShell
       navItems={APP_NAV_ITEMS}
       pageTitle={tShell("navDashboard")}
+      activeHref="/dashboard"
       schoolSlug="heritage-academy"
       user={{
         email: "principal@heritage.edu",
@@ -113,12 +118,24 @@ export function ShellPreview() {
               </p>
             </div>
           </div>
-          <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-6 space-y-3">
-            <p className="text-sm font-semibold text-[var(--color-text)]">
-              {tDash("completeTwoFactor")}
-            </p>
-            <Button type="button" size="sm" onClick={() => setPreviewState("default")}>
-              {tDash("reviewSecurity")}
+          <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-6 space-y-4 shadow-[var(--shadow-e1)]">
+            <div className="inline-flex items-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-3 py-1 text-xs font-medium text-[var(--color-text-muted)]">
+              {tSetup("badge")}
+            </div>
+            <h2 className="font-display text-xl font-bold text-[var(--color-text)]">
+              {tSetup("title")}
+            </h2>
+            <p className="text-xs text-[var(--color-text-muted)]">{tSetup("subtitle")}</p>
+            <div className="space-y-1.5">
+              <Label htmlFor="preview-manual-secret">{tSetup("manualSecretLabel")}</Label>
+              <Input id="preview-manual-secret" readOnly value="JBSWY3DPEHPK3PXP" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="preview-totp-code">{tSetup("codeLabel")}</Label>
+              <Input id="preview-totp-code" inputMode="numeric" placeholder="123456" />
+            </div>
+            <Button type="button" className="w-full" onClick={() => setPreviewState("default")}>
+              {tSetup("submit")}
             </Button>
           </div>
         </div>

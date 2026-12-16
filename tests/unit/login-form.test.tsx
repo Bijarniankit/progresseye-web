@@ -85,6 +85,7 @@ describe("LoginForm", () => {
     expect((screen.getByLabelText("Email Address") as HTMLInputElement).value).toBe(
       "teacher@greenwood.com",
     );
+    expect(document.cookie).not.toContain("pe_last_school_slug=greenwood");
   });
 
   it("shows Retry-After countdown on 429 RATE_LIMIT_EXCEEDED and interim state on 2fa_pending", async () => {

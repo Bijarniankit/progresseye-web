@@ -96,12 +96,26 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const queryClient = useQueryClient();
-  const { status, user, refreshError, refreshSession, refreshUser, logout, logoutAll } = useAuth();
+  const {
+    status,
+    user,
+    sessionSchoolSlug,
+    refreshError,
+    refreshSession,
+    refreshUser,
+    logout,
+    logoutAll,
+  } = useAuth();
 
   const [schoolSlug, setSchoolSlug] = React.useState<string | null>(null);
   React.useEffect(() => {
-    setSchoolSlug(readSchoolSlugFromBrowser());
-  }, []);
+    const browserSlug = readSchoolSlugFromBrowser();
+    if (sessionSchoolSlug && browserSlug && sessionSchoolSlug !== browserSlug) {
+      setSchoolSlug(null);
+      return;
+    }
+    setSchoolSlug(sessionSchoolSlug ?? browserSlug);
+  }, [sessionSchoolSlug]);
 
   const permissionsQuery = useQuery<EffectivePermissionsPayload, unknown>({
     queryKey: getRoleControllerGetEffectivePermissionsForMeQueryKey(),

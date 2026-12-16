@@ -141,7 +141,7 @@ export function SecuritySettingsView() {
     if (!confirmPassword) {
       errors.confirmPassword = tShared("confirmPasswordRequired");
     } else if (newPassword && confirmPassword !== newPassword) {
-      errors.confirmPassword = tShared("passwordsMismatch");
+      errors.confirmPassword = tShared("confirmPasswordMismatch");
     }
 
     setPwErrors(errors);

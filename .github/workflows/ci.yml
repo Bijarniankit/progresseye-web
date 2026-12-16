@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      update_visual_baselines:
+        description: "Regenerate Linux CI visual baselines and upload artifact"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -86,7 +92,12 @@ jobs:
 
       - name: Visual Regression Suite (Non-blocking — CI Runner Baselines)
         continue-on-error: true
-        run: pnpm exec playwright test tests/visual/shell.visual.spec.ts --update-snapshots=missing
+        run: |
+          if [ "${{ inputs.update_visual_baselines }}" = "true" ]; then
+            pnpm exec playwright test tests/visual/shell.visual.spec.ts --update-snapshots
+          else
+            pnpm exec playwright test tests/visual/shell.visual.spec.ts
+          fi
         env:
           CI: true
 
