@@ -180,7 +180,7 @@ async function flowB_LoginWithTotpAndRecovery(browser, principalCtx) {
     await page.getByRole("button", { name: "Sign In" }).click();
 
     await page.waitForURL("**/2fa/verify", { timeout: 15000 });
-    principalCtx.lastTotpStep = Math.floor(Date.now() / 30000);
+    const lastTotpStep = Math.floor(Date.now() / 30000);
     await page.getByLabel("Authentication code").fill(generateTotp(totpSecret));
     await page.getByRole("button", { name: "Verify code" }).click();
     await page.waitForURL("**/login", { timeout: 15000 });
@@ -210,7 +210,7 @@ async function flowB_LoginWithTotpAndRecovery(browser, principalCtx) {
     assert(recoveryBody.accessToken, "Expected principal accessToken from recovery login");
     await page.waitForURL("**/login", { timeout: 15000 });
     await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
-    return recoveryBody.accessToken;
+    return { accessToken: recoveryBody.accessToken, lastTotpStep };
   } finally {
     await context.close();
   }
@@ -643,8 +643,9 @@ async function main() {
       flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId }),
     );
 
-    const principalToken = await runFlow("b: login with TOTP challenge and recovery code", () =>
-      flowB_LoginWithTotpAndRecovery(browser, { schoolSlug, ...principalCtx }),
+    const { accessToken: principalToken, lastTotpStep: lastPrincipalTotpStep } = await runFlow(
+      "b: login with TOTP challenge and recovery code",
+      () => flowB_LoginWithTotpAndRecovery(browser, { schoolSlug, ...principalCtx }),
     );
 
     const roles = await apiJson("/identity/roles", {
@@ -709,7 +710,7 @@ async function main() {
         principalEmail: principalCtx.principalEmail,
         principalPassword: principalCtx.principalPassword,
         principalTotpSecret: principalCtx.totpSecret,
-        lastPrincipalTotpStep: principalCtx.lastTotpStep,
+        lastPrincipalTotpStep,
         principalToken,
         teacherRoleId: teacherRole.id,
         accountantRoleId: accountantRole.id,
