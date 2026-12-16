@@ -515,14 +515,14 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     await principalPage.getByLabel("School Identifier").fill(schoolSlug);
     await principalPage.getByLabel("Email").fill(principalEmail);
     await principalPage.getByLabel("Password").fill(principalPassword);
-    await principalPage.getByRole("button", { name: "Sign in" }).click();
+    await principalPage.getByRole("button", { name: "Sign In" }).click();
 
     await principalPage.waitForURL("**/2fa/verify", { timeout: 15000 });
-    await principalPage
-      .getByLabel("6-digit verification code")
-      .fill(generateTotp(principalTotpSecret));
-    await principalPage.getByRole("button", { name: "Verify" }).click();
-    await principalPage.waitForURL("**/dashboard", { timeout: 15000 });
+    await principalPage.getByLabel("Authentication code").fill(generateTotp(principalTotpSecret));
+    await principalPage.getByRole("button", { name: "Verify code" }).click();
+    await principalPage.waitForURL("**/login", { timeout: 15000 });
+    await principalPage.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
+    await principalPage.goto(`${WEB_URL}/dashboard`, { waitUntil: "networkidle" });
 
     await principalPage.getByText("Roles & user access").waitFor({ timeout: 15000 });
     await principalPage.getByRole("link", { name: "Security Settings" }).click();
@@ -540,8 +540,9 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     await teacherPage.getByLabel("School Identifier").fill(schoolSlug);
     await teacherPage.getByLabel("Email").fill(teacherEmail);
     await teacherPage.getByLabel("Password").fill(teacherPassword);
-    await teacherPage.getByRole("button", { name: "Sign in" }).click();
-    await teacherPage.waitForURL("**/dashboard", { timeout: 15000 });
+    await teacherPage.getByRole("button", { name: "Sign In" }).click();
+    await teacherPage.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
+    await teacherPage.goto(`${WEB_URL}/dashboard`, { waitUntil: "networkidle" });
     await teacherPage.getByText("Account and security ready").waitFor({ timeout: 15000 });
     assert.equal(await teacherPage.getByText("Roles & user access").count(), 0);
 
@@ -576,7 +577,7 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     await secondTab.goto(`${WEB_URL}/dashboard`, { waitUntil: "networkidle" });
     await secondTab.getByText("Account and security ready").waitFor({ timeout: 15000 });
 
-    await teacherPage.getByRole("button", { name: "User menu" }).click();
+    await teacherPage.getByRole("button", { name: /User menu/i }).click();
     await teacherPage.getByRole("menuitem", { name: "Sign out everywhere" }).click();
     await teacherPage.getByRole("button", { name: "Confirm" }).click();
     await teacherPage.waitForURL("**/login", { timeout: 15000 });

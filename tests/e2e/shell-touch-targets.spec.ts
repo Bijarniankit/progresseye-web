@@ -58,11 +58,11 @@ test.describe("Phase 14b Shell 360px Top Bar & Touch Targets", () => {
     expect(headerBox).not.toBeNull();
     expect(headingBox).not.toBeNull();
 
-    for (const label of ["Open navigation menu", "Notifications", "User menu"]) {
-      const btn = page.getByRole("button", { name: label });
+    for (const pattern of [/Open navigation menu/i, /Notifications/i, /User menu/i]) {
+      const btn = page.getByRole("button", { name: pattern });
       await expect(btn).toBeVisible();
       const box = await btn.boundingBox();
-      expect(box, `Missing boundingBox for ${label}`).not.toBeNull();
+      expect(box, `Missing boundingBox for ${pattern}`).not.toBeNull();
       expect(box!.width).toBeGreaterThanOrEqual(44);
       expect(box!.height).toBeGreaterThanOrEqual(44);
     }

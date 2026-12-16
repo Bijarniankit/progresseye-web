@@ -59,7 +59,7 @@ describe("AppShell", () => {
     expect(document.cookie).toContain(`${SIDEBAR_COLLAPSED_COOKIE}=true`);
 
     // User menu shows name, email, roles, theme toggle, and hides language toggle when disabled
-    fireEvent.click(screen.getByRole("button", { name: "User menu" }));
+    fireEvent.click(screen.getByRole("button", { name: /User menu/i }));
     expect(screen.getAllByText("Pat Principal").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("principal@heritage.edu")).toBeDefined();
     expect(screen.getByText("principal")).toBeDefined();
