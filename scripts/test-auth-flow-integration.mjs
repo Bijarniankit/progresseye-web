@@ -518,6 +518,11 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     await principalPage.getByRole("button", { name: "Sign In" }).click();
 
     await principalPage.waitForURL("**/2fa/verify", { timeout: 15000 });
+    // Ensure a fresh 30s TOTP window so verifyCodeWithoutReplay does not reject the same step used in flowB
+    const msToNextTotpWindow = 30000 - (Date.now() % 30000) + 1000;
+    if (msToNextTotpWindow <= 31000) {
+      await new Promise((r) => setTimeout(r, msToNextTotpWindow));
+    }
     await principalPage.getByLabel("Authentication code").fill(generateTotp(principalTotpSecret));
     await principalPage.getByRole("button", { name: "Verify code" }).click();
     await principalPage.waitForURL("**/login", { timeout: 15000 });
