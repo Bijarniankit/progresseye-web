@@ -151,6 +151,8 @@ test.describe("Phase 14b App Shell Routes — Accessibility (Light & Dark)", () 
       await page.getByRole("button", { name: "Regenerate recovery codes" }).click();
       await page.getByRole("button", { name: "Confirm" }).click();
       await page.getByText("AXE-1111").waitFor();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(200);
       await assertNoSeriousViolations(page);
     });
   }
