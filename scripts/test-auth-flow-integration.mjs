@@ -577,7 +577,9 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
 
     // After acknowledgement, teacher sees unlocked workspace with Fees & billing capability
     await teacherPage.getByText("Fees & billing").waitFor({ timeout: 15000 });
-    await teacherPage.getByRole("link", { name: "Security Settings" }).waitFor({ timeout: 15000 });
+    await teacherPage
+      .getByRole("link", { name: "Security Settings", exact: true })
+      .waitFor({ timeout: 15000 });
 
     // 4. Two-tab Logout Everywhere signs out second tab
     const secondTab = await teacherContext.newPage();
