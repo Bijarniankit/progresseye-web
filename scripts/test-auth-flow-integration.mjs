@@ -560,7 +560,9 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
 
     // Reload teacher shell -> PoliciesGuard returns 403 TWO_FACTOR_REQUIRED -> enrollment gate appears
     await teacherPage.reload({ waitUntil: "networkidle" });
-    await teacherPage.getByText("Set up two-factor authentication").waitFor({ timeout: 15000 });
+    await teacherPage
+      .getByRole("heading", { name: "Set up two-factor authentication" })
+      .waitFor({ timeout: 15000 });
     const secretInput = teacherPage.getByLabel("Manual setup key");
     await secretInput.waitFor({ timeout: 15000 });
     const newSecret = await secretInput.inputValue();
