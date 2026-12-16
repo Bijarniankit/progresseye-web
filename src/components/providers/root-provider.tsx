@@ -8,11 +8,12 @@ import * as React from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth/auth-context";
 
-// Only pass namespaces used by client components (nav, footer, auth)
+// Only pass namespaces used by client components (nav, footer, auth, app)
 const clientMessages = {
   nav: defaultMessages.nav,
   footer: defaultMessages.footer,
   auth: defaultMessages.auth,
+  app: defaultMessages.app,
 };
 
 interface RootProviderProps {

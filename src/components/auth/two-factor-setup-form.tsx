@@ -23,7 +23,16 @@ const DynamicTotpQrCode = dynamic(() => import("@/components/auth/totp-qr-code")
   ssr: false,
 });
 
-export function TwoFactorSetupForm() {
+export interface TwoFactorSetupFormProps {
+  mode?: "pending" | "authenticated";
+  onAuthenticatedComplete?: () => void;
+}
+
+export function TwoFactorSetupForm({
+  mode = "pending",
+  onAuthenticatedComplete,
+}: TwoFactorSetupFormProps = {}) {
+  const isAuthenticatedMode = mode === "authenticated";
   const t = useTranslations("auth.twoFactorSetup");
   const tShared = useTranslations("auth.shared");
   const router = useRouter();
@@ -74,7 +83,7 @@ export function TwoFactorSetupForm() {
   }, [recoveryCodes, acknowledged]);
 
   React.useEffect(() => {
-    if (!pendingState || pendingState.kind !== "2fa_setup_pending") {
+    if (!isAuthenticatedMode && (!pendingState || pendingState.kind !== "2fa_setup_pending")) {
       if (!recoveryCodes) {
         router.replace("/login");
       }
@@ -83,27 +92,45 @@ export function TwoFactorSetupForm() {
     if (setupStartedRef.current) return;
     setupStartedRef.current = true;
 
-    void authControllerSetup2Fa({
-      headers: { Authorization: `Bearer ${pendingState.temporaryToken}` },
-    })
+    const requestOptions =
+      !isAuthenticatedMode && pendingState?.kind === "2fa_setup_pending"
+        ? { headers: { Authorization: `Bearer ${pendingState.temporaryToken}` } }
+        : undefined;
+
+    void authControllerSetup2Fa(requestOptions)
       .then((res) => {
         setSetupData({ secret: res.secret, uri: res.uri });
       })
       .catch((err) => {
         if (err instanceof ApiProblemError && err.status === 401) {
-          setAuthNotice(t("errorSessionExpired"));
-          clearPendingState();
-          router.replace("/login");
-          return;
+          if (!isAuthenticatedMode) {
+            setAuthNotice(t("errorSessionExpired"));
+            clearPendingState();
+            router.replace("/login");
+            return;
+          }
         }
         setFormError(tShared("errorGeneric"));
       })
       .finally(() => {
         setLoadingSetup(false);
       });
-  }, [pendingState, recoveryCodes, router, t, tShared, clearPendingState, setAuthNotice]);
+  }, [
+    isAuthenticatedMode,
+    pendingState,
+    recoveryCodes,
+    router,
+    t,
+    tShared,
+    clearPendingState,
+    setAuthNotice,
+  ]);
 
-  if ((!pendingState || pendingState.kind !== "2fa_setup_pending") && !recoveryCodes) {
+  if (
+    !isAuthenticatedMode &&
+    (!pendingState || pendingState.kind !== "2fa_setup_pending") &&
+    !recoveryCodes
+  ) {
     return null;
   }
 
@@ -150,6 +177,11 @@ export function TwoFactorSetupForm() {
     setRecoveryCodes(null);
     setCode("");
     completionDtoRef.current = null;
+
+    if (isAuthenticatedMode) {
+      onAuthenticatedComplete?.();
+      return;
+    }
 
     if (completionDto?.accessToken && completionDto.user) {
       applyLoginResponse(completionDto as LoginResponseDto);
@@ -236,7 +268,7 @@ export function TwoFactorSetupForm() {
     }
     setCodeError(undefined);
 
-    if (!pendingState || pendingState.kind !== "2fa_setup_pending") {
+    if (!isAuthenticatedMode && (!pendingState || pendingState.kind !== "2fa_setup_pending")) {
       router.replace("/login");
       return;
     }
@@ -244,9 +276,14 @@ export function TwoFactorSetupForm() {
     setSubmitting(true);
     clearCountdown();
     try {
+      const requestOptions =
+        !isAuthenticatedMode && pendingState?.kind === "2fa_setup_pending"
+          ? { headers: { Authorization: `Bearer ${pendingState.temporaryToken}` } }
+          : undefined;
+
       const res = (await authControllerEnable2Fa(
         { code: trimmedCode },
-        { headers: { Authorization: `Bearer ${pendingState.temporaryToken}` } },
+        requestOptions,
       )) as unknown as { recoveryCodes?: string[] } & Partial<LoginResponseDto>;
       const codes = Array.isArray(res.recoveryCodes) ? res.recoveryCodes : [];
       if (codes.length === 0) {
@@ -260,7 +297,7 @@ export function TwoFactorSetupForm() {
       setRecoveryCodes(codes);
     } catch (err) {
       if (err instanceof ApiProblemError) {
-        if (err.status === 401) {
+        if (err.status === 401 && !isAuthenticatedMode) {
           setAuthNotice(t("errorSessionExpired"));
           clearPendingState();
           router.replace("/login");

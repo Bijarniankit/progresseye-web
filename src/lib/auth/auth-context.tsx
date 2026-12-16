@@ -11,6 +11,7 @@ import {
 } from "@/lib/api/client";
 import {
   authControllerLogout,
+  authControllerLogoutAll,
   authControllerRefresh,
 } from "@/lib/api/generated/endpoints/authentication-sessions/authentication-sessions";
 import type { LoginResponseDto } from "@/lib/api/generated/model";
@@ -28,6 +29,7 @@ export interface AuthUser {
   firstName: string;
   lastName: string;
   roles: string[];
+  isTwoFactorEnabled?: boolean;
 }
 
 export type PendingAuthState =
@@ -58,7 +60,9 @@ export interface AuthContextValue {
   applyLoginResponse: (dto: LoginResponseDto) => LoginOutcome;
   clearPendingState: () => void;
   refreshSession: () => Promise<RefreshAttemptResult>;
+  refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
 }
 
 const AuthContext = React.createContext<AuthContextValue | null>(null);
@@ -90,6 +94,10 @@ export function normalizeLoginOutcome(dto: LoginResponseDto): LoginOutcome {
     firstName: dto.user.firstName,
     lastName: dto.user.lastName,
     roles: Array.isArray(dto.user.roles) ? dto.user.roles : [],
+    isTwoFactorEnabled:
+      typeof (dto.user as { isTwoFactorEnabled?: unknown }).isTwoFactorEnabled === "boolean"
+        ? (dto.user as { isTwoFactorEnabled?: boolean }).isTwoFactorEnabled
+        : undefined,
   };
 
   const explicitScope =
@@ -273,6 +281,8 @@ export function AuthProvider({
           firstName: me.firstName ?? "",
           lastName: me.lastName ?? "",
           roles: Array.isArray(me.roles) ? me.roles : [],
+          isTwoFactorEnabled:
+            typeof me.isTwoFactorEnabled === "boolean" ? me.isTwoFactorEnabled : undefined,
         });
       }
       setPendingState(null);
@@ -313,6 +323,26 @@ export function AuthProvider({
     setStatus("unauthenticated");
   }, []);
 
+  const refreshUser = React.useCallback(async () => {
+    const startGen = authGenerationRef.current;
+    const me = await customFetchInstance<Partial<AuthUser>>({
+      url: "/api/v1/auth/me",
+      method: "GET",
+    }).catch(() => null);
+    if (startGen !== authGenerationRef.current || !me?.id || !me.email) {
+      return;
+    }
+    setUser({
+      id: me.id,
+      email: me.email,
+      firstName: me.firstName ?? "",
+      lastName: me.lastName ?? "",
+      roles: Array.isArray(me.roles) ? me.roles : [],
+      isTwoFactorEnabled:
+        typeof me.isTwoFactorEnabled === "boolean" ? me.isTwoFactorEnabled : undefined,
+    });
+  }, []);
+
   const logout = React.useCallback(async () => {
     try {
       await authControllerLogout({});
@@ -321,6 +351,15 @@ export function AuthProvider({
     } finally {
       broadcastLogout();
       clearAuth();
+    }
+  }, [clearAuth]);
+
+  const logoutAll = React.useCallback(async () => {
+    try {
+      await authControllerLogoutAll();
+    } finally {
+      broadcastLogout();
+      clearAuth({ redirectToLogin: true });
     }
   }, [clearAuth]);
 
@@ -336,7 +375,7 @@ export function AuthProvider({
     if (runInitialRefresh) {
       void refreshSession();
     } else {
-      setStatus("unauthenticated");
+      setStatus((prev) => (prev === "loading" ? "unauthenticated" : prev));
     }
 
     return () => {
@@ -358,7 +397,9 @@ export function AuthProvider({
       applyLoginResponse,
       clearPendingState,
       refreshSession,
+      refreshUser,
       logout,
+      logoutAll,
     }),
     [
       status,
@@ -371,7 +412,9 @@ export function AuthProvider({
       applyLoginResponse,
       clearPendingState,
       refreshSession,
+      refreshUser,
       logout,
+      logoutAll,
     ],
   );
 

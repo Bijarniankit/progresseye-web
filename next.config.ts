@@ -17,6 +17,7 @@ validateProductionTurnstileConfig({
 const baseConfig: NextConfig = {
   output: "standalone",
   reactStrictMode: true,
+  devIndicators: false,
   async headers() {
     return [
       {
@@ -95,6 +96,14 @@ const baseConfig: NextConfig = {
       {
         source: "/2fa/:path*",
         headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
+      {
+        source: "/dashboard",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
+      {
+        source: "/settings/:path*",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
       },
     ];
   },

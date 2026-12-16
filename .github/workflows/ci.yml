@@ -84,6 +84,22 @@ jobs:
         env:
           CI: true
 
+      - name: Visual Regression Suite (Non-blocking — CI Runner Baselines)
+        continue-on-error: true
+        run: pnpm exec playwright test tests/visual/shell.visual.spec.ts --update-snapshots=missing
+        env:
+          CI: true
+
+      - name: Upload Visual Baseline & Diff Artifacts
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-baselines-ci
+          path: tests/visual/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Lighthouse CI Audit (Non-blocking Report Only)
         continue-on-error: true
         run: |

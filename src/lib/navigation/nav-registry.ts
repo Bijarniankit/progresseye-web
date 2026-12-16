@@ -1,0 +1,177 @@
+export interface AppNavItem {
+  id: string;
+  href: "/dashboard" | "/settings/security";
+  labelKey: "navDashboard" | "navSecurity";
+  icon: "dashboard" | "security";
+  requiredPermissions?: readonly string[];
+  requiredFeature?: string;
+}
+
+/**
+ * Navigation registry for Phase 14b.
+ * Lists ONLY routes that exist in progresseye-web after 14b (zero dead links).
+ * Gated by permission codes and enabled feature keys — never role names.
+ */
+export const APP_NAV_ITEMS: readonly AppNavItem[] = [
+  {
+    id: "dashboard",
+    href: "/dashboard",
+    labelKey: "navDashboard",
+    icon: "dashboard",
+  },
+  {
+    id: "security",
+    href: "/settings/security",
+    labelKey: "navSecurity",
+    icon: "security",
+  },
+];
+
+export function filterNavItems(
+  items: readonly AppNavItem[],
+  effectivePermissions: readonly string[] | null,
+  enabledFeatures: readonly string[] | null,
+): AppNavItem[] {
+  const permSet = effectivePermissions ? new Set(effectivePermissions) : null;
+  const featureSet = enabledFeatures ? new Set(enabledFeatures) : null;
+
+  return items.filter((item) => {
+    if (item.requiredPermissions && item.requiredPermissions.length > 0) {
+      if (!permSet) return false;
+      const hasAny = item.requiredPermissions.some((p) => permSet.has(p));
+      if (!hasAny) return false;
+    }
+    if (item.requiredFeature) {
+      if (!featureSet || !featureSet.has(item.requiredFeature)) return false;
+    }
+    return true;
+  });
+}
+
+export interface DashboardCapabilitySpec {
+  id: string;
+  eyebrowKey: string;
+  titleKey: string;
+  bodyKey: string;
+  anyPermissions: readonly string[];
+  requiredFeature?: string;
+}
+
+export const DASHBOARD_CAPABILITIES: readonly DashboardCapabilitySpec[] = [
+  {
+    id: "identity",
+    eyebrowKey: "cap.identityEyebrow",
+    titleKey: "cap.identityTitle",
+    bodyKey: "cap.identityBody",
+    anyPermissions: [
+      "identity.user.read",
+      "identity.user.create",
+      "identity.role.read",
+      "identity.role.create",
+      "identity.role.assign",
+      "identity.audit.read",
+    ],
+  },
+  {
+    id: "tenancy",
+    eyebrowKey: "cap.tenancyEyebrow",
+    titleKey: "cap.tenancyTitle",
+    bodyKey: "cap.tenancyBody",
+    anyPermissions: ["tenancy.school.read", "tenancy.school.update", "tenancy.invite.create"],
+  },
+  {
+    id: "academic",
+    eyebrowKey: "cap.academicEyebrow",
+    titleKey: "cap.academicTitle",
+    bodyKey: "cap.academicBody",
+    anyPermissions: [
+      "academic.year.manage",
+      "academic.class.read",
+      "academic.class.write",
+      "attendance.record.read",
+      "attendance.record.write",
+      "assessment.exam.read",
+      "assessment.exam.write",
+      "assessment.grade.manage",
+    ],
+  },
+  {
+    id: "people",
+    eyebrowKey: "cap.peopleEyebrow",
+    titleKey: "cap.peopleTitle",
+    bodyKey: "cap.peopleBody",
+    anyPermissions: [
+      "people.student.read",
+      "people.student.write",
+      "people.staff.read",
+      "people.staff.write",
+    ],
+  },
+  {
+    id: "finance",
+    eyebrowKey: "cap.financeEyebrow",
+    titleKey: "cap.financeTitle",
+    bodyKey: "cap.financeBody",
+    anyPermissions: [
+      "finance.invoice.read",
+      "finance.invoice.create",
+      "finance.payment.record",
+      "finance.payment.pay",
+      "finance.report.read",
+    ],
+  },
+  {
+    id: "operations",
+    eyebrowKey: "cap.operationsEyebrow",
+    titleKey: "cap.operationsTitle",
+    bodyKey: "cap.operationsBody",
+    anyPermissions: [
+      "communication.notice.read",
+      "communication.notice.create",
+      "operations.transport.read",
+      "operations.transport.write",
+      "operations.hostel.read",
+      "operations.hostel.write",
+      "documents.record.read",
+      "documents.record.write",
+    ],
+  },
+];
+
+export function filterDashboardCapabilities(
+  effectivePermissions: readonly string[],
+  enabledFeatures: readonly string[],
+): DashboardCapabilitySpec[] {
+  const permSet = new Set(effectivePermissions);
+  const featureSet = new Set(enabledFeatures);
+  return DASHBOARD_CAPABILITIES.filter((cap) => {
+    const hasPerm = cap.anyPermissions.some((p) => permSet.has(p));
+    if (!hasPerm) return false;
+    if (cap.requiredFeature && !featureSet.has(cap.requiredFeature)) return false;
+    return true;
+  });
+}
+
+export const SIDEBAR_COLLAPSED_COOKIE = "pe_sidebar_collapsed";
+
+export function readSidebarCollapsedPreference(): boolean | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(`${SIDEBAR_COLLAPSED_COOKIE}=`));
+  if (!match) return null;
+  const val = match.slice(SIDEBAR_COLLAPSED_COOKIE.length + 1);
+  if (val === "true") return true;
+  if (val === "false") return false;
+  return null;
+}
+
+export function writeSidebarCollapsedPreference(collapsed: boolean): void {
+  if (typeof document === "undefined") return;
+  document.cookie = `${SIDEBAR_COLLAPSED_COOKIE}=${collapsed ? "true" : "false"}; Path=/; SameSite=Lax; Max-Age=31536000`;
+}
+
+export function isHiLocaleEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_ENABLE_HI_LOCALE === "true";
+}

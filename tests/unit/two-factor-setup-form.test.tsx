@@ -466,4 +466,58 @@ describe("TwoFactorSetupForm", () => {
       });
     }
   });
+
+  it("supports authenticated mode without pendingState and calls onAuthenticatedComplete after acknowledgement", async () => {
+    const onAuthenticatedComplete = vi.fn();
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/2fa/setup")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              secret: "JBSWY3DPEHPK3PXP",
+              uri: "otpauth://totp/ProgressEye:u@heritage.edu?secret=JBSWY3DPEHPK3PXP",
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(JSON.stringify({ recoveryCodes: ["AUTH-1111", "AUTH-2222"] }), {
+          status: 200,
+        }),
+      );
+    });
+    global.fetch = fetchMock;
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <NextIntlClientProvider locale="en" messages={enMessages} timeZone="Asia/Kolkata">
+          <AuthProvider autoRefresh={false}>
+            <TwoFactorSetupForm
+              mode="authenticated"
+              onAuthenticatedComplete={onAuthenticatedComplete}
+            />
+          </AuthProvider>
+        </NextIntlClientProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("JBSWY3DPEHPK3PXP")).toBeDefined();
+    });
+    fireEvent.change(screen.getByLabelText("6-digit verification code"), {
+      target: { value: "123456" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enable two-factor authentication" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("AUTH-1111")).toBeDefined();
+    });
+    fireEvent.click(screen.getByLabelText("I have saved my recovery codes"));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+    expect(onAuthenticatedComplete).toHaveBeenCalledTimes(1);
+    expect(pushMock).not.toHaveBeenCalled();
+  });
 });
