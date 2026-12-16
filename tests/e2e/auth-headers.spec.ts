@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const TOKEN_BEARING_ROUTES = ["/reset-password", "/verify-email", "/join-school"] as const;
+const APP_ROUTES = ["/dashboard", "/settings/security"] as const;
 
 test.describe("Phase 14a-2 Token-Bearing Routes — Security Headers & Robots", () => {
   for (const route of TOKEN_BEARING_ROUTES) {
@@ -13,4 +14,24 @@ test.describe("Phase 14a-2 Token-Bearing Routes — Security Headers & Robots", 
       expect(robotsContent).toContain("noindex");
     });
   }
+});
+
+test.describe("Phase 14b App Routes & Dev Guard — Headers & 404", () => {
+  for (const route of APP_ROUTES) {
+    test(`${route} sets Cache-Control: no-store and noindex without leaking user data in SSR HTML`, async ({
+      request,
+    }) => {
+      const response = await request.get(route);
+      expect(response.status()).toBe(200);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      const html = await response.text();
+      expect(html).toContain("noindex");
+      expect(html).not.toContain("principal@");
+    });
+  }
+
+  test("/dev/shell returns 404 in production build", async ({ request }) => {
+    const response = await request.get("/dev/shell");
+    expect(response.status()).toBe(404);
+  });
 });

@@ -170,5 +170,9 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 - **Context**: `POST /api/v1/auth/password-strength` in `progresseye-api` uses the global `ThrottlerModule` per-IP limit (`THROTTLE_LIMIT`), which can be exhausted by multiple users behind a single school NAT IP.
 - **Task**: Review dedicated or higher-threshold throttling for `POST /api/v1/auth/password-strength` in `progresseye-api` so shared school networks do not hit false `429` responses.
 
+### 21. Add `schoolName` to `GET /api/v1/auth/me` (API Follow-up)
+- **Context**: `GET /api/v1/auth/me` and `POST /api/v1/auth/login` currently return `id`, `email`, `firstName`, `lastName`, `roles`, and `isTwoFactorEnabled` without `schoolName`, and `GET /api/v1/tenancy/schools/me` requires `tenancy.school.read`. The sidebar header therefore displays the signed-in school slug (`pe_last_school_slug` / host label) instead of inventing a school name.
+- **Task**: Include `schoolName` in `GET /api/v1/auth/me` (and/or `LoginResponseDto.user`) in `progresseye-api` so the workspace sidebar can display the canonical school display name for all roles.
+
 
 

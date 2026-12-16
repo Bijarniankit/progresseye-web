@@ -445,4 +445,87 @@ describe("AuthProvider & refresh-lock", () => {
       }).kind,
     ).toBe("2fa_pending");
   });
+
+  it("logoutAll() calls POST /auth/logout-all, clears in-memory token, clears QueryClient cache, and broadcasts logout", async () => {
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (String(url).includes("/api/v1/auth/logout-all")) {
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    });
+    global.fetch = fetchMock;
+
+    const posted: unknown[] = [];
+    const OriginalBC = globalThis.BroadcastChannel;
+    class MockBroadcastChannel {
+      name: string;
+      onmessage: ((ev: MessageEvent) => void) | null = null;
+      constructor(name: string) {
+        this.name = name;
+      }
+      postMessage(data: unknown) {
+        posted.push(data);
+      }
+      close() {}
+    }
+    globalThis.BroadcastChannel = MockBroadcastChannel as unknown as typeof BroadcastChannel;
+
+    try {
+      const qc = new QueryClient();
+      qc.setQueryData(["identity", "effective-permissions"], { permissions: ["x"] });
+      let ctxRef: ReturnType<typeof useAuth> | null = null;
+
+      render(
+        <QueryClientProvider client={qc}>
+          <AuthProvider autoRefresh={false}>
+            <AuthStatusProbe
+              onContext={(c) => {
+                ctxRef = c;
+              }}
+            />
+          </AuthProvider>
+        </QueryClientProvider>,
+      );
+
+      await waitFor(() => expect(ctxRef).not.toBeNull());
+      if (!ctxRef) throw new Error("Expected auth context");
+      const authCtx = ctxRef as ReturnType<typeof useAuth>;
+
+      act(() => {
+        authCtx.applyLoginResponse(
+          {
+            accessToken: "jwt-logout-all",
+            expiresIn: 900,
+            user: {
+              id: "u-1",
+              email: "u@school.edu",
+              firstName: "A",
+              lastName: "B",
+              mustChangePassword: false,
+              roles: ["teacher"],
+            },
+          },
+          "heritage-academy",
+        );
+      });
+      expect(getInMemoryAccessToken()).toBe("jwt-logout-all");
+
+      await act(async () => {
+        await authCtx.logoutAll();
+      });
+
+      expect(
+        fetchMock.mock.calls.some(
+          ([u, init]) =>
+            String(u).includes("/api/v1/auth/logout-all") &&
+            (init as RequestInit)?.method === "POST",
+        ),
+      ).toBe(true);
+      expect(getInMemoryAccessToken()).toBeNull();
+      expect(qc.getQueryData(["identity", "effective-permissions"])).toBeUndefined();
+      expect(posted).toContainEqual({ type: "logout" });
+    } finally {
+      globalThis.BroadcastChannel = OriginalBC;
+    }
+  });
 });

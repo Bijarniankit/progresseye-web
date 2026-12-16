@@ -102,7 +102,7 @@ export function LoginForm({ initialSchoolSlug }: LoginFormProps) {
           password,
         },
       });
-      const outcome = applyLoginResponse(response);
+      const outcome = applyLoginResponse(response, normalizedSlug);
       if (outcome.kind === "authenticated") {
         // Persist last school slug non-sensitive preference cookie for future visits
         document.cookie = `${TENANT_SLUG_COOKIE}=${encodeURIComponent(normalizedSlug)}; Path=/; SameSite=Lax; Max-Age=2592000`;

@@ -166,10 +166,8 @@ async function flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId
   }
 }
 
-async function flowB_LoginWithTotpAndRecovery(
-  browser,
-  { schoolSlug, principalEmail, principalPassword, totpSecret, recoveryCodes },
-) {
+async function flowB_LoginWithTotpAndRecovery(browser, principalCtx) {
+  const { schoolSlug, principalEmail, principalPassword, totpSecret, recoveryCodes } = principalCtx;
   const context = await browser.newContext();
   const page = await context.newPage();
 
@@ -182,6 +180,7 @@ async function flowB_LoginWithTotpAndRecovery(
     await page.getByRole("button", { name: "Sign In" }).click();
 
     await page.waitForURL("**/2fa/verify", { timeout: 15000 });
+    const lastTotpStep = Math.floor(Date.now() / 30000);
     await page.getByLabel("Authentication code").fill(generateTotp(totpSecret));
     await page.getByRole("button", { name: "Verify code" }).click();
     await page.waitForURL("**/login", { timeout: 15000 });
@@ -211,7 +210,7 @@ async function flowB_LoginWithTotpAndRecovery(
     assert(recoveryBody.accessToken, "Expected principal accessToken from recovery login");
     await page.waitForURL("**/login", { timeout: 15000 });
     await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
-    return recoveryBody.accessToken;
+    return { accessToken: recoveryBody.accessToken, lastTotpStep };
   } finally {
     await context.close();
   }
@@ -475,6 +474,130 @@ async function flowF_TwoTabRefreshLogoutAndNegativeControl(
   }
 }
 
+async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
+  browser,
+  {
+    schoolSlug,
+    principalEmail,
+    principalPassword,
+    principalTotpSecret,
+    lastPrincipalTotpStep,
+    principalToken,
+    teacherRoleId,
+    accountantRoleId,
+  },
+) {
+  const teacherEmail = `gate.teacher.${Date.now()}@compose.edu`;
+  const teacherPassword = "GateTeacherPass123!";
+  await apiJson("/identity/invites", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${principalToken}` },
+    body: JSON.stringify({
+      email: teacherEmail,
+      firstName: "Gita",
+      lastName: "Teacher",
+      roleId: teacherRoleId,
+    }),
+  });
+  const inviteToken = await readLatestTokenFromMailpit(teacherEmail);
+  const joinRes = await apiJson("/auth/invites/join", {
+    method: "POST",
+    body: JSON.stringify({ token: inviteToken, password: teacherPassword }),
+  });
+  const teacherUserId = joinRes.user?.id;
+  assert(teacherUserId, "Joined teacher user.id is required");
+
+  // 1. Principal signs in and sees Roles & user access capability + Security Settings
+  const principalContext = await browser.newContext();
+  const principalPage = await principalContext.newPage();
+  try {
+    await principalPage.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
+    await principalPage.getByLabel("School Identifier").fill(schoolSlug);
+    await principalPage.getByLabel("Email").fill(principalEmail);
+    await principalPage.getByLabel("Password").fill(principalPassword);
+    await principalPage.getByRole("button", { name: "Sign In" }).click();
+
+    await principalPage.waitForURL("**/2fa/verify", { timeout: 15000 });
+    // Wait only when fewer than 3 seconds remain in the current 30s TOTP window,
+    // or if flowB already consumed this exact 30s window's TOTP step.
+    const msRemainingInWindow = 30000 - (Date.now() % 30000);
+    const currentStep = Math.floor(Date.now() / 30000);
+    if (msRemainingInWindow < 3000 || currentStep === lastPrincipalTotpStep) {
+      await new Promise((r) => setTimeout(r, msRemainingInWindow + 500));
+    }
+    await principalPage.getByLabel("Authentication code").fill(generateTotp(principalTotpSecret));
+    await principalPage.getByRole("button", { name: "Verify code" }).click();
+    await principalPage.waitForURL("**/login", { timeout: 15000 });
+    await principalPage.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
+    await principalPage.goto(`${WEB_URL}/dashboard`, { waitUntil: "networkidle" });
+
+    await principalPage.getByText("Roles & user access").waitFor({ timeout: 15000 });
+    await principalPage.getByRole("link", { name: "Security Settings", exact: true }).click();
+    await principalPage.waitForURL("**/settings/security", { timeout: 15000 });
+    await principalPage.getByText("Current session", { exact: true }).waitFor({ timeout: 15000 });
+  } finally {
+    await principalContext.close();
+  }
+
+  // 2. Teacher signs in -> sees standard dashboard without Roles & user access
+  const teacherContext = await browser.newContext();
+  const teacherPage = await teacherContext.newPage();
+  try {
+    await teacherPage.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
+    await teacherPage.getByLabel("School Identifier").fill(schoolSlug);
+    await teacherPage.getByLabel("Email").fill(teacherEmail);
+    await teacherPage.getByLabel("Password").fill(teacherPassword);
+    await teacherPage.getByRole("button", { name: "Sign In" }).click();
+    await teacherPage.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
+    await teacherPage.goto(`${WEB_URL}/dashboard`, { waitUntil: "networkidle" });
+    await teacherPage.getByText("Account and security ready").waitFor({ timeout: 15000 });
+    assert.equal(await teacherPage.getByText("Roles & user access").count(), 0);
+
+    // 3. Principal assigns accountant role (requires 2FA) while teacher has an active session
+    await apiJson("/identity/roles/assign", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${principalToken}` },
+      body: JSON.stringify({ userId: teacherUserId, roleId: accountantRoleId }),
+    });
+
+    // Reload teacher shell -> PoliciesGuard returns 403 TWO_FACTOR_REQUIRED -> enrollment gate appears
+    await teacherPage.reload({ waitUntil: "networkidle" });
+    await teacherPage
+      .getByRole("heading", { name: "Set up two-factor authentication" })
+      .waitFor({ timeout: 15000 });
+    const secretInput = teacherPage.getByLabel("Manual setup key");
+    await secretInput.waitFor({ timeout: 15000 });
+    const newSecret = await secretInput.inputValue();
+
+    await teacherPage.getByLabel("6-digit verification code").fill(generateTotp(newSecret));
+    await teacherPage.getByRole("button", { name: "Enable two-factor authentication" }).click();
+    await teacherPage
+      .getByRole("heading", { name: "Save your recovery codes" })
+      .waitFor({ timeout: 15000 });
+    await teacherPage.getByLabel("I have saved my recovery codes").check();
+    await teacherPage.getByRole("button", { name: "Continue" }).click();
+
+    // After acknowledgement, teacher sees unlocked workspace with Fees & billing capability
+    await teacherPage.getByText("Fees & billing").waitFor({ timeout: 15000 });
+    await teacherPage
+      .getByRole("link", { name: "Security Settings", exact: true })
+      .waitFor({ timeout: 15000 });
+
+    // 4. Two-tab Logout Everywhere signs out second tab
+    const secondTab = await teacherContext.newPage();
+    await secondTab.goto(`${WEB_URL}/dashboard`, { waitUntil: "networkidle" });
+    await secondTab.getByText("Account and security ready").waitFor({ timeout: 15000 });
+
+    await teacherPage.getByRole("button", { name: /User menu/i }).click();
+    await teacherPage.getByRole("menuitem", { name: "Sign out everywhere" }).click();
+    await teacherPage.getByRole("button", { name: "Confirm" }).click();
+    await teacherPage.waitForURL("**/login", { timeout: 15000 });
+    await secondTab.waitForURL("**/login", { timeout: 15000 });
+  } finally {
+    await teacherContext.close();
+  }
+}
+
 async function main() {
   const adminEmail = process.env.PLATFORM_ADMIN_EMAIL;
   const adminPassword = process.env.PLATFORM_ADMIN_PASSWORD;
@@ -520,8 +643,9 @@ async function main() {
       flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId }),
     );
 
-    const principalToken = await runFlow("b: login with TOTP challenge and recovery code", () =>
-      flowB_LoginWithTotpAndRecovery(browser, { schoolSlug, ...principalCtx }),
+    const { accessToken: principalToken, lastTotpStep: lastPrincipalTotpStep } = await runFlow(
+      "b: login with TOTP challenge and recovery code",
+      () => flowB_LoginWithTotpAndRecovery(browser, { schoolSlug, ...principalCtx }),
     );
 
     const roles = await apiJson("/identity/roles", {
@@ -577,7 +701,23 @@ async function main() {
       }),
     );
 
-    console.log("SUCCESS: All Phase 14a-2 Compose Auth E2E flows (a)-(f) passed.");
+    const accountantRole = roles.find((r) => r.slug === "accountant");
+    assert(accountantRole, "accountant role must exist");
+
+    await runFlow("g: role permissions, 2FA enrollment gate, and logout-everywhere broadcast", () =>
+      flowG_RolePermissionsAndTwoFactorEnrollmentGate(browser, {
+        schoolSlug,
+        principalEmail: principalCtx.principalEmail,
+        principalPassword: principalCtx.principalPassword,
+        principalTotpSecret: principalCtx.totpSecret,
+        lastPrincipalTotpStep,
+        principalToken,
+        teacherRoleId: teacherRole.id,
+        accountantRoleId: accountantRole.id,
+      }),
+    );
+
+    console.log("SUCCESS: All Phase 14a-2 & 14b Compose Auth/Shell E2E flows (a)-(g) passed.");
   } finally {
     await browser.close();
   }

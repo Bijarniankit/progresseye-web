@@ -11,6 +11,7 @@ import {
 } from "@/lib/api/client";
 import {
   authControllerLogout,
+  authControllerLogoutAll,
   authControllerRefresh,
 } from "@/lib/api/generated/endpoints/authentication-sessions/authentication-sessions";
 import type { LoginResponseDto } from "@/lib/api/generated/model";
@@ -28,6 +29,7 @@ export interface AuthUser {
   firstName: string;
   lastName: string;
   roles: string[];
+  isTwoFactorEnabled?: boolean;
 }
 
 export type PendingAuthState =
@@ -50,15 +52,18 @@ export interface AuthContextValue {
   status: AuthStatus;
   user: AuthUser | null;
   accessToken: string | null;
+  sessionSchoolSlug: string | null;
   pendingState: PendingAuthState | null;
   refreshError: string | null;
   authNotice: string | null;
   clearRefreshError: () => void;
   setAuthNotice: (notice: string | null) => void;
-  applyLoginResponse: (dto: LoginResponseDto) => LoginOutcome;
+  applyLoginResponse: (dto: LoginResponseDto, schoolSlug?: string) => LoginOutcome;
   clearPendingState: () => void;
   refreshSession: () => Promise<RefreshAttemptResult>;
+  refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
 }
 
 const AuthContext = React.createContext<AuthContextValue | null>(null);
@@ -90,6 +95,10 @@ export function normalizeLoginOutcome(dto: LoginResponseDto): LoginOutcome {
     firstName: dto.user.firstName,
     lastName: dto.user.lastName,
     roles: Array.isArray(dto.user.roles) ? dto.user.roles : [],
+    isTwoFactorEnabled:
+      typeof (dto.user as { isTwoFactorEnabled?: unknown }).isTwoFactorEnabled === "boolean"
+        ? (dto.user as { isTwoFactorEnabled?: boolean }).isTwoFactorEnabled
+        : undefined,
   };
 
   const explicitScope =
@@ -160,6 +169,7 @@ function shouldAutoRefreshSession(): boolean {
   if (
     pathname.startsWith("/app") ||
     pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/settings") ||
     pathname.startsWith("/platform")
   ) {
     return true;
@@ -167,6 +177,21 @@ function shouldAutoRefreshSession(): boolean {
   return document.cookie
     .split(";")
     .some((cookie) => cookie.trim().startsWith(`${TENANT_SLUG_COOKIE}=`));
+}
+
+function readTenantSlugCookie(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie
+    .split(";")
+    .map((c) => c.trim())
+    .find((c) => c.startsWith(`${TENANT_SLUG_COOKIE}=`));
+  if (!match) return null;
+  try {
+    const val = decodeURIComponent(match.slice(TENANT_SLUG_COOKIE.length + 1)).trim();
+    return val || null;
+  } catch {
+    return null;
+  }
 }
 
 export function AuthProvider({
@@ -180,6 +205,7 @@ export function AuthProvider({
   const [status, setStatus] = React.useState<AuthStatus>("loading");
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [accessToken, setAccessToken] = React.useState<string | null>(null);
+  const [sessionSchoolSlug, setSessionSchoolSlug] = React.useState<string | null>(null);
   const [pendingState, setPendingState] = React.useState<PendingAuthState | null>(null);
   const [refreshError, setRefreshError] = React.useState<string | null>(null);
   const [authNotice, setAuthNotice] = React.useState<string | null>(null);
@@ -194,6 +220,7 @@ export function AuthProvider({
       authGenerationRef.current += 1;
       setInMemoryAccessToken(null);
       setAccessToken(null);
+      setSessionSchoolSlug(null);
       setUser(null);
       setPendingState(null);
       setRefreshError(null);
@@ -259,6 +286,7 @@ export function AuthProvider({
       setRefreshError(null);
       setInMemoryAccessToken(result.accessToken);
       setAccessToken(result.accessToken);
+      setSessionSchoolSlug((prev) => prev ?? readTenantSlugCookie());
       const me = await customFetchInstance<Partial<AuthUser>>({
         url: "/api/v1/auth/me",
         method: "GET",
@@ -273,6 +301,8 @@ export function AuthProvider({
           firstName: me.firstName ?? "",
           lastName: me.lastName ?? "",
           roles: Array.isArray(me.roles) ? me.roles : [],
+          isTwoFactorEnabled:
+            typeof me.isTwoFactorEnabled === "boolean" ? me.isTwoFactorEnabled : undefined,
         });
       }
       setPendingState(null);
@@ -287,30 +317,57 @@ export function AuthProvider({
     }
   }, [clearAuth]);
 
-  const applyLoginResponse = React.useCallback((dto: LoginResponseDto): LoginOutcome => {
-    authGenerationRef.current += 1;
-    setRefreshError(null);
-    setAuthNotice(null);
-    const outcome = normalizeLoginOutcome(dto);
-    if (outcome.kind === "authenticated") {
-      setInMemoryAccessToken(outcome.accessToken);
-      setAccessToken(outcome.accessToken);
-      setUser(outcome.user);
-      setPendingState(null);
-      setStatus("authenticated");
-    } else {
-      setInMemoryAccessToken(null);
-      setAccessToken(null);
-      setUser(null);
-      setPendingState(outcome);
-      setStatus("pending");
-    }
-    return outcome;
-  }, []);
+  const applyLoginResponse = React.useCallback(
+    (dto: LoginResponseDto, schoolSlug?: string): LoginOutcome => {
+      authGenerationRef.current += 1;
+      setRefreshError(null);
+      setAuthNotice(null);
+      const outcome = normalizeLoginOutcome(dto);
+      if (outcome.kind === "authenticated") {
+        setInMemoryAccessToken(outcome.accessToken);
+        setAccessToken(outcome.accessToken);
+        if (schoolSlug?.trim()) {
+          setSessionSchoolSlug(schoolSlug.trim().toLowerCase());
+        }
+        setUser(outcome.user);
+        setPendingState(null);
+        setStatus("authenticated");
+      } else {
+        setInMemoryAccessToken(null);
+        setAccessToken(null);
+        setSessionSchoolSlug(null);
+        setUser(null);
+        setPendingState(outcome);
+        setStatus("pending");
+      }
+      return outcome;
+    },
+    [],
+  );
 
   const clearPendingState = React.useCallback(() => {
     setPendingState(null);
     setStatus("unauthenticated");
+  }, []);
+
+  const refreshUser = React.useCallback(async () => {
+    const startGen = authGenerationRef.current;
+    const me = await customFetchInstance<Partial<AuthUser>>({
+      url: "/api/v1/auth/me",
+      method: "GET",
+    }).catch(() => null);
+    if (startGen !== authGenerationRef.current || !me?.id || !me.email) {
+      return;
+    }
+    setUser({
+      id: me.id,
+      email: me.email,
+      firstName: me.firstName ?? "",
+      lastName: me.lastName ?? "",
+      roles: Array.isArray(me.roles) ? me.roles : [],
+      isTwoFactorEnabled:
+        typeof me.isTwoFactorEnabled === "boolean" ? me.isTwoFactorEnabled : undefined,
+    });
   }, []);
 
   const logout = React.useCallback(async () => {
@@ -321,6 +378,15 @@ export function AuthProvider({
     } finally {
       broadcastLogout();
       clearAuth();
+    }
+  }, [clearAuth]);
+
+  const logoutAll = React.useCallback(async () => {
+    try {
+      await authControllerLogoutAll();
+    } finally {
+      broadcastLogout();
+      clearAuth({ redirectToLogin: true });
     }
   }, [clearAuth]);
 
@@ -336,7 +402,7 @@ export function AuthProvider({
     if (runInitialRefresh) {
       void refreshSession();
     } else {
-      setStatus("unauthenticated");
+      setStatus((prev) => (prev === "loading" ? "unauthenticated" : prev));
     }
 
     return () => {
@@ -350,6 +416,7 @@ export function AuthProvider({
       status,
       user,
       accessToken,
+      sessionSchoolSlug,
       pendingState,
       refreshError,
       authNotice,
@@ -358,12 +425,15 @@ export function AuthProvider({
       applyLoginResponse,
       clearPendingState,
       refreshSession,
+      refreshUser,
       logout,
+      logoutAll,
     }),
     [
       status,
       user,
       accessToken,
+      sessionSchoolSlug,
       pendingState,
       refreshError,
       authNotice,
@@ -371,7 +441,9 @@ export function AuthProvider({
       applyLoginResponse,
       clearPendingState,
       refreshSession,
+      refreshUser,
       logout,
+      logoutAll,
     ],
   );
 

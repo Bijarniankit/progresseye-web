@@ -1,9 +1,14 @@
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ApiProblemError,
+  classifyApiEndpoint,
   configureApiAuthHooks,
   customFetchInstance,
+  getInMemoryPlatformToken,
   setInMemoryAccessToken,
+  setInMemoryPlatformToken,
 } from "@/lib/api/client";
 
 describe("api client", () => {
@@ -11,6 +16,7 @@ describe("api client", () => {
 
   beforeEach(() => {
     setInMemoryAccessToken(null);
+    setInMemoryPlatformToken(null);
     configureApiAuthHooks({ onRefresh: null, onSessionLoss: null });
   });
 
@@ -112,58 +118,143 @@ describe("api client", () => {
     expect(onSessionLoss).toHaveBeenCalledTimes(1);
   });
 
-  it("does NOT refresh on 401 for pending-token, public, or platform endpoints", async () => {
-    const onRefresh = vi.fn().mockResolvedValue({ kind: "success", accessToken: "fresh-token" });
-    configureApiAuthHooks({ onRefresh, onSessionLoss: vi.fn() });
+  it("classifies every operation in openapi/openapi.json", () => {
+    const specPath = path.resolve(process.cwd(), "openapi/openapi.json");
+    const spec = JSON.parse(fs.readFileSync(specPath, "utf8")) as {
+      paths: Record<string, Record<string, { security?: unknown[] }>>;
+    };
 
-    // 1. Public / unauthenticated endpoints (no in-memory access token)
-    setInMemoryAccessToken(null);
-    const publicEndpoints = [
-      "/api/v1/auth/invites/join",
-      "/api/v1/auth/forgot-password",
-      "/api/v1/auth/reset-password",
-      "/api/v1/auth/verify-email",
-      "/api/v1/auth/verify-email/resend",
-      "/api/v1/auth/password-strength",
-      "/api/v1/auth/2fa/verify",
-      "/api/v1/auth/2fa/recovery",
-      "/api/v1/platform/auth/login",
+    let operationCount = 0;
+    for (const [routePath, methods] of Object.entries(spec.paths)) {
+      for (const [method, op] of Object.entries(methods)) {
+        operationCount += 1;
+        const samplePath = routePath.replace(/\{[^}]+\}/g, "sample-id-1");
+        const kind = classifyApiEndpoint(samplePath, method);
+        expect(
+          kind,
+          `Unclassified OpenAPI operation: ${method.toUpperCase()} ${routePath}`,
+        ).not.toBe("unknown");
+        const hasBearerSecurity = Array.isArray(op.security) && op.security.length > 0;
+        if (routePath.startsWith("/api/v1/platform/")) {
+          expect(kind).toBe(hasBearerSecurity ? "platform_bearer" : "platform_public");
+        } else {
+          expect(kind).toBe(hasBearerSecurity ? "tenant_bearer" : "public");
+        }
+      }
+    }
+    expect(operationCount).toBe(50);
+  });
+
+  it("never attaches tenant access token or refreshes on 401 for public and pending-token endpoints even when a tenant session exists", async () => {
+    setInMemoryAccessToken("active-tenant-jwt");
+    setInMemoryPlatformToken("active-platform-jwt");
+    const onRefresh = vi.fn().mockResolvedValue({ kind: "success", accessToken: "fresh-token" });
+    const onSessionLoss = vi.fn();
+    configureApiAuthHooks({ onRefresh, onSessionLoss });
+
+    const nonTenantBearerEndpoints: Array<{ url: string; method: string }> = [
+      { url: "/api/v1/auth/login", method: "POST" },
+      { url: "/api/v1/auth/logout", method: "POST" },
+      { url: "/api/v1/auth/forgot-password", method: "POST" },
+      { url: "/api/v1/auth/reset-password", method: "POST" },
+      { url: "/api/v1/auth/verify-email", method: "POST" },
+      { url: "/api/v1/auth/verify-email/resend", method: "POST" },
+      { url: "/api/v1/auth/password-strength", method: "POST" },
+      { url: "/api/v1/auth/invites/join", method: "POST" },
+      { url: "/api/v1/auth/first-login-password", method: "POST" },
+      { url: "/api/v1/auth/2fa/verify", method: "POST" },
+      { url: "/api/v1/auth/2fa/recovery", method: "POST" },
+      { url: "/api/v1/platform/auth/login", method: "POST" },
+      { url: "/api/v1/platform/auth/2fa/setup", method: "POST" },
+      { url: "/api/v1/platform/auth/2fa/enable", method: "POST" },
+      { url: "/api/v1/platform/auth/2fa/verify", method: "POST" },
     ];
-    for (const url of publicEndpoints) {
-      global.fetch = vi
+
+    for (const ep of nonTenantBearerEndpoints) {
+      const fetchMock = vi
         .fn()
         .mockResolvedValueOnce(
           new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
         );
-      await expect(customFetchInstance({ url, method: "POST", data: {} })).rejects.toBeInstanceOf(
-        ApiProblemError,
-      );
+      global.fetch = fetchMock;
+
+      await expect(
+        customFetchInstance({ url: ep.url, method: ep.method, data: {} }),
+      ).rejects.toBeInstanceOf(ApiProblemError);
+
+      const sentHeaders = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
+      expect(sentHeaders.Authorization).toBeUndefined();
+      expect(sentHeaders.authorization).toBeUndefined();
     }
 
-    // 2. Explicit Authorization header endpoints (pending temporaryToken or platformToken),
-    // even if an in-memory tenant token exists
-    setInMemoryAccessToken("tenant-token");
-    const explicitAuthEndpoints = [
-      "/api/v1/auth/first-login-password",
-      "/api/v1/auth/2fa/setup",
-      "/api/v1/auth/2fa/enable",
-      "/api/v1/platform/schools",
-    ];
-    for (const url of explicitAuthEndpoints) {
-      global.fetch = vi
+    // Explicit Authorization header on pending-token setup/enable also never triggers refresh
+    for (const url of ["/api/v1/auth/2fa/setup", "/api/v1/auth/2fa/enable"]) {
+      const fetchMock = vi
         .fn()
         .mockResolvedValueOnce(
           new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
         );
+      global.fetch = fetchMock;
+
       await expect(
         customFetchInstance({
           url,
           method: "POST",
-          headers: { Authorization: "Bearer explicit-pending-or-platform-token" },
+          headers: { Authorization: "Bearer pending-setup-jwt" },
+          data: {},
         }),
       ).rejects.toBeInstanceOf(ApiProblemError);
+      const sentHeaders = fetchMock.mock.calls[0]?.[1]?.headers as Record<string, string>;
+      expect(sentHeaders.Authorization).toBe("Bearer pending-setup-jwt");
     }
 
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(onSessionLoss).not.toHaveBeenCalled();
+  });
+
+  it("uses separate in-memory platform token for platform_bearer routes and never attaches tenant token or triggers tenant refresh", async () => {
+    setInMemoryAccessToken("tenant-jwt");
+    setInMemoryPlatformToken("platform-jwt");
+    const onRefresh = vi.fn().mockResolvedValue({ kind: "success", accessToken: "fresh-tenant" });
+    const onSessionLoss = vi.fn();
+    configureApiAuthHooks({ onRefresh, onSessionLoss });
+
+    expect(getInMemoryPlatformToken()).toBe("platform-jwt");
+
+    const fetchOk = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ items: [] }), { status: 200 }));
+    global.fetch = fetchOk;
+    await customFetchInstance({ url: "/api/v1/platform/schools", method: "GET" });
+    const okHeaders = fetchOk.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(okHeaders.Authorization).toBe("Bearer platform-jwt");
+
+    // 401 on platform route never triggers tenant refresh or tenant session loss
+    const fetch401 = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+      );
+    global.fetch = fetch401;
+    await expect(
+      customFetchInstance({ url: "/api/v1/platform/schools", method: "POST", data: {} }),
+    ).rejects.toBeInstanceOf(ApiProblemError);
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(onSessionLoss).not.toHaveBeenCalled();
+
+    // Without platform token, tenant token is never leaked to platform_bearer routes
+    setInMemoryPlatformToken(null);
+    const fetchNoPlatform = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+      );
+    global.fetch = fetchNoPlatform;
+    await expect(
+      customFetchInstance({ url: "/api/v1/platform/schools", method: "GET" }),
+    ).rejects.toBeInstanceOf(ApiProblemError);
+    const leakedHeaders = fetchNoPlatform.mock.calls[0]?.[1]?.headers as Record<string, string>;
+    expect(leakedHeaders.Authorization).toBeUndefined();
     expect(onRefresh).not.toHaveBeenCalled();
   });
 

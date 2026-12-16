@@ -17,9 +17,9 @@ const buttonVariants = cva(
         danger:
           "bg-[var(--color-status-danger)] text-[var(--color-status-danger-foreground)] shadow-[var(--shadow-e1)] hover:opacity-90 active:scale-[0.98]",
         outline:
-          "border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] shadow-[var(--shadow-e1)] hover:bg-[var(--color-surface-subtle)] active:scale-[0.98]",
+          "border border-[var(--color-border)] bg-[var(--color-surface-raised)] text-[var(--color-text)] shadow-[var(--shadow-e1)] hover:bg-[var(--color-surface-subtle)] active:scale-[0.98]",
         secondary:
-          "bg-[var(--color-surface-subtle)] text-[var(--color-text)] border border-[var(--color-border)] hover:bg-[var(--color-surface-card)] active:scale-[0.98]",
+          "bg-[var(--color-surface-raised)] text-[var(--color-text)] border border-[var(--color-border)] hover:bg-[var(--color-surface-subtle)] active:scale-[0.98]",
         ghost:
           "text-[var(--color-text)] hover:bg-[var(--color-surface-subtle)] active:scale-[0.98]",
         accent:
