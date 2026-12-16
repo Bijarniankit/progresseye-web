@@ -345,7 +345,6 @@ export function AppShell({
                   setUserMenuOpen((prev) => !prev);
                   setBellOpen(false);
                 }}
-                aria-label={`${displayName} — ${t("userMenuLabel")}`}
                 aria-expanded={userMenuOpen}
                 className="min-h-11 min-w-11 gap-2 px-2.5 border-[var(--color-border)] bg-[var(--color-surface-raised)] text-[var(--color-text)] hover:bg-[var(--color-surface-subtle)]"
               >
@@ -358,6 +357,7 @@ export function AppShell({
                 <span className="hidden sm:inline max-w-[140px] truncate text-xs font-medium text-[var(--color-text)]">
                   {displayName}
                 </span>
+                <span className="sr-only">{t("userMenuLabel")}</span>
               </Button>
               {userMenuOpen && (
                 <div
