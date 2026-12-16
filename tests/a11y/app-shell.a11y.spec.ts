@@ -4,6 +4,9 @@ import { expect, test } from "@playwright/test";
 const APP_ROUTES = ["/dashboard", "/settings/security"] as const;
 
 async function mockAppRoutes(page: import("@playwright/test").Page) {
+  await page.addInitScript(() => {
+    document.cookie = "pe_last_school_slug=heritage-academy; Path=/";
+  });
   await page.route("**/api/v1/**", async (route) => {
     const url = route.request().url();
     if (url.includes("/auth/refresh")) {
@@ -144,7 +147,7 @@ test.describe("Phase 14b App Shell Routes — Accessibility (Light & Dark)", () 
       await page.goto("/settings/security");
       await page.waitForLoadState("networkidle");
       await setTheme(page, theme);
-      await page.getByLabel("Current password", { exact: true }).nth(1).fill("ValidPass123!");
+      await page.locator("#regen-password").fill("ValidPass123!");
       await page.getByRole("button", { name: "Regenerate recovery codes" }).click();
       await page.getByRole("button", { name: "Confirm" }).click();
       await page.getByText("AXE-1111").waitFor();

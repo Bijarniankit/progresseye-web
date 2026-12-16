@@ -169,6 +169,7 @@ function shouldAutoRefreshSession(): boolean {
   if (
     pathname.startsWith("/app") ||
     pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/settings") ||
     pathname.startsWith("/platform")
   ) {
     return true;
