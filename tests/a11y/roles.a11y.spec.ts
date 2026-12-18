@@ -217,7 +217,7 @@ test.describe("Phase 14c /roles — Accessibility (Light & Dark)", () => {
     test(`main /roles view passes axe in ${theme} mode`, async ({ page }) => {
       await setupRolesMocks(page);
       await page.goto("/roles?role=11111111-1111-4111-8111-111111111103");
-      await page.getByText("Permission matrix").waitFor();
+      await page.getByRole("heading", { name: "Permission matrix", exact: true }).waitFor();
       await setTheme(page, theme);
       await assertNoSeriousViolations(page);
     });
@@ -227,7 +227,7 @@ test.describe("Phase 14c /roles — Accessibility (Light & Dark)", () => {
     }) => {
       await setupRolesMocks(page, { updateErrorStatus: 403 });
       await page.goto("/roles?role=11111111-1111-4111-8111-111111111103");
-      await page.getByText("Permission matrix").waitFor();
+      await page.getByRole("heading", { name: "Permission matrix", exact: true }).waitFor();
       await setTheme(page, theme);
       await page.getByRole("checkbox", { name: /finance\.invoice\.read/i }).click();
       await page.getByRole("button", { name: "Save changes" }).click();
@@ -238,7 +238,7 @@ test.describe("Phase 14c /roles — Accessibility (Light & Dark)", () => {
     test(`409 stale-conflict banner passes axe in ${theme} mode`, async ({ page }) => {
       await setupRolesMocks(page, { updateErrorStatus: 409 });
       await page.goto("/roles?role=11111111-1111-4111-8111-111111111103");
-      await page.getByText("Permission matrix").waitFor();
+      await page.getByRole("heading", { name: "Permission matrix", exact: true }).waitFor();
       await setTheme(page, theme);
       await page.getByRole("checkbox", { name: /finance\.invoice\.read/i }).click();
       await page.getByRole("button", { name: "Save changes" }).click();
@@ -249,7 +249,7 @@ test.describe("Phase 14c /roles — Accessibility (Light & Dark)", () => {
     test(`delete confirm dialog passes axe in ${theme} mode`, async ({ page }) => {
       await setupRolesMocks(page);
       await page.goto("/roles?role=11111111-1111-4111-8111-111111111103");
-      await page.getByText("Permission matrix").waitFor();
+      await page.getByRole("heading", { name: "Permission matrix", exact: true }).waitFor();
       await setTheme(page, theme);
       await page.getByRole("button", { name: "Delete role" }).click();
       await page.getByText("Delete custom role?").waitFor();

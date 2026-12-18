@@ -773,7 +773,9 @@ async function flowH_RoleDesignerLifecycle(
       await subPage.getByRole("button", { name: "Verify code" }).click();
       await subPage.waitForURL("**/login", { timeout: 15000 });
       await subPage.goto(`${WEB_URL}/roles?role=${createdRoleId}`, { waitUntil: "networkidle" });
-      await subPage.getByText("Permission matrix").waitFor({ timeout: 15000 });
+      await subPage
+        .getByRole("heading", { name: "Permission matrix", exact: true })
+        .waitFor({ timeout: 15000 });
 
       // Revoke finance.invoice.read from Sub Manager while subPage still holds it checked in the draft form
       await apiJson(`/identity/roles/${subAdminRole.id}`, {
@@ -813,7 +815,7 @@ async function flowH_RoleDesignerLifecycle(
     // Trigger CANNOT_REMOVE_LAST_ADMIN by trying to unassign principal's own role
     await principalPage.getByRole("button", { name: "Unassign principal" }).click();
     await principalPage.getByText("Unassign role from user?").waitFor({ timeout: 15000 });
-    await principalPage.getByRole("button", { name: "Unassign" }).click();
+    await principalPage.getByRole("dialog").getByRole("button", { name: "Unassign" }).click();
     await principalPage.getByText("Administrator protection triggered").waitFor({ timeout: 15000 });
 
     // Assign and unassign Bursar Clone to active Rohan Staff user
@@ -826,7 +828,7 @@ async function flowH_RoleDesignerLifecycle(
 
     // Search staff user locally without putting email/name in URL
     await principalPage.getByLabel("Search users in current session").fill(staffEmail);
-    await principalPage.getByText("Rohan Staff").waitFor({ timeout: 15000 });
+    await principalPage.getByText("Rohan Staff", { exact: true }).waitFor({ timeout: 15000 });
     assert(!principalPage.url().includes(staffEmail), "User search must never leak into URL");
 
     await principalPage.getByRole("button", { name: `Unassign bursar-clone-${tag}` }).click();
@@ -849,8 +851,8 @@ async function flowH_RoleDesignerLifecycle(
     await principalPage
       .getByText("If eligible, an invitation has been dispatched.")
       .waitFor({ timeout: 15000 });
-    const statusText = await principalPage.locator('[role="status"]').textContent();
-    assert(!statusText?.includes(newInviteEmail), "Confirmation must not echo invited email");
+    const inviteSectionText = await principalPage.locator("main").innerText();
+    assert(!inviteSectionText.includes(newInviteEmail), "Confirmation must not echo invited email");
 
     // 8. Delete custom role ("Bursar Clone")
     await principalPage.getByRole("tab", { name: "Roles & Matrix" }).click();

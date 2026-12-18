@@ -130,7 +130,7 @@ test.describe("Phase 14c /roles Layout, Hygiene & URL State", () => {
     await mockRolesWorkspace(page);
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto("/roles", { waitUntil: "networkidle" });
-    await page.getByText("Permission matrix").waitFor();
+    await page.getByRole("heading", { name: "Permission matrix", exact: true }).waitFor();
 
     // Only one visible "Roles & Access" heading on mobile, user menu accessible name includes name
     expect(await page.locator("h1", { hasText: "Roles & Access" }).count()).toBe(1);
