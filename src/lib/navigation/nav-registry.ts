@@ -1,15 +1,15 @@
 export interface AppNavItem {
   id: string;
-  href: "/dashboard" | "/settings/security";
-  labelKey: "navDashboard" | "navSecurity";
-  icon: "dashboard" | "security";
+  href: "/dashboard" | "/roles" | "/settings/security";
+  labelKey: "navDashboard" | "navRoles" | "navSecurity";
+  icon: "dashboard" | "roles" | "security";
   requiredPermissions?: readonly string[];
   requiredFeature?: string;
 }
 
 /**
- * Navigation registry for Phase 14b.
- * Lists ONLY routes that exist in progresseye-web after 14b (zero dead links).
+ * Navigation registry for Phase 14c.
+ * Lists ONLY routes that exist in progresseye-web after 14c (zero dead links).
  * Gated by permission codes and enabled feature keys — never role names.
  */
 export const APP_NAV_ITEMS: readonly AppNavItem[] = [
@@ -18,6 +18,13 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
     href: "/dashboard",
     labelKey: "navDashboard",
     icon: "dashboard",
+  },
+  {
+    id: "roles",
+    href: "/roles",
+    labelKey: "navRoles",
+    icon: "roles",
+    requiredPermissions: ["identity.role.read"],
   },
   {
     id: "security",

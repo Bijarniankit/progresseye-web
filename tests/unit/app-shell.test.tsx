@@ -89,7 +89,7 @@ describe("AppShell", () => {
     fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
     expect(screen.getByText("No notifications yet.")).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: /User menu/i }));
+    fireEvent.click(screen.getByRole("button", { name: /User menu: Pat Principal/i }));
     expect(screen.getAllByText("Pat Principal").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("principal@heritage.edu")).toBeDefined();
     expect(screen.getByText("principal")).toBeDefined();

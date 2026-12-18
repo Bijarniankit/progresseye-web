@@ -40,6 +40,24 @@ function generateTotp(secretBase32, timeStepSeconds = 30) {
   return String(code % 1_000_000).padStart(6, "0");
 }
 
+const lastUsedStepBySecret = new Map();
+
+async function generateNextTotp(secretBase32, timeStepSeconds = 30) {
+  const lastStep = lastUsedStepBySecret.get(secretBase32);
+  let currentStep = Math.floor(Date.now() / 1000 / timeStepSeconds);
+  const msRemainingInWindow = 30000 - (Date.now() % 30000);
+  if (msRemainingInWindow < 3000 || (lastStep !== undefined && currentStep <= lastStep)) {
+    const waitMs =
+      lastStep !== undefined && currentStep <= lastStep
+        ? (lastStep + 1 - currentStep) * 30000 - (Date.now() % 30000) + 500
+        : msRemainingInWindow + 500;
+    await new Promise((r) => setTimeout(r, Math.max(500, waitMs)));
+    currentStep = Math.floor(Date.now() / 1000 / timeStepSeconds);
+  }
+  lastUsedStepBySecret.set(secretBase32, currentStep);
+  return { code: generateTotp(secretBase32, timeStepSeconds), step: currentStep };
+}
+
 function runComposeSql(sql) {
   execFileSync(
     "docker",
@@ -180,8 +198,8 @@ async function flowB_LoginWithTotpAndRecovery(browser, principalCtx) {
     await page.getByRole("button", { name: "Sign In" }).click();
 
     await page.waitForURL("**/2fa/verify", { timeout: 15000 });
-    const lastTotpStep = Math.floor(Date.now() / 30000);
-    await page.getByLabel("Authentication code").fill(generateTotp(totpSecret));
+    const { code: totpCode, step: lastTotpStep } = await generateNextTotp(totpSecret);
+    await page.getByLabel("Authentication code").fill(totpCode);
     await page.getByRole("button", { name: "Verify code" }).click();
     await page.waitForURL("**/login", { timeout: 15000 });
     await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
@@ -481,7 +499,6 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     principalEmail,
     principalPassword,
     principalTotpSecret,
-    lastPrincipalTotpStep,
     principalToken,
     teacherRoleId,
     accountantRoleId,
@@ -518,14 +535,8 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     await principalPage.getByRole("button", { name: "Sign In" }).click();
 
     await principalPage.waitForURL("**/2fa/verify", { timeout: 15000 });
-    // Wait only when fewer than 3 seconds remain in the current 30s TOTP window,
-    // or if flowB already consumed this exact 30s window's TOTP step.
-    const msRemainingInWindow = 30000 - (Date.now() % 30000);
-    const currentStep = Math.floor(Date.now() / 30000);
-    if (msRemainingInWindow < 3000 || currentStep === lastPrincipalTotpStep) {
-      await new Promise((r) => setTimeout(r, msRemainingInWindow + 500));
-    }
-    await principalPage.getByLabel("Authentication code").fill(generateTotp(principalTotpSecret));
+    const { code: principalTotpCode } = await generateNextTotp(principalTotpSecret);
+    await principalPage.getByLabel("Authentication code").fill(principalTotpCode);
     await principalPage.getByRole("button", { name: "Verify code" }).click();
     await principalPage.waitForURL("**/login", { timeout: 15000 });
     await principalPage.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
@@ -598,6 +609,261 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
   }
 }
 
+async function flowH_RoleDesignerLifecycle(
+  browser,
+  {
+    schoolSlug,
+    principalEmail,
+    principalPassword,
+    principalTotpSecret,
+    principalToken,
+    teacherRoleId,
+  },
+) {
+  const tag = Date.now();
+  // Seed a sub-admin role & enrolled user for deterministic real-API 403 escalation testing
+  const subAdminRole = await apiJson("/identity/roles", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${principalToken}` },
+    body: JSON.stringify({
+      name: "Sub Manager",
+      slug: `sub-mgr-${tag}`,
+      permissionCodes: ["identity.role.read", "identity.role.update", "finance.invoice.read"],
+    }),
+  });
+  const subEmail = `submgr.${tag}@compose.edu`;
+  const subPass = "SubMgrSecurePass123!";
+  await apiJson("/identity/invites", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${principalToken}` },
+    body: JSON.stringify({
+      email: subEmail,
+      firstName: "Sam",
+      lastName: "SubMgr",
+      roleId: subAdminRole.id,
+    }),
+  });
+  const subInviteToken = await readLatestTokenFromMailpit(subEmail);
+  const subJoin = await apiJson("/auth/invites/join", {
+    method: "POST",
+    body: JSON.stringify({ token: subInviteToken, password: subPass }),
+  });
+  const subSetup = await apiJson("/auth/2fa/setup", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${subJoin.temporaryToken}` },
+    body: JSON.stringify({}),
+  });
+  const { code: subEnableCode } = await generateNextTotp(subSetup.secret);
+  await apiJson("/auth/2fa/enable", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${subSetup.temporaryToken ?? subJoin.temporaryToken}` },
+    body: JSON.stringify({ code: subEnableCode }),
+  });
+
+  // Also seed an extra staff member to assign, unassign, and deactivate cleanly
+  const staffEmail = `staff.${tag}@compose.edu`;
+  const staffPass = "StaffSecurePass123!";
+  await apiJson("/identity/invites", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${principalToken}` },
+    body: JSON.stringify({
+      email: staffEmail,
+      firstName: "Rohan",
+      lastName: "Staff",
+      roleId: teacherRoleId,
+    }),
+  });
+  const staffInviteToken = await readLatestTokenFromMailpit(staffEmail);
+  await apiJson("/auth/invites/join", {
+    method: "POST",
+    body: JSON.stringify({ token: staffInviteToken, password: staffPass }),
+  });
+
+  const principalContext = await browser.newContext();
+  const principalPage = await principalContext.newPage();
+
+  try {
+    // 1. Principal signs in and opens /roles via sidebar link
+    await principalPage.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
+    await principalPage.getByLabel("School Identifier").fill(schoolSlug);
+    await principalPage.getByLabel("Email Address").fill(principalEmail);
+    await principalPage.getByLabel("Password").fill(principalPassword);
+    await principalPage.getByRole("button", { name: "Sign In" }).click();
+    await principalPage.waitForURL("**/2fa/verify", { timeout: 15000 });
+    const { code: pCode } = await generateNextTotp(principalTotpSecret);
+    await principalPage.getByLabel("Authentication code").fill(pCode);
+    await principalPage.getByRole("button", { name: "Verify code" }).click();
+    await principalPage.waitForURL("**/login", { timeout: 15000 });
+    await principalPage.goto(`${WEB_URL}/dashboard`, { waitUntil: "networkidle" });
+    await principalPage.getByRole("link", { name: "Roles & Access" }).click();
+    await principalPage.waitForURL("**/roles**", { timeout: 15000 });
+
+    // Unheld permission helper (principal does not hold finance.payment.pay)
+    await principalPage
+      .getByText("You can't grant a permission you don't hold")
+      .first()
+      .waitFor({ timeout: 15000 });
+
+    // 2. Create custom role ("Bursar Helper")
+    await principalPage.getByRole("button", { name: "New custom role" }).click();
+    await principalPage.locator("#role-name-input").fill("Bursar Helper");
+    await principalPage.locator("#role-slug-input").fill(`bursar-helper-${tag}`);
+    await principalPage.getByRole("checkbox", { name: /finance\.invoice\.read/i }).click();
+    await principalPage.getByRole("button", { name: "Create role" }).click();
+    await principalPage.getByText("Custom role created.").waitFor({ timeout: 15000 });
+
+    const createdRoleId = new URL(principalPage.url()).searchParams.get("role");
+    assert(createdRoleId && createdRoleId !== "new", "Expected created role ID in URL");
+
+    // 3. Clone role ("Bursar Clone")
+    await principalPage.getByRole("button", { name: "Clone" }).click();
+    await principalPage.locator("#clone-name-input").fill("Bursar Clone");
+    await principalPage.locator("#clone-slug-input").fill(`bursar-clone-${tag}`);
+    await principalPage.getByRole("button", { name: "Clone role" }).click();
+    await principalPage.getByText("Role cloned.").waitFor({ timeout: 15000 });
+    const clonedRoleId = new URL(principalPage.url()).searchParams.get("role");
+    assert(clonedRoleId && clonedRoleId !== createdRoleId, "Expected cloned role ID in URL");
+
+    // 4. Stale update (409 CONFLICT) -> Reload -> Zero-permissions confirm -> Edit (200)
+    await principalPage.getByRole("button", { name: /Bursar Helper/i }).click();
+    await principalPage.waitForFunction(
+      (id) => new URL(window.location.href).searchParams.get("role") === id,
+      createdRoleId,
+    );
+    await apiJson(`/identity/roles/${createdRoleId}`, {
+      method: "PUT",
+      headers: { Authorization: `Bearer ${principalToken}` },
+      body: JSON.stringify({ name: "Bursar Helper Remote" }),
+    });
+    await principalPage.locator("#role-name-input").fill("Bursar Helper Local");
+    await principalPage.getByRole("button", { name: "Save changes" }).click();
+    await principalPage
+      .getByText("Role updated by another administrator")
+      .waitFor({ timeout: 15000 });
+    await principalPage.getByRole("button", { name: "Reload latest role" }).click();
+    await principalPage.waitForFunction(
+      () => document.querySelector("#role-name-input")?.value === "Bursar Helper Remote",
+      { timeout: 15000 },
+    );
+
+    // Zero-permissions confirm prompt
+    await principalPage.getByRole("checkbox", { name: /finance\.invoice\.read/i }).click();
+    await principalPage.getByRole("button", { name: "Save changes" }).click();
+    await principalPage.getByText("Save role with zero permissions?").waitFor({ timeout: 15000 });
+    await principalPage.getByRole("button", { name: "Cancel" }).click();
+
+    // Save real edit
+    await principalPage.getByRole("checkbox", { name: /finance\.invoice\.read/i }).click();
+    await principalPage.locator("#role-name-input").fill("Bursar Helper Updated");
+    await principalPage.getByRole("button", { name: "Save changes" }).click();
+    await principalPage.getByText("Role changes saved.").waitFor({ timeout: 15000 });
+
+    // 5. Escalation guard (403 PRIVILEGE_ESCALATION_PREVENTED + blockedPermissions) via restricted sub-admin
+    const subContext = await browser.newContext();
+    const subPage = await subContext.newPage();
+    try {
+      await subPage.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
+      await subPage.getByLabel("School Identifier").fill(schoolSlug);
+      await subPage.getByLabel("Email Address").fill(subEmail);
+      await subPage.getByLabel("Password").fill(subPass);
+      await subPage.getByRole("button", { name: "Sign In" }).click();
+      await subPage.waitForURL("**/2fa/verify", { timeout: 15000 });
+      const { code: subCode } = await generateNextTotp(subSetup.secret);
+      await subPage.getByLabel("Authentication code").fill(subCode);
+      await subPage.getByRole("button", { name: "Verify code" }).click();
+      await subPage.waitForURL("**/login", { timeout: 15000 });
+      await subPage.goto(`${WEB_URL}/roles?role=${createdRoleId}`, { waitUntil: "networkidle" });
+      await subPage.getByText("Permission matrix").waitFor({ timeout: 15000 });
+
+      // Revoke finance.invoice.read from Sub Manager while subPage still holds it checked in the draft form
+      await apiJson(`/identity/roles/${subAdminRole.id}`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${principalToken}` },
+        body: JSON.stringify({
+          permissionCodes: ["identity.role.read", "identity.role.update"],
+        }),
+      });
+
+      await subPage.locator("#role-name-input").fill("SubMgr Escalated Attempt");
+      await subPage.getByRole("button", { name: "Save changes" }).click();
+      await subPage.getByText("Privilege escalation prevented").waitFor({ timeout: 15000 });
+      await subPage
+        .locator('ul[aria-label="Permissions you do not possess:"]')
+        .getByText("finance.invoice.read")
+        .waitFor({ timeout: 15000 });
+      assert.equal(
+        await subPage.getByRole("button", { name: "Save changes" }).isDisabled(),
+        true,
+        "Save button must stay disabled while blocked permission remains checked",
+      );
+
+      await subPage.getByRole("button", { name: "Remove blocked permissions" }).click();
+      await subPage.getByRole("button", { name: "Save changes" }).click();
+      await subPage.getByText("Role changes saved.").waitFor({ timeout: 15000 });
+    } finally {
+      await subContext.close();
+    }
+
+    // 6. Directory tab: last-admin guard, assign, unassign, search stays out of URL, deactivate
+    await principalPage.getByRole("tab", { name: "Directory & Assignments" }).click();
+    await principalPage
+      .getByText("Cannot assign roles to your own account (CANNOT_SELF_ASSIGN_ROLE).")
+      .waitFor({ timeout: 15000 });
+
+    // Trigger CANNOT_REMOVE_LAST_ADMIN by trying to unassign principal's own role
+    await principalPage.getByRole("button", { name: "Unassign principal" }).click();
+    await principalPage.getByText("Unassign role from user?").waitFor({ timeout: 15000 });
+    await principalPage.getByRole("button", { name: "Unassign" }).click();
+    await principalPage.getByText("Administrator protection triggered").waitFor({ timeout: 15000 });
+
+    // Assign and unassign Bursar Clone to active Rohan Staff user
+    await principalPage.locator("#assign-user-select").click();
+    await principalPage.getByRole("option", { name: /Rohan Staff/i }).click();
+    await principalPage.locator("#assign-role-select").click();
+    await principalPage.getByRole("option", { name: /Bursar Clone/i }).click();
+    await principalPage.getByRole("button", { name: "Assign role" }).click();
+    await principalPage.getByText("Role assigned.").waitFor({ timeout: 15000 });
+
+    // Search staff user locally without putting email/name in URL
+    await principalPage.getByLabel("Search users in current session").fill(staffEmail);
+    await principalPage.getByText("Rohan Staff").waitFor({ timeout: 15000 });
+    assert(!principalPage.url().includes(staffEmail), "User search must never leak into URL");
+
+    await principalPage.getByRole("button", { name: `Unassign bursar-clone-${tag}` }).click();
+    await principalPage.getByText("Unassign role from user?").waitFor({ timeout: 15000 });
+    await principalPage.getByRole("dialog").getByRole("button", { name: "Unassign" }).click();
+    await principalPage.getByText("Role unassigned.").waitFor({ timeout: 15000 });
+
+    // Deactivate Rohan Staff via confirm dialog -> Inactive badge appears
+    await principalPage.getByRole("button", { name: "Deactivate" }).last().click();
+    await principalPage.getByText("Deactivate user account?").waitFor({ timeout: 15000 });
+    await principalPage.getByRole("dialog").getByRole("button", { name: "Deactivate" }).click();
+    await principalPage.getByText("User deactivated.").waitFor({ timeout: 15000 });
+    await principalPage.getByText("Inactive", { exact: true }).waitFor({ timeout: 15000 });
+
+    // 7. Staff Invites tab: generic confirmation without email echo
+    await principalPage.getByRole("tab", { name: "Staff Invites" }).click();
+    const newInviteEmail = `invitee.${tag}@compose.edu`;
+    await principalPage.locator("#invite-email-input").fill(newInviteEmail);
+    await principalPage.getByRole("button", { name: "Send invitation" }).click();
+    await principalPage
+      .getByText("If eligible, an invitation has been dispatched.")
+      .waitFor({ timeout: 15000 });
+    const statusText = await principalPage.locator('[role="status"]').textContent();
+    assert(!statusText?.includes(newInviteEmail), "Confirmation must not echo invited email");
+
+    // 8. Delete custom role ("Bursar Clone")
+    await principalPage.getByRole("tab", { name: "Roles & Matrix" }).click();
+    await principalPage.getByRole("button", { name: /Bursar Clone/i }).click();
+    await principalPage.getByRole("button", { name: "Delete role" }).click();
+    await principalPage.getByText("Delete custom role?").waitFor({ timeout: 15000 });
+    await principalPage.getByRole("dialog").getByRole("button", { name: "Delete role" }).click();
+    await principalPage.getByText("Role deleted.").waitFor({ timeout: 15000 });
+  } finally {
+    await principalContext.close();
+  }
+}
+
 async function main() {
   const adminEmail = process.env.PLATFORM_ADMIN_EMAIL;
   const adminPassword = process.env.PLATFORM_ADMIN_PASSWORD;
@@ -643,7 +909,7 @@ async function main() {
       flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId }),
     );
 
-    const { accessToken: principalToken, lastTotpStep: lastPrincipalTotpStep } = await runFlow(
+    const { accessToken: principalToken } = await runFlow(
       "b: login with TOTP challenge and recovery code",
       () => flowB_LoginWithTotpAndRecovery(browser, { schoolSlug, ...principalCtx }),
     );
@@ -710,14 +976,26 @@ async function main() {
         principalEmail: principalCtx.principalEmail,
         principalPassword: principalCtx.principalPassword,
         principalTotpSecret: principalCtx.totpSecret,
-        lastPrincipalTotpStep,
         principalToken,
         teacherRoleId: teacherRole.id,
         accountantRoleId: accountantRole.id,
       }),
     );
 
-    console.log("SUCCESS: All Phase 14a-2 & 14b Compose Auth/Shell E2E flows (a)-(g) passed.");
+    await runFlow(
+      "h: /roles CRUD, clone, 409 reload, escalation blockedPermissions, last-admin, invite, deactivate",
+      () =>
+        flowH_RoleDesignerLifecycle(browser, {
+          schoolSlug,
+          principalEmail: principalCtx.principalEmail,
+          principalPassword: principalCtx.principalPassword,
+          principalTotpSecret: principalCtx.totpSecret,
+          principalToken,
+          teacherRoleId: teacherRole.id,
+        }),
+    );
+
+    console.log("SUCCESS: All Phase 14a-2, 14b & 14c Compose E2E flows (a)-(h) passed.");
   } finally {
     await browser.close();
   }

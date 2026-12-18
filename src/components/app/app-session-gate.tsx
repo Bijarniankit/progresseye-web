@@ -180,9 +180,11 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
     return null;
   }
 
-  const pageTitle = pathname?.startsWith("/settings/security")
-    ? t("navSecurity")
-    : t("navDashboard");
+  const pageTitle = pathname?.startsWith("/roles")
+    ? t("navRoles")
+    : pathname?.startsWith("/settings/security")
+      ? t("navSecurity")
+      : t("navDashboard");
 
   const resolvedUser = {
     email: user?.email ?? "",
