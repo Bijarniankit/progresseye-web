@@ -427,6 +427,193 @@ describe("RoleUsersPanel & StaffInvitePanel", () => {
     expect(onDeactivateUser).toHaveBeenCalledWith("u-other-active");
   });
 
+  it("hides create, clone, update, delete, assign, deactivate, and invite controls when lacking those permissions", () => {
+    render(
+      wrapIntl(
+        <RoleDesignerWorkspace
+          effectivePermissions={["identity.role.read", "identity.user.read"]}
+          actorRoles={["viewer"]}
+          actorUserId="u-self"
+          roles={ROLES_LIST}
+          selectedRoleDetail={CUSTOM_ROLE}
+          permissionsCatalog={CATALOG}
+          users={USERS}
+          totalUsers={2}
+          tab="roles"
+          q=""
+          moduleFilter=""
+          selectedRoleParam={CUSTOM_ROLE.id}
+          page={1}
+          limit={20}
+          userSearch=""
+          onTabChange={vi.fn()}
+          onQChange={vi.fn()}
+          onModuleFilterChange={vi.fn()}
+          onSelectRole={vi.fn()}
+          onClearRoleSelection={vi.fn()}
+          onPageChange={vi.fn()}
+          onUserSearchChange={vi.fn()}
+          onReloadRole={vi.fn()}
+          onSaveRole={vi.fn()}
+          onCloneRole={vi.fn()}
+          onDeleteRole={vi.fn()}
+          onAssignRole={vi.fn()}
+          onUnassignRole={vi.fn()}
+          onDeactivateUser={vi.fn()}
+          onSubmitInvite={vi.fn()}
+        />,
+      ),
+    );
+
+    expect(screen.queryByRole("button", { name: "New custom role" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Clone" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete role" })).toBeNull();
+
+    render(
+      wrapIntl(
+        <RoleUsersPanel
+          canReadUsers
+          canAssignRoles={false}
+          canDeactivateUsers={false}
+          currentUserId="u-self"
+          roles={ROLES_LIST}
+          users={USERS}
+          totalUsers={2}
+          page={1}
+          limit={20}
+          userSearch=""
+          loadingUsers={false}
+          busy={false}
+          actionError={null}
+          actionSuccess={null}
+          onUserSearchChange={vi.fn()}
+          onPageChange={vi.fn()}
+          onAssignRole={vi.fn()}
+          onUnassignRole={vi.fn()}
+          onDeactivateUser={vi.fn()}
+        />,
+      ),
+    );
+    expect(screen.queryByText("Assign role to active user")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unassign fee-coordinator" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Deactivate" })).toBeNull();
+
+    render(
+      wrapIntl(
+        <StaffInvitePanel
+          canInvite={false}
+          roles={ROLES_LIST}
+          submitting={false}
+          result={null}
+          actionError={null}
+          onSubmitInvite={vi.fn()}
+        />,
+      ),
+    );
+    expect(
+      screen.getByText("Sending staff invitations requires the tenancy.invite.create permission."),
+    ).toBeDefined();
+  });
+
+  it("disables editing and deletion on built-in system roles with visible helper text", () => {
+    render(
+      wrapIntl(
+        <RoleEditorPanel
+          mode="edit"
+          role={{
+            id: "role-sys-1",
+            name: "Principal",
+            slug: "principal",
+            description: ["Full admin"],
+            isSystem: true,
+            permissions: ["identity.role.read"],
+            requires2Fa: true,
+            createdAt: "2026-11-01T00:00:00.000Z",
+            updatedAt: "2026-12-01T00:00:00.000Z",
+          }}
+          usersCount={1}
+          groupedPermissions={[
+            {
+              module: "identity",
+              permissions: [
+                { code: "identity.role.read", module: "identity", description: ["Read roles"] },
+              ],
+            },
+          ]}
+          actorPermissions={["identity.role.read", "identity.role.update"]}
+          isOwnRole={false}
+          canCreate
+          canUpdate
+          canDelete
+          saving={false}
+          actionError={null}
+          actionSuccess={null}
+          onReloadRole={vi.fn()}
+          onSaveRole={vi.fn()}
+          onCloneRole={vi.fn()}
+          onDeleteRole={vi.fn()}
+        />,
+      ),
+    );
+
+    expect(
+      screen.getByText("Built-in system roles are read-only and cannot be edited or deleted."),
+    ).toBeDefined();
+    expect(
+      (screen.getByRole("button", { name: "Delete role" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("includes active non-self users and excludes inactive users in the role assignment picker", () => {
+    render(
+      wrapIntl(
+        <RoleUsersPanel
+          canReadUsers
+          canAssignRoles
+          canDeactivateUsers
+          currentUserId="u-self"
+          roles={ROLES_LIST}
+          users={[
+            ...USERS,
+            {
+              id: "u-active-staff",
+              firstName: "Rohan",
+              lastName: "Staff",
+              email: "rohan@school.edu",
+              isActive: true,
+              isTwoFactorEnabled: true,
+              roleSlugs: ["fee-coordinator"],
+              createdAt: "2026-12-02T00:00:00.000Z",
+            },
+          ]}
+          totalUsers={3}
+          page={1}
+          limit={20}
+          userSearch=""
+          loadingUsers={false}
+          busy={false}
+          actionError={null}
+          actionSuccess={null}
+          onUserSearchChange={vi.fn()}
+          onPageChange={vi.fn()}
+          onAssignRole={vi.fn()}
+          onUnassignRole={vi.fn()}
+          onDeactivateUser={vi.fn()}
+        />,
+      ),
+    );
+
+    fireEvent.click(screen.getByLabelText("Active school user"));
+    expect(screen.getAllByText(/Rohan Staff \(rohan@school\.edu\)/).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("option", { name: /Neha Former/i })).toBeNull();
+    const selfOption = screen.getByRole("option", { name: /Asha Admin/i });
+    expect(selfOption.getAttribute("aria-disabled")).toBe("true");
+  });
+
   it("StaffInvitePanel shows generic confirmation and expiry without echoing email address", () => {
     render(
       wrapIntl(
