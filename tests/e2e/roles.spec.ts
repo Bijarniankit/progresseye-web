@@ -134,9 +134,9 @@ test.describe("Phase 14c /roles Layout, Hygiene & URL State", () => {
 
     // Only one visible "Roles & Access" heading on mobile, user menu accessible name includes name
     expect(await page.locator("h1", { hasText: "Roles & Access" }).count()).toBe(1);
-    expect(await page.getByRole("button", { name: /User menu: Asha Mehta/i }).isVisible()).toBe(
-      true,
-    );
+    expect(
+      await page.getByRole("button", { name: /Asha Mehta\s*\(User menu\)/i }).isVisible(),
+    ).toBe(true);
 
     // Tabs stay compact (>= 44px height) on a single horizontal strip (identical y)
     const tabBoxes = await page.locator('[role="tab"]').evaluateAll((els) =>
