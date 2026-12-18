@@ -172,7 +172,11 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 
 ### 21. Add `schoolName` to `GET /api/v1/auth/me` (API Follow-up)
 - **Context**: `GET /api/v1/auth/me` and `POST /api/v1/auth/login` currently return `id`, `email`, `firstName`, `lastName`, `roles`, and `isTwoFactorEnabled` without `schoolName`, and `GET /api/v1/tenancy/schools/me` requires `tenancy.school.read`. The sidebar header therefore displays the signed-in school slug (`pe_last_school_slug` / host label) instead of inventing a school name.
-- **Task**: Include `schoolName` in `GET /api/v1/auth/me` (and/or `LoginResponseDto.user`) in `progresseye-api` so the workspace sidebar can display the canonical school display name for all roles.
+- **Task**: Include `schoolName` in `GET /api/v1/auth/me` (and/or `LoginResponseDto.user`) in `progresseye-api` so the workspace sidebar can display the canonical school display name for all roles. (Remains open alongside Item 19.)
+
+### 22. Decouple Compose Auth Flows `b` and `g` from Shared `lastTotpStep`
+- **Context**: In `scripts/test-auth-flow-integration.mjs`, flow `b` (login TOTP challenge) and flow `g` (in-shell 2FA enrollment + sidebar gate) share a module-level `lastTotpStep` counter, which caused consecutive TOTP window collisions during Phase 14b stabilization.
+- **Task**: Make each compose flow track its own TOTP state independently (separate seeded user or isolated per-flow step counter) so flow ordering cannot cause replay collisions.
 
 
 

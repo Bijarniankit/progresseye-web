@@ -6,10 +6,16 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './assignRoleDto';
 export * from './changePasswordDto';
+export * from './cloneRoleDto';
 export * from './contactLeadDto';
+export * from './createRoleDto';
+export * from './createStaffInviteDto';
+export * from './deactivateUserResponseDto';
 export * from './demoLeadDto';
 export * from './disable2FaDto';
+export * from './effectivePermissionsResponseDto';
 export * from './enable2FaDto';
 export * from './enabledFeaturesResponseDto';
 export * from './errorCode';
@@ -24,6 +30,7 @@ export * from './loginResponseDto';
 export * from './loginResponseDtoUser';
 export * from './newsletterLeadDto';
 export * from './passwordStrengthDto';
+export * from './permissionCatalogItemDto';
 export * from './problemDetailsDto';
 export * from './problemInvalidParamDto';
 export * from './publicLeadResponseDto';
@@ -34,12 +41,22 @@ export * from './refreshResponseDto';
 export * from './regenerateRecoveryCodesDto';
 export * from './resendVerificationDto';
 export * from './resetPasswordDto';
+export * from './roleActionResponseDto';
+export * from './roleControllerGetUsersParams';
+export * from './roleCreatedResponseDto';
+export * from './roleDetailDto';
+export * from './roleListItemDto';
+export * from './roleUpdatedResponseDto';
 export * from './sessionListDto';
 export * from './sessionListDtoSessionsItem';
 export * from './sessionListDtoSessionsItemIpAddress';
 export * from './sessionListDtoSessionsItemUserAgent';
 export * from './smsOtpDto';
+export * from './staffInviteResponseDto';
 export * from './totpVerifyDto';
 export * from './twoFactorEnableResponseDto';
 export * from './twoFactorSetupResponseDto';
+export * from './updateRoleDto';
+export * from './userListResponseDto';
+export * from './userListResponseDtoItemsItem';
 export * from './verifyEmailDto';

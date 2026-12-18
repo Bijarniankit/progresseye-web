@@ -25,8 +25,23 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AssignRoleDto,
+  CloneRoleDto,
+  CreateRoleDto,
+  CreateStaffInviteDto,
+  DeactivateUserResponseDto,
+  EffectivePermissionsResponseDto,
   EnabledFeaturesResponseDto,
-  Function
+  PermissionCatalogItemDto,
+  RoleActionResponseDto,
+  RoleControllerGetUsersParams,
+  RoleCreatedResponseDto,
+  RoleDetailDto,
+  RoleListItemDto,
+  RoleUpdatedResponseDto,
+  StaffInviteResponseDto,
+  UpdateRoleDto,
+  UserListResponseDto
 } from '../../model';
 
 import { customFetchInstance } from '../../../client';
@@ -229,7 +244,7 @@ export const roleControllerListPermissions = (
 ) => {
       
       
-      return customFetchInstance<void>(
+      return customFetchInstance<PermissionCatalogItemDto[]>(
       {url: `/api/v1/identity/permissions`, method: 'GET', signal
     },
       options);
@@ -321,7 +336,7 @@ export const roleControllerGetRoles = (
 ) => {
       
       
-      return customFetchInstance<void>(
+      return customFetchInstance<RoleListItemDto[]>(
       {url: `/api/v1/identity/roles`, method: 'GET', signal
     },
       options);
@@ -408,13 +423,15 @@ export function useRoleControllerGetRoles<TData = Awaited<ReturnType<typeof role
  * @summary Create a custom role with anti-escalation validation
  */
 export const roleControllerCreateRole = (
-    
+    createRoleDto: CreateRoleDto,
  options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customFetchInstance<void>(
-      {url: `/api/v1/identity/roles`, method: 'POST', signal
+      return customFetchInstance<RoleCreatedResponseDto>(
+      {url: `/api/v1/identity/roles`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createRoleDto, signal
     },
       options);
     }
@@ -422,8 +439,8 @@ export const roleControllerCreateRole = (
 
 
 export const getRoleControllerCreateRoleMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerCreateRole>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof roleControllerCreateRole>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerCreateRole>>, TError,{data: CreateRoleDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof roleControllerCreateRole>>, TError,{data: CreateRoleDto}, TContext> => {
 
 const mutationKey = ['roleControllerCreateRole'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -435,10 +452,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof roleControllerCreateRole>>, void> = () => {
-          
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof roleControllerCreateRole>>, {data: CreateRoleDto}> = (props) => {
+          const {data} = props ?? {};
 
-          return  roleControllerCreateRole(requestOptions)
+          return  roleControllerCreateRole(data,requestOptions)
         }
 
         
@@ -447,18 +464,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RoleControllerCreateRoleMutationResult = NonNullable<Awaited<ReturnType<typeof roleControllerCreateRole>>>
-    
+    export type RoleControllerCreateRoleMutationBody = CreateRoleDto
     export type RoleControllerCreateRoleMutationError = unknown
 
     /**
  * @summary Create a custom role with anti-escalation validation
  */
 export const useRoleControllerCreateRole = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerCreateRole>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerCreateRole>>, TError,{data: CreateRoleDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof roleControllerCreateRole>>,
         TError,
-        void,
+        {data: CreateRoleDto},
         TContext
       > => {
 
@@ -475,7 +492,7 @@ export const roleControllerGetRole = (
 ) => {
       
       
-      return customFetchInstance<void>(
+      return customFetchInstance<RoleDetailDto>(
       {url: `/api/v1/identity/roles/${id}`, method: 'GET', signal
     },
       options);
@@ -563,11 +580,14 @@ export function useRoleControllerGetRole<TData = Awaited<ReturnType<typeof roleC
  */
 export const roleControllerUpdateRole = (
     id: string,
+    updateRoleDto: UpdateRoleDto,
  options?: SecondParameter<typeof customFetchInstance>,) => {
       
       
-      return customFetchInstance<void>(
-      {url: `/api/v1/identity/roles/${id}`, method: 'PUT'
+      return customFetchInstance<RoleUpdatedResponseDto>(
+      {url: `/api/v1/identity/roles/${id}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: updateRoleDto
     },
       options);
     }
@@ -575,8 +595,8 @@ export const roleControllerUpdateRole = (
 
 
 export const getRoleControllerUpdateRoleMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerUpdateRole>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof roleControllerUpdateRole>>, TError,{id: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerUpdateRole>>, TError,{id: string;data: UpdateRoleDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof roleControllerUpdateRole>>, TError,{id: string;data: UpdateRoleDto}, TContext> => {
 
 const mutationKey = ['roleControllerUpdateRole'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -588,10 +608,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof roleControllerUpdateRole>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof roleControllerUpdateRole>>, {id: string;data: UpdateRoleDto}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  roleControllerUpdateRole(id,requestOptions)
+          return  roleControllerUpdateRole(id,data,requestOptions)
         }
 
         
@@ -600,18 +620,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RoleControllerUpdateRoleMutationResult = NonNullable<Awaited<ReturnType<typeof roleControllerUpdateRole>>>
-    
+    export type RoleControllerUpdateRoleMutationBody = UpdateRoleDto
     export type RoleControllerUpdateRoleMutationError = unknown
 
     /**
  * @summary Update a custom role
  */
 export const useRoleControllerUpdateRole = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerUpdateRole>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerUpdateRole>>, TError,{id: string;data: UpdateRoleDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof roleControllerUpdateRole>>,
         TError,
-        {id: string},
+        {id: string;data: UpdateRoleDto},
         TContext
       > => {
 
@@ -685,12 +705,15 @@ export const useRoleControllerDeleteRole = <TError = unknown,
  */
 export const roleControllerCloneRole = (
     id: string,
+    cloneRoleDto: CloneRoleDto,
  options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customFetchInstance<void>(
-      {url: `/api/v1/identity/roles/${id}/clone`, method: 'POST', signal
+      return customFetchInstance<RoleCreatedResponseDto>(
+      {url: `/api/v1/identity/roles/${id}/clone`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: cloneRoleDto, signal
     },
       options);
     }
@@ -698,8 +721,8 @@ export const roleControllerCloneRole = (
 
 
 export const getRoleControllerCloneRoleMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerCloneRole>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof roleControllerCloneRole>>, TError,{id: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerCloneRole>>, TError,{id: string;data: CloneRoleDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof roleControllerCloneRole>>, TError,{id: string;data: CloneRoleDto}, TContext> => {
 
 const mutationKey = ['roleControllerCloneRole'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -711,10 +734,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof roleControllerCloneRole>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof roleControllerCloneRole>>, {id: string;data: CloneRoleDto}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  roleControllerCloneRole(id,requestOptions)
+          return  roleControllerCloneRole(id,data,requestOptions)
         }
 
         
@@ -723,18 +746,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RoleControllerCloneRoleMutationResult = NonNullable<Awaited<ReturnType<typeof roleControllerCloneRole>>>
-    
+    export type RoleControllerCloneRoleMutationBody = CloneRoleDto
     export type RoleControllerCloneRoleMutationError = unknown
 
     /**
  * @summary Clone an existing role into a custom role
  */
 export const useRoleControllerCloneRole = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerCloneRole>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerCloneRole>>, TError,{id: string;data: CloneRoleDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof roleControllerCloneRole>>,
         TError,
-        {id: string},
+        {id: string;data: CloneRoleDto},
         TContext
       > => {
 
@@ -746,13 +769,15 @@ export const useRoleControllerCloneRole = <TError = unknown,
  * @summary Assign a role to a user
  */
 export const roleControllerAssignRole = (
-    
+    assignRoleDto: AssignRoleDto,
  options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customFetchInstance<void>(
-      {url: `/api/v1/identity/roles/assign`, method: 'POST', signal
+      return customFetchInstance<RoleActionResponseDto>(
+      {url: `/api/v1/identity/roles/assign`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: assignRoleDto, signal
     },
       options);
     }
@@ -760,8 +785,8 @@ export const roleControllerAssignRole = (
 
 
 export const getRoleControllerAssignRoleMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerAssignRole>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof roleControllerAssignRole>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerAssignRole>>, TError,{data: AssignRoleDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof roleControllerAssignRole>>, TError,{data: AssignRoleDto}, TContext> => {
 
 const mutationKey = ['roleControllerAssignRole'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -773,10 +798,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof roleControllerAssignRole>>, void> = () => {
-          
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof roleControllerAssignRole>>, {data: AssignRoleDto}> = (props) => {
+          const {data} = props ?? {};
 
-          return  roleControllerAssignRole(requestOptions)
+          return  roleControllerAssignRole(data,requestOptions)
         }
 
         
@@ -785,18 +810,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RoleControllerAssignRoleMutationResult = NonNullable<Awaited<ReturnType<typeof roleControllerAssignRole>>>
-    
+    export type RoleControllerAssignRoleMutationBody = AssignRoleDto
     export type RoleControllerAssignRoleMutationError = unknown
 
     /**
  * @summary Assign a role to a user
  */
 export const useRoleControllerAssignRole = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerAssignRole>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerAssignRole>>, TError,{data: AssignRoleDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof roleControllerAssignRole>>,
         TError,
-        void,
+        {data: AssignRoleDto},
         TContext
       > => {
 
@@ -808,13 +833,15 @@ export const useRoleControllerAssignRole = <TError = unknown,
  * @summary Unassign a role from a user
  */
 export const roleControllerUnassignRole = (
-    
+    assignRoleDto: AssignRoleDto,
  options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customFetchInstance<void>(
-      {url: `/api/v1/identity/roles/unassign`, method: 'POST', signal
+      return customFetchInstance<RoleActionResponseDto>(
+      {url: `/api/v1/identity/roles/unassign`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: assignRoleDto, signal
     },
       options);
     }
@@ -822,8 +849,8 @@ export const roleControllerUnassignRole = (
 
 
 export const getRoleControllerUnassignRoleMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerUnassignRole>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof roleControllerUnassignRole>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerUnassignRole>>, TError,{data: AssignRoleDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof roleControllerUnassignRole>>, TError,{data: AssignRoleDto}, TContext> => {
 
 const mutationKey = ['roleControllerUnassignRole'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -835,10 +862,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof roleControllerUnassignRole>>, void> = () => {
-          
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof roleControllerUnassignRole>>, {data: AssignRoleDto}> = (props) => {
+          const {data} = props ?? {};
 
-          return  roleControllerUnassignRole(requestOptions)
+          return  roleControllerUnassignRole(data,requestOptions)
         }
 
         
@@ -847,18 +874,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RoleControllerUnassignRoleMutationResult = NonNullable<Awaited<ReturnType<typeof roleControllerUnassignRole>>>
-    
+    export type RoleControllerUnassignRoleMutationBody = AssignRoleDto
     export type RoleControllerUnassignRoleMutationError = unknown
 
     /**
  * @summary Unassign a role from a user
  */
 export const useRoleControllerUnassignRole = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerUnassignRole>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerUnassignRole>>, TError,{data: AssignRoleDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof roleControllerUnassignRole>>,
         TError,
-        void,
+        {data: AssignRoleDto},
         TContext
       > => {
 
@@ -867,6 +894,99 @@ export const useRoleControllerUnassignRole = <TError = unknown,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * @summary List non-deleted users in the current school tenant (paginated)
+ */
+export const roleControllerGetUsers = (
+    params?: RoleControllerGetUsersParams,
+ options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customFetchInstance<UserListResponseDto>(
+      {url: `/api/v1/identity/users`, method: 'GET',
+        params, signal
+    },
+      options);
+    }
+  
+
+
+
+export const getRoleControllerGetUsersQueryKey = (params?: RoleControllerGetUsersParams,) => {
+    return [
+    `/api/v1/identity/users`, ...(params ? [params]: [])
+    ] as const;
+    }
+
+    
+export const getRoleControllerGetUsersQueryOptions = <TData = Awaited<ReturnType<typeof roleControllerGetUsers>>, TError = unknown>(params?: RoleControllerGetUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof roleControllerGetUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetchInstance>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getRoleControllerGetUsersQueryKey(params);
+
+  
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof roleControllerGetUsers>>> = ({ signal }) => roleControllerGetUsers(params, requestOptions, signal);
+
+      
+
+      
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof roleControllerGetUsers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type RoleControllerGetUsersQueryResult = NonNullable<Awaited<ReturnType<typeof roleControllerGetUsers>>>
+export type RoleControllerGetUsersQueryError = unknown
+
+
+export function useRoleControllerGetUsers<TData = Awaited<ReturnType<typeof roleControllerGetUsers>>, TError = unknown>(
+ params: undefined |  RoleControllerGetUsersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof roleControllerGetUsers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof roleControllerGetUsers>>,
+          TError,
+          Awaited<ReturnType<typeof roleControllerGetUsers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetchInstance>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useRoleControllerGetUsers<TData = Awaited<ReturnType<typeof roleControllerGetUsers>>, TError = unknown>(
+ params?: RoleControllerGetUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof roleControllerGetUsers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof roleControllerGetUsers>>,
+          TError,
+          Awaited<ReturnType<typeof roleControllerGetUsers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetchInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useRoleControllerGetUsers<TData = Awaited<ReturnType<typeof roleControllerGetUsers>>, TError = unknown>(
+ params?: RoleControllerGetUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof roleControllerGetUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetchInstance>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List non-deleted users in the current school tenant (paginated)
+ */
+
+export function useRoleControllerGetUsers<TData = Awaited<ReturnType<typeof roleControllerGetUsers>>, TError = unknown>(
+ params?: RoleControllerGetUsersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof roleControllerGetUsers>>, TError, TData>>, request?: SecondParameter<typeof customFetchInstance>}
+ , queryClient?: QueryClient 
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getRoleControllerGetUsersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  query.queryKey = queryOptions.queryKey ;
+
+  return query;
+}
+
+
+
+
+/**
  * @summary Deactivate a user with last-admin lockout protection
  */
 export const roleControllerDeactivateUser = (
@@ -875,7 +995,7 @@ export const roleControllerDeactivateUser = (
 ) => {
       
       
-      return customFetchInstance<void>(
+      return customFetchInstance<DeactivateUserResponseDto>(
       {url: `/api/v1/identity/users/${id}/deactivate`, method: 'POST', signal
     },
       options);
@@ -937,7 +1057,7 @@ export const roleControllerGetEffectivePermissionsForMe = (
 ) => {
       
       
-      return customFetchInstance<void>(
+      return customFetchInstance<EffectivePermissionsResponseDto>(
       {url: `/api/v1/identity/users/me/effective-permissions`, method: 'GET', signal
     },
       options);
@@ -1024,15 +1144,15 @@ export function useRoleControllerGetEffectivePermissionsForMe<TData = Awaited<Re
  * @summary Create and dispatch onboarding invite for a staff member
  */
 export const roleControllerCreateStaffInvite = (
-    _function: Function,
+    createStaffInviteDto: CreateStaffInviteDto,
  options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customFetchInstance<void>(
+      return customFetchInstance<StaffInviteResponseDto>(
       {url: `/api/v1/identity/invites`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
-      data: _function, signal
+      data: createStaffInviteDto, signal
     },
       options);
     }
@@ -1040,8 +1160,8 @@ export const roleControllerCreateStaffInvite = (
 
 
 export const getRoleControllerCreateStaffInviteMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerCreateStaffInvite>>, TError,{data: Function}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof roleControllerCreateStaffInvite>>, TError,{data: Function}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerCreateStaffInvite>>, TError,{data: CreateStaffInviteDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof roleControllerCreateStaffInvite>>, TError,{data: CreateStaffInviteDto}, TContext> => {
 
 const mutationKey = ['roleControllerCreateStaffInvite'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -1053,7 +1173,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof roleControllerCreateStaffInvite>>, {data: Function}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof roleControllerCreateStaffInvite>>, {data: CreateStaffInviteDto}> = (props) => {
           const {data} = props ?? {};
 
           return  roleControllerCreateStaffInvite(data,requestOptions)
@@ -1065,18 +1185,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RoleControllerCreateStaffInviteMutationResult = NonNullable<Awaited<ReturnType<typeof roleControllerCreateStaffInvite>>>
-    export type RoleControllerCreateStaffInviteMutationBody = Function
+    export type RoleControllerCreateStaffInviteMutationBody = CreateStaffInviteDto
     export type RoleControllerCreateStaffInviteMutationError = void
 
     /**
  * @summary Create and dispatch onboarding invite for a staff member
  */
 export const useRoleControllerCreateStaffInvite = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerCreateStaffInvite>>, TError,{data: Function}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof roleControllerCreateStaffInvite>>, TError,{data: CreateStaffInviteDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof roleControllerCreateStaffInvite>>,
         TError,
-        {data: Function},
+        {data: CreateStaffInviteDto},
         TContext
       > => {
 
