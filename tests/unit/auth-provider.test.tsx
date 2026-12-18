@@ -528,4 +528,51 @@ describe("AuthProvider & refresh-lock", () => {
       globalThis.BroadcastChannel = OriginalBC;
     }
   });
+
+  it("auto-refreshes session on /roles even when pe_last_school_slug cookie is absent", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation((url) => {
+      if (String(url).includes("/api/v1/auth/refresh")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ accessToken: "jwt-roles", expiresIn: 900 }), {
+            status: 200,
+          }),
+        );
+      }
+      if (String(url).includes("/api/v1/auth/me")) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              id: "u-roles",
+              email: "submgr@school.edu",
+              firstName: "Sam",
+              lastName: "SubMgr",
+              roles: ["sub-mgr"],
+            }),
+            { status: 200 },
+          ),
+        );
+      }
+      return Promise.resolve(new Response(JSON.stringify({}), { status: 200 }));
+    });
+
+    const originalPathname = window.location.pathname;
+    window.history.replaceState(null, "", "/roles?role=role-1");
+    try {
+      const qc = new QueryClient();
+      const { getByTestId } = render(
+        <QueryClientProvider client={qc}>
+          <AuthProvider>
+            <AuthStatusProbe onContext={() => {}} />
+          </AuthProvider>
+        </QueryClientProvider>,
+      );
+
+      await waitFor(() => expect(getByTestId("auth-status").textContent).toBe("authenticated"));
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/api/v1/auth/refresh"))).toBe(
+        true,
+      );
+    } finally {
+      window.history.replaceState(null, "", originalPathname);
+    }
+  });
 });

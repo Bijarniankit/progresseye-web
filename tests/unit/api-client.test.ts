@@ -142,7 +142,8 @@ describe("api client", () => {
         }
       }
     }
-    expect(operationCount).toBe(50);
+    expect(operationCount).toBe(51);
+    expect(classifyApiEndpoint("/api/v1/identity/users", "GET")).toBe("tenant_bearer");
   });
 
   it("never attaches tenant access token or refreshes on 401 for public and pending-token endpoints even when a tenant session exists", async () => {

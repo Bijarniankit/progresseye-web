@@ -172,7 +172,22 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 
 ### 21. Add `schoolName` to `GET /api/v1/auth/me` (API Follow-up)
 - **Context**: `GET /api/v1/auth/me` and `POST /api/v1/auth/login` currently return `id`, `email`, `firstName`, `lastName`, `roles`, and `isTwoFactorEnabled` without `schoolName`, and `GET /api/v1/tenancy/schools/me` requires `tenancy.school.read`. The sidebar header therefore displays the signed-in school slug (`pe_last_school_slug` / host label) instead of inventing a school name.
-- **Task**: Include `schoolName` in `GET /api/v1/auth/me` (and/or `LoginResponseDto.user`) in `progresseye-api` so the workspace sidebar can display the canonical school display name for all roles.
+- **Task**: Include `schoolName` in `GET /api/v1/auth/me` (and/or `LoginResponseDto.user`) in `progresseye-api` so the workspace sidebar can display the canonical school display name for all roles. (Remains open alongside Item 19.)
+
+### 22. Decouple Compose Auth Flows `b` and `g` from Shared `lastTotpStep`
+- **Context**: In `scripts/test-auth-flow-integration.mjs`, flow `b` (login TOTP challenge) and flow `g` (in-shell 2FA enrollment + sidebar gate) share a module-level `lastTotpStep` counter, which caused consecutive TOTP window collisions during Phase 14b stabilization.
+- **Task**: Make each compose flow track its own TOTP state independently (separate seeded user or isolated per-flow step counter) so flow ordering cannot cause replay collisions.
+
+### 23. Scheduled Gate (Post-14c): Upgrade `next` From `16.4.2` to `16.4.5` in a Dedicated Dependency PR
+- **Context**: Running `pnpm build` on `next@16.4.2` emits `Error [SecurityFatalError]` referencing `https://registry.npmjs.org/-/npm/v1/security/advisories/bulk`. `pnpm audit --prod --json` reports seven moderate advisories affecting `>=16.0.0 <=16.4.4` and patched in `>=16.4.5`:
+  - `GHSA-mfr8-8qww-v76h` (`https://github.com/advisories/GHSA-mfr8-8qww-v76h`) — `'use cache'` / `unstable_cache()` root params disclosure
+  - `GHSA-vc7v-qv4w-wrv8` (`https://github.com/advisories/GHSA-vc7v-qv4w-wrv8`) — nested `'use cache'` delayed inner stream metadata leak
+  - `GHSA-7qx7-33qx-rqx2` (`https://github.com/advisories/GHSA-7qx7-33qx-rqx2`) — SVG rejection bypass in `next/image` optimization
+  - `GHSA-f3mh-rxg3-f5g2` (`https://github.com/advisories/GHSA-f3mh-rxg3-f5g2`) — `HttpOnly` cookie exposure via `x-middleware-set-cookie` on Edge runtime routes (fixed in upstream commit `809be725`; neither `src/proxy.ts` Node runtime nor `/api/:path*` rewrite is exposed)
+  - `GHSA-pc58-hwjq-p385` (`https://github.com/advisories/GHSA-pc58-hwjq-p385`) — cross-client response injection/disclosure on self-hosted App Router `route.ts` forwarding `fetch()` responses with stale compressed framing headers (fixed in upstream commit `2842833b`; `progresseye-web` has zero `route.ts` handlers and `/api/:path*` uses Next's HTTP proxy rewrite)
+  - `GHSA-rhh4-g77r-r9qj` (`https://github.com/advisories/GHSA-rhh4-g77r-r9qj`) — cross-user cache disclosure/poisoning in `'use cache'`
+  - `GHSA-vvgp-ww4w-46vf` (`https://github.com/advisories/GHSA-vvgp-ww4w-46vf`) — cache poisoning of shared fallback shells in Cache Components
+- **Scheduled Gate**: Immediately after Phase 14c merges, open a dedicated dependency PR pinning `next` to exact `16.4.5` (no `--agent` flag, no worktree tooling) with full unit, axe, e2e, visual, and twice-green compose integration evidence, plus `pnpm audit --prod` output before and after.
 
 
 

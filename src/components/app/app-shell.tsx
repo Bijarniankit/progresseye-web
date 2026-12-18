@@ -5,6 +5,7 @@ import {
   Bell,
   ChevronRight,
   Globe,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -63,6 +64,7 @@ export interface AppShellProps {
 
 const ICON_MAP = {
   dashboard: LayoutDashboard,
+  roles: KeyRound,
   security: ShieldCheck,
 } as const;
 
@@ -356,10 +358,10 @@ export function AppShell({
                 >
                   {avatarInitial}
                 </span>
-                <span className="hidden sm:inline max-w-[140px] truncate text-xs font-medium text-[var(--color-text)]">
+                <span className="sr-only sm:not-sr-only max-w-[140px] truncate text-xs font-medium text-[var(--color-text)]">
                   {displayName}
-                </span>
-                <span className="sr-only">{t("userMenuLabel")}</span>
+                </span>{" "}
+                <span className="sr-only">({t("userMenuLabel")})</span>
               </Button>
               {userMenuOpen && (
                 <div

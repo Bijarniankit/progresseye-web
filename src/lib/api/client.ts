@@ -118,6 +118,7 @@ export const API_ENDPOINT_CLASSIFICATION: readonly EndpointClassificationRule[] 
   rule("POST", "/api/v1/identity/roles/{id}/clone", "tenant_bearer"),
   rule("POST", "/api/v1/identity/roles/assign", "tenant_bearer"),
   rule("POST", "/api/v1/identity/roles/unassign", "tenant_bearer"),
+  rule("GET", "/api/v1/identity/users", "tenant_bearer"),
   rule("POST", "/api/v1/identity/users/{id}/deactivate", "tenant_bearer"),
   rule("GET", "/api/v1/identity/users/me/effective-permissions", "tenant_bearer"),
   rule("POST", "/api/v1/identity/invites", "tenant_bearer"),

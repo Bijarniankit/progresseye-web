@@ -169,6 +169,7 @@ function shouldAutoRefreshSession(): boolean {
   if (
     pathname.startsWith("/app") ||
     pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/roles") ||
     pathname.startsWith("/settings") ||
     pathname.startsWith("/platform")
   ) {
@@ -232,6 +233,8 @@ export function AuthProvider({
         typeof window !== "undefined" &&
         (window.location.pathname.startsWith("/app") ||
           window.location.pathname.startsWith("/dashboard") ||
+          window.location.pathname.startsWith("/roles") ||
+          window.location.pathname.startsWith("/settings") ||
           window.location.pathname.startsWith("/platform"))
       ) {
         window.location.assign("/login");

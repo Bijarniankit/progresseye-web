@@ -102,6 +102,14 @@ const baseConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "no-store" }],
       },
       {
+        source: "/roles",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
+      {
+        source: "/roles/:path*",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
+      {
         source: "/settings/:path*",
         headers: [{ key: "Cache-Control", value: "no-store" }],
       },

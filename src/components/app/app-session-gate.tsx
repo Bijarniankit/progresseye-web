@@ -9,18 +9,21 @@ import { AppShell } from "@/components/app/app-shell";
 import { TwoFactorSetupForm } from "@/components/auth/two-factor-setup-form";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ApiProblemError, customFetchInstance } from "@/lib/api/client";
+import { ApiProblemError } from "@/lib/api/client";
 import {
   getRoleControllerGetEffectivePermissionsForMeQueryKey,
   getRoleControllerGetEnabledSchoolFeaturesQueryKey,
+  roleControllerGetEffectivePermissionsForMe,
   roleControllerGetEnabledSchoolFeatures,
 } from "@/lib/api/generated/endpoints/identity-roles/identity-roles";
+import type { EffectivePermissionsResponseDto } from "@/lib/api/generated/model";
 import { useAuth } from "@/lib/auth/auth-context";
 import { TENANT_SLUG_COOKIE } from "@/lib/auth/tenant-slug";
 import { APP_NAV_ITEMS, filterNavItems } from "@/lib/navigation/nav-registry";
 
 export interface AppWorkspaceContextValue {
   effectivePermissions: string[];
+  actorRoles: string[];
   enabledFeatures: string[];
   schoolSlug: string | null;
   isTwoFactorRequired: boolean;
@@ -89,11 +92,6 @@ export function AppShellSkeleton({ label }: { label: string }) {
   );
 }
 
-interface EffectivePermissionsPayload {
-  permissions: string[];
-  roles: string[];
-}
-
 export function AppSessionGate({ children }: { children: React.ReactNode }) {
   const t = useTranslations("app.shell");
   const router = useRouter();
@@ -120,14 +118,9 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
     setSchoolSlug(sessionSchoolSlug ?? browserSlug);
   }, [sessionSchoolSlug]);
 
-  const permissionsQuery = useQuery<EffectivePermissionsPayload, unknown>({
+  const permissionsQuery = useQuery<EffectivePermissionsResponseDto, unknown>({
     queryKey: getRoleControllerGetEffectivePermissionsForMeQueryKey(),
-    queryFn: ({ signal }) =>
-      customFetchInstance<EffectivePermissionsPayload>({
-        url: "/api/v1/identity/users/me/effective-permissions",
-        method: "GET",
-        signal,
-      }),
+    queryFn: ({ signal }) => roleControllerGetEffectivePermissionsForMe(undefined, signal),
     enabled: status === "authenticated",
     retry: false,
   });
@@ -187,9 +180,11 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
     return null;
   }
 
-  const pageTitle = pathname?.startsWith("/settings/security")
-    ? t("navSecurity")
-    : t("navDashboard");
+  const pageTitle = pathname?.startsWith("/roles")
+    ? t("navRoles")
+    : pathname?.startsWith("/settings/security")
+      ? t("navSecurity")
+      : t("navDashboard");
 
   const resolvedUser = {
     email: user?.email ?? "",
@@ -251,6 +246,7 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
 
   const workspaceValue: AppWorkspaceContextValue = {
     effectivePermissions: effectivePermissions ?? [],
+    actorRoles: permissionsQuery.data?.roles ?? [],
     enabledFeatures: enabledFeatures ?? [],
     schoolSlug,
     isTwoFactorRequired: false,

@@ -4,6 +4,7 @@ import defaultMessages from "@messages/en.json";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type AbstractIntlMessages, NextIntlClientProvider } from "next-intl";
 import { ThemeProvider } from "next-themes";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
 import * as React from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth/auth-context";
@@ -43,7 +44,9 @@ export function RootProvider({
     <QueryClientProvider client={queryClient}>
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
         <NextIntlClientProvider locale={locale} messages={messages} timeZone="Asia/Kolkata">
-          <AuthProvider>{children}</AuthProvider>
+          <NuqsAdapter>
+            <AuthProvider>{children}</AuthProvider>
+          </NuqsAdapter>
           <Toaster />
         </NextIntlClientProvider>
       </ThemeProvider>
