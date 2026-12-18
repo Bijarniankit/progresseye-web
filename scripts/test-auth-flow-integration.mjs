@@ -801,6 +801,8 @@ async function flowH_RoleDesignerLifecycle(
 
       await subPage.getByRole("button", { name: "Remove blocked permissions" }).click();
       await subPage.getByRole("button", { name: "Save changes" }).click();
+      await subPage.getByText("Save role with zero permissions?").waitFor({ timeout: 15000 });
+      await subPage.getByRole("dialog").getByRole("button", { name: "Confirm" }).click();
       await subPage.getByText("Role changes saved.").waitFor({ timeout: 15000 });
     } finally {
       await subContext.close();
