@@ -13,9 +13,17 @@ export function useRateLimitCountdown() {
     return () => window.clearTimeout(timer);
   }, [retryAfterSeconds]);
 
+  const startCountdown = React.useCallback((seconds?: number) => {
+    setRetryAfterSeconds(seconds ?? 60);
+  }, []);
+
+  const clearCountdown = React.useCallback(() => {
+    setRetryAfterSeconds(0);
+  }, []);
+
   return {
     retryAfterSeconds,
-    startCountdown: (seconds?: number) => setRetryAfterSeconds(seconds ?? 60),
-    clearCountdown: () => setRetryAfterSeconds(0),
+    startCountdown,
+    clearCountdown,
   };
 }

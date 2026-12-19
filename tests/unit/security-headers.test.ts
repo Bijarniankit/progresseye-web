@@ -104,4 +104,22 @@ describe("next.config.ts security headers", () => {
       }
     }
   });
+
+  it("sets Cache-Control: no-store on /platform* and Referrer-Policy: no-referrer on platform token/auth routes", async () => {
+    const config = await nextConfigFn();
+    const headersList = await config.headers?.();
+    expect(headersList).toBeDefined();
+
+    for (const source of ["/platform", "/platform/:path*"]) {
+      const rule = headersList?.find((h) => h.source === source);
+      expect(rule, `Missing Cache-Control header rule for ${source}`).toBeDefined();
+      expect(rule?.headers.find((h) => h.key === "Cache-Control")?.value).toBe("no-store");
+    }
+
+    for (const source of ["/platform/first-login", "/platform/2fa"]) {
+      const rule = headersList?.find((h) => h.source === source);
+      expect(rule, `Missing Referrer-Policy header rule for ${source}`).toBeDefined();
+      expect(rule?.headers.find((h) => h.key === "Referrer-Policy")?.value).toBe("no-referrer");
+    }
+  });
 });

@@ -39,6 +39,11 @@ test.describe("Phase 14b App Routes & Dev Guard — Headers & 404", () => {
     const response = await request.get("/dev/roles");
     expect(response.status()).toBe(404);
   });
+
+  test("/dev/platform returns 404 in production build", async ({ request }) => {
+    const response = await request.get("/dev/platform");
+    expect(response.status()).toBe(404);
+  });
 });
 
 test.describe("Proxy x-tenant-slug Stripping", () => {

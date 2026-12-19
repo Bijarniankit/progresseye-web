@@ -17,12 +17,17 @@ export default function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete(TENANT_SLUG_HEADER);
 
-  const hostSlug = extractHostTenantSlug(request.headers.get("host"));
-  const cookieSlug = normalizeAndValidateSlug(request.cookies.get(TENANT_SLUG_COOKIE)?.value);
-  const resolvedSlug = hostSlug ?? cookieSlug;
+  const pathname = request.nextUrl.pathname;
+  const isPlatformRoute = pathname === "/platform" || pathname.startsWith("/platform/");
 
-  if (resolvedSlug) {
-    requestHeaders.set(TENANT_SLUG_HEADER, resolvedSlug);
+  if (!isPlatformRoute) {
+    const hostSlug = extractHostTenantSlug(request.headers.get("host"));
+    const cookieSlug = normalizeAndValidateSlug(request.cookies.get(TENANT_SLUG_COOKIE)?.value);
+    const resolvedSlug = hostSlug ?? cookieSlug;
+
+    if (resolvedSlug) {
+      requestHeaders.set(TENANT_SLUG_HEADER, resolvedSlug);
+    }
   }
 
   return NextResponse.next({
