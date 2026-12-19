@@ -40,3 +40,33 @@ test.describe("Phase 14b App Routes & Dev Guard — Headers & 404", () => {
     expect(response.status()).toBe(404);
   });
 });
+
+test.describe("Proxy x-tenant-slug Stripping", () => {
+  test("strips client-supplied x-tenant-slug header when no tenant cookie is present", async ({
+    request,
+  }) => {
+    const response = await request.get("/login", {
+      headers: {
+        "x-tenant-slug": "spoofed-school",
+      },
+    });
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    expect(html).not.toContain("spoofed-school");
+  });
+
+  test("strips client-supplied x-tenant-slug header and uses pe_last_school_slug cookie instead", async ({
+    request,
+  }) => {
+    const response = await request.get("/login", {
+      headers: {
+        "x-tenant-slug": "spoofed-school",
+        cookie: "pe_last_school_slug=real-school",
+      },
+    });
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    expect(html).not.toContain("spoofed-school");
+    expect(html).toContain('value="real-school"');
+  });
+});
