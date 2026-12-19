@@ -908,6 +908,33 @@ async function main() {
   const schoolId = schoolRes.id;
 
   const browser = await chromium.launch({ headless: true });
+  const cspViolations = [];
+  const origNewContext = browser.newContext.bind(browser);
+  browser.newContext = async (...args) => {
+    const context = await origNewContext(...args);
+    await context.addInitScript(() => {
+      document.addEventListener("securitypolicyviolation", (event) => {
+        console.error(
+          "PE_CSP_VIOLATION:" +
+            JSON.stringify({
+              blockedURI: event.blockedURI,
+              violatedDirective: event.violatedDirective,
+              effectiveDirective: event.effectiveDirective,
+              documentURI: event.documentURI,
+            }),
+        );
+      });
+    });
+    context.on("page", (p) => {
+      p.on("console", (msg) => {
+        const text = msg.text();
+        if (text.startsWith("PE_CSP_VIOLATION:")) {
+          cspViolations.push(text.slice("PE_CSP_VIOLATION:".length));
+        }
+      });
+    });
+    return context;
+  };
   try {
     const principalCtx = await runFlow("a: principal invite, join, 2FA setup & recovery ack", () =>
       flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId }),
@@ -999,6 +1026,12 @@ async function main() {
         }),
     );
 
+    assert.strictEqual(
+      cspViolations.length,
+      0,
+      `Expected 0 Report-Only CSP violations across flows (a)-(h), got ${cspViolations.length}: ${cspViolations.join(" | ")}`,
+    );
+    console.log(`CSP REPORT-ONLY VIOLATIONS: ${cspViolations.length}`);
     console.log("SUCCESS: All Phase 14a-2, 14b & 14c Compose E2E flows (a)-(h) passed.");
   } finally {
     await browser.close();

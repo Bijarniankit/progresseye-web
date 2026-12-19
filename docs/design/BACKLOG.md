@@ -178,16 +178,23 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 - **Context**: In `scripts/test-auth-flow-integration.mjs`, flow `b` (login TOTP challenge) and flow `g` (in-shell 2FA enrollment + sidebar gate) share a module-level `lastTotpStep` counter, which caused consecutive TOTP window collisions during Phase 14b stabilization.
 - **Task**: Make each compose flow track its own TOTP state independently (separate seeded user or isolated per-flow step counter) so flow ordering cannot cause replay collisions.
 
-### 23. Scheduled Gate (Post-14c): Upgrade `next` From `16.4.2` to `16.4.5` in a Dedicated Dependency PR
-- **Context**: Running `pnpm build` on `next@16.4.2` emits `Error [SecurityFatalError]` referencing `https://registry.npmjs.org/-/npm/v1/security/advisories/bulk`. `pnpm audit --prod --json` reports seven moderate advisories affecting `>=16.0.0 <=16.4.4` and patched in `>=16.4.5`:
-  - `GHSA-mfr8-8qww-v76h` (`https://github.com/advisories/GHSA-mfr8-8qww-v76h`) — `'use cache'` / `unstable_cache()` root params disclosure
-  - `GHSA-vc7v-qv4w-wrv8` (`https://github.com/advisories/GHSA-vc7v-qv4w-wrv8`) — nested `'use cache'` delayed inner stream metadata leak
-  - `GHSA-7qx7-33qx-rqx2` (`https://github.com/advisories/GHSA-7qx7-33qx-rqx2`) — SVG rejection bypass in `next/image` optimization
-  - `GHSA-f3mh-rxg3-f5g2` (`https://github.com/advisories/GHSA-f3mh-rxg3-f5g2`) — `HttpOnly` cookie exposure via `x-middleware-set-cookie` on Edge runtime routes (fixed in upstream commit `809be725`; neither `src/proxy.ts` Node runtime nor `/api/:path*` rewrite is exposed)
-  - `GHSA-pc58-hwjq-p385` (`https://github.com/advisories/GHSA-pc58-hwjq-p385`) — cross-client response injection/disclosure on self-hosted App Router `route.ts` forwarding `fetch()` responses with stale compressed framing headers (fixed in upstream commit `2842833b`; `progresseye-web` has zero `route.ts` handlers and `/api/:path*` uses Next's HTTP proxy rewrite)
-  - `GHSA-rhh4-g77r-r9qj` (`https://github.com/advisories/GHSA-rhh4-g77r-r9qj`) — cross-user cache disclosure/poisoning in `'use cache'`
-  - `GHSA-vvgp-ww4w-46vf` (`https://github.com/advisories/GHSA-vvgp-ww4w-46vf`) — cache poisoning of shared fallback shells in Cache Components
-- **Scheduled Gate**: Immediately after Phase 14c merges, open a dedicated dependency PR pinning `next` to exact `16.4.5` (no `--agent` flag, no worktree tooling) with full unit, axe, e2e, visual, and twice-green compose integration evidence, plus `pnpm audit --prod` output before and after.
+### 23. Done (Post-14c Dependency Gate): Upgraded `next` and `@next/bundle-analyzer` to Exact `16.4.5`
+- **Status**: Resolved in Next.js `16.4.5` dependency PR (`chore/next-16.4.5-upgrade`).
+- **Context**: Running `pnpm build` on `next@16.4.2` emitted `Error [SecurityFatalError]` referencing `https://registry.npmjs.org/-/npm/v1/security/advisories/bulk`, and `pnpm audit --prod --json` reported seven moderate advisories affecting `>=16.0.0 <=16.4.4` (`GHSA-mfr8-8qww-v76h`, `GHSA-vc7v-qv4w-wrv8`, `GHSA-7qx7-33qx-rqx2`, `GHSA-f3mh-rxg3-f5g2`, `GHSA-pc58-hwjq-p385`, `GHSA-rhh4-g77r-r9qj`, `GHSA-vvgp-ww4w-46vf`).
+- **Outcome**: Pinned exact `next@16.4.5` and `@next/bundle-analyzer@16.4.5` (no carets), eliminating all 7 `next` advisories from `pnpm audit --prod`; added `proxy.ts` `x-tenant-slug` stripping E2E assertions and `/roles?role=<id>` unauthenticated redirect test; verified zero Report-Only CSP violations across Compose flows `(a)-(h)`.
+
+### 24. Residual `pnpm audit --prod` Moderate Advisory: `semver` (`GHSA-rfgr-cjwv-66j6`) via `next > sharp > semver`
+- **Context**: After upgrading `next` and `@next/bundle-analyzer` to `16.4.5`, `pnpm audit --prod` reports 1 remaining moderate advisory (`GHSA-rfgr-cjwv-66j6`, `semver >=7.0.0 <7.8.6`, ReDoS in range parsing) pulled transitively via `next@16.4.5 > sharp@0.35.5 > semver@7.8.5`.
+- **Current Impact**: Build/tooling and optional `next/image` runtime sharp loader only; this app has zero `next/image` usages (`dangerouslyAllowSVG` unused) and does not pass untrusted user input to `semver`. Temporarily accepted on `16.4.5`.
+- **Target**: Re-evaluate on the next Next.js / `sharp` bump when Next's optional `sharp` chain resolves `semver >=7.8.6`.
+
+### 25. Compose Integration (`scripts/test-auth-flow-integration.mjs`): Pin Flow `(h)` Selectors by User Name
+- **Context**: Flow `(h)` currently targets invited/deactivated rows in the Users table via `.last()` rather than pinning by specific user name/email locator.
+- **Target**: Phase 14d or test-cleanup pass — locate user rows by the unique user name or email created in that flow so table ordering cannot silently match another row.
+
+### 26. Unauthenticated Protected-Route Redirect Leaves Query Params in Browser History (`assign` vs `replace`)
+- **Context**: When an unauthenticated visitor hits `/roles?role=<id>`, `AuthProvider` `clearAuth({ redirectToLogin: true })` (`src/lib/auth/auth-context.tsx`) navigates via `window.location.assign("/login")`, landing on `/login` with empty search params while leaving `/roles?role=<id>` as the previous `history.back()` entry.
+- **Target**: Phase 14d — evaluate changing the auth-loss redirect in `src/lib/auth/auth-context.tsx` from `window.location.assign` to `window.location.replace` so query IDs (`?role=<id>`) do not persist in browser Back history either.
 
 
 

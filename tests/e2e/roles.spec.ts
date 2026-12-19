@@ -168,4 +168,31 @@ test.describe("Phase 14c /roles Layout, Hygiene & URL State", () => {
     await page.waitForTimeout(200);
     expect(page.url()).not.toContain("secret");
   });
+
+  test("unauthenticated /roles?role=<id> redirects to /login without the role id in the visible URL", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/auth/refresh", async (route) =>
+      route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        body: JSON.stringify({
+          type: "https://httpstatuses.com/401",
+          title: "Unauthorized",
+          status: 401,
+          detail: "Unauthorized",
+          code: "UNAUTHORIZED",
+        }),
+      }),
+    );
+
+    await page.goto("/roles?role=99999999-9999-4999-8999-999999999999", {
+      waitUntil: "domcontentloaded",
+    });
+    await page.waitForURL((url) => url.pathname === "/login");
+    const finalUrl = new URL(page.url());
+    expect(finalUrl.pathname).toBe("/login");
+    expect(finalUrl.search).toBe("");
+    expect(page.url()).not.toContain("99999999-9999-4999-8999-999999999999");
+  });
 });
