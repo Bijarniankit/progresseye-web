@@ -181,14 +181,15 @@ async function flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId
     await page.getByRole("button", { name: "Continue" }).click();
     await page.waitForURL("**/login", { timeout: 15000 });
 
-    return { principalEmail, principalPassword, totpSecret, recoveryCodes };
+    return { principalEmail, principalPassword, totpSecret, recoveryCodes, nextTotp: totp };
   } finally {
     await context.close();
   }
 }
 
 async function flowB_LoginWithTotpAndRecovery(browser, principalCtx) {
-  const { schoolSlug, principalEmail, principalPassword, totpSecret, recoveryCodes } = principalCtx;
+  const { schoolSlug, principalEmail, principalPassword, totpSecret, recoveryCodes, nextTotp } =
+    principalCtx;
   const context = await browser.newContext();
   const page = await context.newPage();
 
@@ -201,8 +202,7 @@ async function flowB_LoginWithTotpAndRecovery(browser, principalCtx) {
     await page.getByRole("button", { name: "Sign In" }).click();
 
     await page.waitForURL("**/2fa/verify", { timeout: 15000 });
-    const totp = createTotpSequencer();
-    const { code: totpCode } = await totp(totpSecret);
+    const { code: totpCode } = await nextTotp(totpSecret);
     await page.getByLabel("Authentication code").fill(totpCode);
     await page.getByRole("button", { name: "Verify code" }).click();
     await page.waitForURL("**/login", { timeout: 15000 });
@@ -496,28 +496,67 @@ async function flowF_TwoTabRefreshLogoutAndNegativeControl(
   }
 }
 
-async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
-  browser,
-  {
-    schoolSlug,
-    principalEmail,
-    principalPassword,
-    principalTotpSecret,
-    principalToken,
-    teacherRoleId,
-    accountantRoleId,
-  },
-) {
+async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(browser, { platformToken }) {
+  // Provision an isolated tenant school for flow (g) so its 2FA principal, secrets, and admin count
+  // are 100% independent of flows (a), (b), and (h) (BACKLOG 22).
+  const gateSchoolSlug = `gate-school-${Date.now().toString().slice(-6)}`;
+  const gateSchoolRes = await apiJson("/platform/schools", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${platformToken}` },
+    body: JSON.stringify({
+      name: "Compose Gate School",
+      slug: gateSchoolSlug,
+      planSlug: "starter",
+    }),
+  });
+  const gateSchoolId = gateSchoolRes.id;
+
+  const gatePrincipalEmail = `gate.principal.${Date.now()}@compose.edu`;
+  const gatePrincipalPassword = "GatePrincipalPass123!";
+  await apiJson(`/platform/schools/${gateSchoolId}/invites`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${platformToken}` },
+    body: JSON.stringify({
+      email: gatePrincipalEmail,
+      firstName: "Gaurav",
+      lastName: "Principal",
+    }),
+  });
+  const gateInviteToken = await readLatestTokenFromMailpit(gatePrincipalEmail);
+  const gateJoin = await apiJson("/auth/invites/join", {
+    method: "POST",
+    body: JSON.stringify({ token: gateInviteToken, password: gatePrincipalPassword }),
+  });
+  const gateSetup = await apiJson("/auth/2fa/setup", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${gateJoin.temporaryToken}` },
+    body: JSON.stringify({}),
+  });
+  const gatePrincipalTotp = createTotpSequencer();
+  const { code: gateEnableCode } = await gatePrincipalTotp(gateSetup.secret);
+  const gateEnable = await apiJson("/auth/2fa/enable", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${gateSetup.temporaryToken ?? gateJoin.temporaryToken}` },
+    body: JSON.stringify({ code: gateEnableCode }),
+  });
+  const gatePrincipalToken = gateEnable.accessToken;
+  const gateRoles = await apiJson("/identity/roles", {
+    headers: { Authorization: `Bearer ${gatePrincipalToken}` },
+  });
+  const gateTeacherRole = gateRoles.find((r) => r.slug === "teacher");
+  const gateAccountantRole = gateRoles.find((r) => r.slug === "accountant");
+  assert(gateTeacherRole && gateAccountantRole, "gate teacher and accountant roles must exist");
+
   const teacherEmail = `gate.teacher.${Date.now()}@compose.edu`;
   const teacherPassword = "GateTeacherPass123!";
   await apiJson("/identity/invites", {
     method: "POST",
-    headers: { Authorization: `Bearer ${principalToken}` },
+    headers: { Authorization: `Bearer ${gatePrincipalToken}` },
     body: JSON.stringify({
       email: teacherEmail,
       firstName: "Gita",
       lastName: "Teacher",
-      roleId: teacherRoleId,
+      roleId: gateTeacherRole.id,
     }),
   });
   const inviteToken = await readLatestTokenFromMailpit(teacherEmail);
@@ -528,19 +567,18 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
   const teacherUserId = joinRes.user?.id;
   assert(teacherUserId, "Joined teacher user.id is required");
 
-  // 1. Principal signs in and sees Roles & user access capability + Security Settings
+  // 1. Isolated flow-g Principal signs in and sees Roles & user access capability + Security Settings
   const principalContext = await browser.newContext();
   const principalPage = await principalContext.newPage();
   try {
     await principalPage.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
-    await principalPage.getByLabel("School Identifier").fill(schoolSlug);
-    await principalPage.getByLabel("Email").fill(principalEmail);
-    await principalPage.getByLabel("Password").fill(principalPassword);
+    await principalPage.getByLabel("School Identifier").fill(gateSchoolSlug);
+    await principalPage.getByLabel("Email").fill(gatePrincipalEmail);
+    await principalPage.getByLabel("Password").fill(gatePrincipalPassword);
     await principalPage.getByRole("button", { name: "Sign In" }).click();
 
     await principalPage.waitForURL("**/2fa/verify", { timeout: 15000 });
-    const principalTotp = createTotpSequencer();
-    const { code: principalTotpCode } = await principalTotp(principalTotpSecret);
+    const { code: principalTotpCode } = await gatePrincipalTotp(gateSetup.secret);
     await principalPage.getByLabel("Authentication code").fill(principalTotpCode);
     await principalPage.getByRole("button", { name: "Verify code" }).click();
     await principalPage.waitForURL("**/login", { timeout: 15000 });
@@ -560,7 +598,7 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
   const teacherPage = await teacherContext.newPage();
   try {
     await teacherPage.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
-    await teacherPage.getByLabel("School Identifier").fill(schoolSlug);
+    await teacherPage.getByLabel("School Identifier").fill(gateSchoolSlug);
     await teacherPage.getByLabel("Email").fill(teacherEmail);
     await teacherPage.getByLabel("Password").fill(teacherPassword);
     await teacherPage.getByRole("button", { name: "Sign In" }).click();
@@ -572,8 +610,8 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     // 3. Principal assigns accountant role (requires 2FA) while teacher has an active session
     await apiJson("/identity/roles/assign", {
       method: "POST",
-      headers: { Authorization: `Bearer ${principalToken}` },
-      body: JSON.stringify({ userId: teacherUserId, roleId: accountantRoleId }),
+      headers: { Authorization: `Bearer ${gatePrincipalToken}` },
+      body: JSON.stringify({ userId: teacherUserId, roleId: gateAccountantRole.id }),
     });
 
     // Reload teacher shell -> PoliciesGuard returns 403 TWO_FACTOR_REQUIRED -> enrollment gate appears
@@ -623,6 +661,7 @@ async function flowH_RoleDesignerLifecycle(
     principalEmail,
     principalPassword,
     principalTotpSecret,
+    principalNextTotp,
     principalToken,
     teacherRoleId,
   },
@@ -698,8 +737,7 @@ async function flowH_RoleDesignerLifecycle(
     await principalPage.getByLabel("Password").fill(principalPassword);
     await principalPage.getByRole("button", { name: "Sign In" }).click();
     await principalPage.waitForURL("**/2fa/verify", { timeout: 15000 });
-    const principalTotp = createTotpSequencer();
-    const { code: pCode } = await principalTotp(principalTotpSecret);
+    const { code: pCode } = await principalNextTotp(principalTotpSecret);
     await principalPage.getByLabel("Authentication code").fill(pCode);
     await principalPage.getByRole("button", { name: "Verify code" }).click();
     await principalPage.waitForURL("**/login", { timeout: 15000 });
@@ -848,7 +886,13 @@ async function flowH_RoleDesignerLifecycle(
     await principalPage.getByText("Role unassigned.").waitFor({ timeout: 15000 });
 
     // Deactivate Rohan Staff via confirm dialog -> Inactive badge appears
-    await principalPage.getByRole("button", { name: "Deactivate" }).last().click();
+    await principalPage
+      .locator("section", { hasText: "School user directory" })
+      .locator("div")
+      .filter({ hasText: staffEmail })
+      .getByRole("button", { name: "Deactivate" })
+      .last()
+      .click();
     await principalPage.getByText("Deactivate user account?").waitFor({ timeout: 15000 });
     await principalPage.getByRole("dialog").getByRole("button", { name: "Deactivate" }).click();
     await principalPage.getByText("User deactivated.").waitFor({ timeout: 15000 });
@@ -1018,18 +1062,9 @@ async function main() {
       }),
     );
 
-    const accountantRole = roles.find((r) => r.slug === "accountant");
-    assert(accountantRole, "accountant role must exist");
-
     await runFlow("g: role permissions, 2FA enrollment gate, and logout-everywhere broadcast", () =>
       flowG_RolePermissionsAndTwoFactorEnrollmentGate(browser, {
-        schoolSlug,
-        principalEmail: principalCtx.principalEmail,
-        principalPassword: principalCtx.principalPassword,
-        principalTotpSecret: principalCtx.totpSecret,
-        principalToken,
-        teacherRoleId: teacherRole.id,
-        accountantRoleId: accountantRole.id,
+        platformToken,
       }),
     );
 
@@ -1041,6 +1076,7 @@ async function main() {
           principalEmail: principalCtx.principalEmail,
           principalPassword: principalCtx.principalPassword,
           principalTotpSecret: principalCtx.totpSecret,
+          principalNextTotp: principalCtx.nextTotp,
           principalToken,
           teacherRoleId: teacherRole.id,
         }),
