@@ -8,6 +8,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import * as React from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/lib/auth/auth-context";
+import { PlatformAuthProvider } from "@/lib/platform/platform-auth-context";
 
 // Only pass namespaces used by client components (nav, footer, auth, app)
 const clientMessages = {
@@ -45,7 +46,9 @@ export function RootProvider({
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
         <NextIntlClientProvider locale={locale} messages={messages} timeZone="Asia/Kolkata">
           <NuqsAdapter>
-            <AuthProvider>{children}</AuthProvider>
+            <AuthProvider>
+              <PlatformAuthProvider>{children}</PlatformAuthProvider>
+            </AuthProvider>
           </NuqsAdapter>
           <Toaster />
         </NextIntlClientProvider>

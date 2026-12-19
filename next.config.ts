@@ -113,6 +113,22 @@ const baseConfig: NextConfig = {
         source: "/settings/:path*",
         headers: [{ key: "Cache-Control", value: "no-store" }],
       },
+      {
+        source: "/platform",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
+      {
+        source: "/platform/:path*",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
+      {
+        source: "/platform/first-login",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
+      {
+        source: "/platform/2fa",
+        headers: [{ key: "Referrer-Policy", value: "no-referrer" }],
+      },
     ];
   },
   async redirects() {

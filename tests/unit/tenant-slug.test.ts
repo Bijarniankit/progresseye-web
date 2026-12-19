@@ -85,6 +85,21 @@ describe("tenant-slug & proxy.ts", () => {
     expect(res.headers.get("x-middleware-request-x-tenant-slug")).toBe("greenwood");
   });
 
+  it("proxy.ts strips spoofed x-tenant-slug and never resolves host/cookie slug on /platform/* routes", () => {
+    for (const pathname of ["/platform", "/platform/login", "/platform/schools"]) {
+      const req = new NextRequest(`http://greenwood.progresseye.com${pathname}`, {
+        headers: {
+          host: "greenwood.progresseye.com",
+          [TENANT_SLUG_HEADER]: "spoofed-tenant",
+          cookie: `${TENANT_SLUG_COOKIE}=oakridge`,
+        },
+      });
+      const res = proxy(req);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("x-middleware-request-x-tenant-slug")).toBeNull();
+    }
+  });
+
   it("proxy matcher excludes /api/*, _next/*, and static assets", () => {
     const pattern = new RegExp(`^${proxyConfig.matcher[0]}$`);
     expect(pattern.test("/login")).toBe(true);
