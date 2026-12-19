@@ -623,6 +623,7 @@
         "featuresHeading": "[HI STUB] School features",
         "featureEnabled": "[HI STUB] Enabled",
         "featureDisabled": "[HI STUB] Disabled",
+        "featureSaving": "[HI STUB] Saving...",
         "featureToggleAction": "[HI STUB] {feature} for {school}",
         "featureKeys": {
           "biometric_attendance": "[HI STUB] Biometric Attendance",

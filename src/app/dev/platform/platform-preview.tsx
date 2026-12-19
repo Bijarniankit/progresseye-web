@@ -7,22 +7,36 @@ import { PlatformLoginForm } from "@/components/platform/platform-login-form";
 import { PlatformSchoolsWorkspace } from "@/components/platform/platform-schools-workspace";
 import { PlatformShell } from "@/components/platform/platform-shell";
 import { PlatformTwoFactorForm } from "@/components/platform/platform-two-factor-form";
+import { ApiProblemError } from "@/lib/api/client";
 import {
+  ErrorCode,
   type Platform2FaVerifyResponseDtoUser,
   type PlatformSchoolListResponseDtoItemsItem,
   PlatformSchoolListResponseDtoItemsItemFeaturesItemFeatureKey,
 } from "@/lib/api/generated/model";
+import {
+  computeEffectiveExpiryMs,
+  DEFAULT_PLATFORM_EXPIRED_NOTICE,
+  PlatformAuthProvider,
+} from "@/lib/platform/platform-auth-context";
+import { mapPlatformApiError } from "@/lib/platform/platform-error-helpers";
 
-type PreviewState =
+export type PlatformPreviewState =
   | "login"
   | "login_expired"
+  | "login_429"
   | "first_login"
   | "twofa_challenge"
+  | "twofa_near_expiry"
+  | "twofa_expired"
   | "twofa_setup"
   | "recovery_codes"
   | "schools"
   | "provision"
   | "feature_confirm"
+  | "toggle_saving"
+  | "toggle_failed"
+  | "school_not_found"
   | "invite_principal"
   | "invite_confirm"
   | "reseed_confirm"
@@ -47,7 +61,7 @@ const PREVIEW_SCHOOLS: readonly PlatformSchoolListResponseDtoItemsItem[] = [
       {
         featureKey:
           PlatformSchoolListResponseDtoItemsItemFeaturesItemFeatureKey.biometric_attendance,
-        isEnabled: true,
+        isEnabled: false,
       },
       {
         featureKey: PlatformSchoolListResponseDtoItemsItemFeaturesItemFeatureKey.online_payments,
@@ -109,17 +123,23 @@ const PREVIEW_RECOVERY_CODES = [
   "PE1F-9E3B",
 ];
 
-function isPreviewState(raw: string | null): raw is PreviewState {
+function isPreviewState(raw: string | null): raw is PlatformPreviewState {
   return (
     raw === "login" ||
     raw === "login_expired" ||
+    raw === "login_429" ||
     raw === "first_login" ||
     raw === "twofa_challenge" ||
+    raw === "twofa_near_expiry" ||
+    raw === "twofa_expired" ||
     raw === "twofa_setup" ||
     raw === "recovery_codes" ||
     raw === "schools" ||
     raw === "provision" ||
     raw === "feature_confirm" ||
+    raw === "toggle_saving" ||
+    raw === "toggle_failed" ||
+    raw === "school_not_found" ||
     raw === "invite_principal" ||
     raw === "invite_confirm" ||
     raw === "reseed_confirm" ||
@@ -130,57 +150,90 @@ function isPreviewState(raw: string | null): raw is PreviewState {
 export function PlatformPreview() {
   const searchParams = useSearchParams();
   const rawState = searchParams.get("state");
-  const state: PreviewState = isPreviewState(rawState) ? rawState : "schools";
+  const state: PlatformPreviewState = isPreviewState(rawState) ? rawState : "schools";
   const [search, setSearch] = React.useState("");
 
-  if (state === "login" || state === "login_expired") {
+  if (state === "login" || state === "login_expired" || state === "login_429") {
     return (
-      <PlatformShell>
-        <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center py-6">
-          <PlatformLoginForm
-            disableNavigation
-            previewNotice={
-              state === "login_expired"
-                ? "Your verification window or platform session expired. Sign in again to continue."
-                : null
-            }
-          />
-        </div>
-      </PlatformShell>
+      <PlatformAuthProvider
+        key={state}
+        initialState={{
+          authNotice: state === "login_expired" ? DEFAULT_PLATFORM_EXPIRED_NOTICE : null,
+        }}
+      >
+        <PlatformShell>
+          <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center py-6">
+            <PlatformLoginForm initialRateLimitSeconds={state === "login_429" ? 45 : undefined} />
+          </div>
+        </PlatformShell>
+      </PlatformAuthProvider>
     );
   }
 
   if (state === "first_login") {
     return (
-      <PlatformShell>
-        <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center py-6">
-          <PlatformFirstLoginForm previewMode />
-        </div>
-      </PlatformShell>
+      <PlatformAuthProvider
+        key={state}
+        initialState={{
+          status: "pwd_change_pending",
+          pendingState: {
+            kind: "platform_pwd_change_pending",
+            temporaryToken: "preview-pending-pwd-token",
+            expiresIn: 900,
+            expiresAtMs: computeEffectiveExpiryMs(900),
+          },
+        }}
+      >
+        <PlatformShell>
+          <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center py-6">
+            <PlatformFirstLoginForm disableAutoRedirect />
+          </div>
+        </PlatformShell>
+      </PlatformAuthProvider>
     );
   }
 
-  if (state === "twofa_challenge" || state === "twofa_setup" || state === "recovery_codes") {
-    const mode =
-      state === "twofa_challenge" ? "challenge" : state === "twofa_setup" ? "setup" : "recovery";
+  if (
+    state === "twofa_challenge" ||
+    state === "twofa_near_expiry" ||
+    state === "twofa_expired" ||
+    state === "twofa_setup" ||
+    state === "recovery_codes"
+  ) {
+    const isSetup = state === "twofa_setup" || state === "recovery_codes";
+    const expiresInSeconds =
+      state === "twofa_near_expiry" ? 35 : state === "twofa_expired" ? 10 : 300;
     return (
-      <PlatformShell>
-        <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center py-6">
-          <PlatformTwoFactorForm
-            previewMode={mode}
-            previewSetupData={
-              mode === "setup"
-                ? {
-                    secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
-                    uri: "otpauth://totp/ProgressEye%20Platform:ops.admin@progresseye.internal?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=ProgressEye%20Platform",
-                  }
-                : undefined
-            }
-            previewRecoveryCodes={mode === "recovery" ? PREVIEW_RECOVERY_CODES : undefined}
-            previewSecondsRemaining={275}
-          />
-        </div>
-      </PlatformShell>
+      <PlatformAuthProvider
+        key={state}
+        initialState={{
+          status: isSetup ? "2fa_setup_pending" : "2fa_pending",
+          pendingState: {
+            kind: isSetup ? "platform_2fa_setup_pending" : "platform_2fa_pending",
+            temporaryToken: "preview-pending-2fa-token",
+            expiresIn: expiresInSeconds,
+            expiresAtMs: computeEffectiveExpiryMs(expiresInSeconds),
+          },
+        }}
+      >
+        <PlatformShell>
+          <div className="flex min-h-[calc(100vh-8rem)] items-center justify-center py-6">
+            <PlatformTwoFactorForm
+              disableAutoRedirect
+              initialExpired={state === "twofa_expired"}
+              initialSetupData={
+                state === "twofa_setup"
+                  ? {
+                      secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+                      uri: "otpauth://totp/ProgressEye%20Platform:ops.admin@progresseye.internal?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=ProgressEye%20Platform",
+                    }
+                  : null
+              }
+              initialRecoveryCodes={state === "recovery_codes" ? PREVIEW_RECOVERY_CODES : null}
+            />
+          </div>
+        </PlatformShell>
+      </PlatformAuthProvider>
     );
   }
 
@@ -197,53 +250,76 @@ export function PlatformPreview() {
               ? "reseed_confirm"
               : null;
 
+  const previewActionError =
+    state === "toggle_failed"
+      ? mapPlatformApiError(new ApiProblemError(409, { code: ErrorCode.CONFLICT }))
+      : state === "school_not_found"
+        ? mapPlatformApiError(new ApiProblemError(404, { code: ErrorCode.NOT_FOUND }))
+        : null;
+
   return (
-    <PlatformShell user={PREVIEW_USER} sessionSecondsRemaining={840} onSignOut={() => {}}>
-      <PlatformSchoolsWorkspace
-        schools={PREVIEW_SCHOOLS}
-        total={PREVIEW_SCHOOLS.length}
-        page={1}
-        limit={20}
-        search={search}
-        accessDenied={state === "access_denied"}
-        provisionDraft={
-          state === "provision"
-            ? { name: "Sunrise Valley School", slug: "sunrise-valley", planSlug: "starter" }
-            : null
-        }
-        initialPreviewModal={modal}
-        initialInviteConfirmation={
-          state === "invite_confirm"
-            ? {
-                email: "hidden@example.com",
-                message: "If eligible, an invitation has been dispatched.",
-                expiresAt: "2026-12-26T12:00:00.000Z",
-              }
-            : null
-        }
-        onSearchChange={setSearch}
-        onPageChange={() => {}}
-        onProvisionSchool={async () => {}}
-        onToggleFeature={async (_schoolId, featureKey, isEnabled) => ({
-          id: "toggle-preview",
-          schoolId: "11111111-1111-4111-8111-111111111001",
-          featureKey,
-          isEnabled,
-          config: null,
-          updatedAt: "2026-12-19T12:00:00.000Z",
-        })}
-        onInvitePrincipal={async () => ({
-          email: "hidden@example.com",
-          message: "If eligible, an invitation has been dispatched.",
-          expiresAt: "2026-12-26T12:00:00.000Z",
-        })}
-        onReseedRoles={async (schoolId) => ({
-          success: true,
-          schoolId,
-          reseededRoles: 12,
-        })}
-        onRefetchSchools={async () => {}}
-      />
-    </PlatformShell>
+    <PlatformAuthProvider
+      key={state}
+      initialState={{
+        status: "authenticated",
+        user: PREVIEW_USER,
+        accessExpiresAtMs: computeEffectiveExpiryMs(900),
+      }}
+    >
+      <PlatformShell user={PREVIEW_USER} sessionSecondsRemaining={840} onSignOut={() => {}}>
+        <PlatformSchoolsWorkspace
+          key={state}
+          schools={PREVIEW_SCHOOLS}
+          total={PREVIEW_SCHOOLS.length}
+          page={1}
+          limit={20}
+          search={search}
+          accessDenied={state === "access_denied"}
+          actionError={previewActionError}
+          initialTogglingKey={
+            state === "toggle_saving"
+              ? `${PREVIEW_SCHOOLS[0].id}:${PlatformSchoolListResponseDtoItemsItemFeaturesItemFeatureKey.biometric_attendance}`
+              : null
+          }
+          provisionDraft={
+            state === "provision"
+              ? { name: "Sunrise Valley School", slug: "sunrise-valley", planSlug: "starter" }
+              : null
+          }
+          initialPreviewModal={modal}
+          initialInviteConfirmation={
+            state === "invite_confirm"
+              ? {
+                  email: "hidden@example.com",
+                  message: "If eligible, an invitation has been dispatched.",
+                  expiresAt: "2026-12-26T12:00:00.000Z",
+                }
+              : null
+          }
+          onSearchChange={setSearch}
+          onPageChange={() => {}}
+          onProvisionSchool={async () => {}}
+          onToggleFeature={async (_schoolId, featureKey, isEnabled) => ({
+            id: "toggle-preview",
+            schoolId: PREVIEW_SCHOOLS[0].id,
+            featureKey,
+            isEnabled,
+            config: null,
+            updatedAt: "2026-12-19T12:00:00.000Z",
+          })}
+          onInvitePrincipal={async () => ({
+            email: "hidden@example.com",
+            message: "If eligible, an invitation has been dispatched.",
+            expiresAt: "2026-12-26T12:00:00.000Z",
+          })}
+          onReseedRoles={async (schoolId) => ({
+            success: true,
+            schoolId,
+            reseededRoles: 12,
+          })}
+          onRefetchSchools={async () => {}}
+        />
+      </PlatformShell>
+    </PlatformAuthProvider>
   );
 }

@@ -134,13 +134,40 @@ const PlatformAuthContext = React.createContext<PlatformAuthContextValue | null>
 export const DEFAULT_PLATFORM_EXPIRED_NOTICE =
   "Your platform administrator session expired. Sign in again to continue.";
 
-export function PlatformAuthProvider({ children }: { children: React.ReactNode }) {
-  const [status, setStatus] = React.useState<PlatformAuthStatus>("unauthenticated");
-  const [user, setUser] = React.useState<Platform2FaVerifyResponseDtoUser | null>(null);
-  const [pendingState, setPendingState] = React.useState<PlatformPendingState | null>(null);
-  const [accessExpiresAtMs, setAccessExpiresAtMs] = React.useState<number | null>(null);
-  const [authNotice, setAuthNotice] = React.useState<string | null>(null);
-  const [provisionDraft, setProvisionDraft] = React.useState<PlatformProvisionDraft | null>(null);
+export interface PlatformAuthInitialState {
+  status?: PlatformAuthStatus;
+  user?: Platform2FaVerifyResponseDtoUser | null;
+  pendingState?: PlatformPendingState | null;
+  accessExpiresAtMs?: number | null;
+  authNotice?: string | null;
+  provisionDraft?: PlatformProvisionDraft | null;
+}
+
+export function PlatformAuthProvider({
+  children,
+  initialState,
+}: {
+  children: React.ReactNode;
+  initialState?: PlatformAuthInitialState;
+}) {
+  const [status, setStatus] = React.useState<PlatformAuthStatus>(
+    initialState?.status ?? "unauthenticated",
+  );
+  const [user, setUser] = React.useState<Platform2FaVerifyResponseDtoUser | null>(
+    initialState?.user ?? null,
+  );
+  const [pendingState, setPendingState] = React.useState<PlatformPendingState | null>(
+    initialState?.pendingState ?? null,
+  );
+  const [accessExpiresAtMs, setAccessExpiresAtMs] = React.useState<number | null>(
+    initialState?.accessExpiresAtMs ?? null,
+  );
+  const [authNotice, setAuthNotice] = React.useState<string | null>(
+    initialState?.authNotice ?? null,
+  );
+  const [provisionDraft, setProvisionDraft] = React.useState<PlatformProvisionDraft | null>(
+    initialState?.provisionDraft ?? null,
+  );
 
   const expirePlatformSession = React.useCallback((notice?: string) => {
     setInMemoryPlatformToken(null);

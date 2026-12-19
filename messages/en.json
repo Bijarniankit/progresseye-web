@@ -623,6 +623,7 @@
         "featuresHeading": "School features",
         "featureEnabled": "Enabled",
         "featureDisabled": "Disabled",
+        "featureSaving": "Saving...",
         "featureToggleAction": "{feature} for {school}",
         "featureKeys": {
           "biometric_attendance": "Biometric Attendance",

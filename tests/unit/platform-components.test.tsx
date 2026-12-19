@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlatformFirstLoginForm } from "@/components/platform/platform-first-login-form";
+import { PlatformLoginForm } from "@/components/platform/platform-login-form";
 import { PlatformRecoveryCodesPanel } from "@/components/platform/platform-recovery-codes-panel";
 import {
   CANONICAL_PLATFORM_FEATURE_KEYS,
@@ -460,5 +461,153 @@ describe("PlatformSchoolsWorkspace", () => {
         "Your account remains signed in, but lacks permission for this platform operation.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("renders login 429 cooldown, 2FA near-expiry and expired states, saving toggle, and 404 stale school not-found", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <PlatformAuthProvider
+          initialState={{
+            status: "2fa_pending",
+            pendingState: {
+              kind: "platform_2fa_pending",
+              temporaryToken: "tok",
+              expiresIn: 35,
+              expiresAtMs: Date.now() + 25_000,
+            },
+          }}
+        >
+          <PlatformLoginForm initialRateLimitSeconds={42} />
+          <PlatformTwoFactorForm disableAutoRedirect />
+          <PlatformTwoFactorForm disableAutoRedirect initialExpired />
+          <PlatformSchoolsWorkspace
+            schools={[SAMPLE_SCHOOL]}
+            total={1}
+            page={1}
+            limit={20}
+            search=""
+            initialTogglingKey={`${SAMPLE_SCHOOL.id}:biometric_attendance`}
+            actionError={mapPlatformApiError(
+              new ApiProblemError(404, { code: ErrorCode.NOT_FOUND }),
+            )}
+            onSearchChange={vi.fn()}
+            onPageChange={vi.fn()}
+            onProvisionSchool={vi.fn()}
+            onToggleFeature={vi.fn()}
+            onInvitePrincipal={vi.fn()}
+            onReseedRoles={vi.fn()}
+            onRefetchSchools={vi.fn()}
+          />
+        </PlatformAuthProvider>
+      </NextIntlClientProvider>,
+    );
+
+    expect(screen.getByText("Too many attempts. Try again in 42s.")).toBeInTheDocument();
+    expect(screen.getByTestId("platform-2fa-countdown")).toBeInTheDocument();
+    expect(
+      screen.getByText("Your 2FA verification window expired. Sign in again to continue."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Saving...")).toBeInTheDocument();
+    expect(
+      screen.getByText("That school is no longer available. Refresh the directory and try again."),
+    ).toBeInTheDocument();
+  });
+
+  it("preserves provision form draft in memory across same-tab session expiry and re-login, and clears on reload", () => {
+    function DraftWorkspaceHarness() {
+      const { provisionDraft, setProvisionDraft, expirePlatformSession, completePlatform2Fa } =
+        usePlatformAuth();
+      return (
+        <div>
+          <button type="button" onClick={() => expirePlatformSession("Session expired notice")}>
+            trigger-expiry
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              completePlatform2Fa({
+                accessToken: "fresh-platform-jwt",
+                expiresIn: 900,
+                tokenType: "Bearer",
+                user: {
+                  id: "ops-1",
+                  email: "ops@progresseye.internal",
+                  firstName: "Vikram",
+                  lastName: "Rao",
+                },
+              })
+            }
+          >
+            relogin-same-tab
+          </button>
+          <PlatformSchoolsWorkspace
+            schools={[SAMPLE_SCHOOL]}
+            total={1}
+            page={1}
+            limit={20}
+            search=""
+            provisionDraft={provisionDraft}
+            onProvisionDraftChange={setProvisionDraft}
+            onSearchChange={vi.fn()}
+            onPageChange={vi.fn()}
+            onProvisionSchool={vi.fn()}
+            onToggleFeature={vi.fn()}
+            onInvitePrincipal={vi.fn()}
+            onReseedRoles={vi.fn()}
+            onRefetchSchools={vi.fn()}
+          />
+        </div>
+      );
+    }
+
+    const { unmount } = render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <PlatformAuthProvider>
+          <DraftWorkspaceHarness />
+        </PlatformAuthProvider>
+      </NextIntlClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Provision school" }));
+    fireEvent.change(screen.getByLabelText("School name"), {
+      target: { value: "Greenwood Public" },
+    });
+    fireEvent.change(screen.getByLabelText("School slug"), {
+      target: { value: "greenwood-public" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "trigger-expiry" }));
+    fireEvent.click(screen.getByRole("button", { name: "relogin-same-tab" }));
+
+    expect(
+      screen.getByText(
+        "Unsaved school provisioning values were kept after session expiry so you can finish submitting.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Provision school" }));
+    expect((screen.getByLabelText("School name") as HTMLInputElement).value).toBe(
+      "Greenwood Public",
+    );
+    expect((screen.getByLabelText("School slug") as HTMLInputElement).value).toBe(
+      "greenwood-public",
+    );
+
+    // Reload mounts a fresh PlatformAuthProvider with no persistence -> empty draft
+    unmount();
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <PlatformAuthProvider>
+          <DraftWorkspaceHarness />
+        </PlatformAuthProvider>
+      </NextIntlClientProvider>,
+    );
+    expect(
+      screen.queryByText(
+        "Unsaved school provisioning values were kept after session expiry so you can finish submitting.",
+      ),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Provision school" }));
+    expect((screen.getByLabelText("School name") as HTMLInputElement).value).toBe("");
   });
 });

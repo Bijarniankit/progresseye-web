@@ -32,39 +32,35 @@ const DynamicTotpQrCode = dynamic(() => import("@/components/auth/totp-qr-code")
 });
 
 export interface PlatformTwoFactorFormProps {
-  previewMode?: "challenge" | "setup" | "recovery";
-  previewSetupData?: Platform2FaSetupResponseDto;
-  previewRecoveryCodes?: string[];
-  previewSecondsRemaining?: number;
+  initialSetupData?: Platform2FaSetupResponseDto | null;
+  initialRecoveryCodes?: string[] | null;
+  initialExpired?: boolean;
+  disableAutoRedirect?: boolean;
 }
 
 export function PlatformTwoFactorForm({
-  previewMode,
-  previewSetupData,
-  previewRecoveryCodes,
-  previewSecondsRemaining = 285,
+  initialSetupData = null,
+  initialRecoveryCodes = null,
+  initialExpired = false,
+  disableAutoRedirect = false,
 }: PlatformTwoFactorFormProps = {}) {
   const t = useTranslations("app.platform.twoFactor");
   const router = useRouter();
   const { pendingState, completePlatform2Fa, expirePlatformSession } = usePlatformAuth();
 
-  const isPreview = previewMode !== undefined;
-  const isSetupMode = isPreview
-    ? previewMode === "setup" || previewMode === "recovery"
-    : pendingState?.kind === "platform_2fa_setup_pending";
-  const isChallengeMode = isPreview
-    ? previewMode === "challenge"
-    : pendingState?.kind === "platform_2fa_pending";
+  const isSetupMode = pendingState?.kind === "platform_2fa_setup_pending";
+  const isChallengeMode = pendingState?.kind === "platform_2fa_pending";
 
   const [setupData, setSetupData] = React.useState<Platform2FaSetupResponseDto | null>(
-    previewSetupData ?? null,
+    initialSetupData,
   );
-  const [loadingSetup, setLoadingSetup] = React.useState(!isPreview && isSetupMode);
+  const [loadingSetup, setLoadingSetup] = React.useState(
+    isSetupMode && !initialSetupData && !initialRecoveryCodes && !initialExpired,
+  );
   const [code, setCode] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
-  const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(
-    previewMode === "recovery" ? (previewRecoveryCodes ?? []) : null,
-  );
+  const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(initialRecoveryCodes);
+  const [expiredState, setExpiredState] = React.useState(initialExpired);
   const [copiedSecret, setCopiedSecret] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [codeError, setCodeError] = React.useState<string | undefined>(undefined);
@@ -75,19 +71,17 @@ export function PlatformTwoFactorForm({
   const codeRef = React.useRef<HTMLInputElement>(null);
 
   const handleWindowExpired = React.useCallback(() => {
-    if (isPreview) return;
-    expirePlatformSession(t("errorExpired"));
-    router.replace("/platform/login");
-  }, [isPreview, expirePlatformSession, t, router]);
-
-  const [previewExpiresAtMs] = React.useState(() => Date.now() + previewSecondsRemaining * 1000);
+    setExpiredState(true);
+    if (!disableAutoRedirect) {
+      expirePlatformSession(t("errorExpired"));
+      router.replace("/platform/login");
+    }
+  }, [disableAutoRedirect, expirePlatformSession, t, router]);
 
   const { secondsRemaining } = useExpiryCountdown(
-    isPreview
-      ? previewExpiresAtMs
-      : pendingState && (isSetupMode || isChallengeMode)
-        ? pendingState.expiresAtMs
-        : null,
+    !expiredState && pendingState && (isSetupMode || isChallengeMode)
+      ? pendingState.expiresAtMs
+      : null,
     handleWindowExpired,
   );
 
@@ -98,14 +92,19 @@ export function PlatformTwoFactorForm({
   }, []);
 
   React.useEffect(() => {
-    if (isPreview) return;
-    if (!isSetupMode && !isChallengeMode && !recoveryCodes) {
+    if (
+      !disableAutoRedirect &&
+      !isSetupMode &&
+      !isChallengeMode &&
+      !recoveryCodes &&
+      !expiredState
+    ) {
       router.replace("/platform/login");
     }
-  }, [isPreview, isSetupMode, isChallengeMode, recoveryCodes, router]);
+  }, [disableAutoRedirect, isSetupMode, isChallengeMode, recoveryCodes, expiredState, router]);
 
   const loadSetup = React.useCallback(() => {
-    if (isPreview || !pendingState || pendingState.kind !== "platform_2fa_setup_pending") {
+    if (!pendingState || pendingState.kind !== "platform_2fa_setup_pending") {
       return;
     }
     setLoadingSetup(true);
@@ -137,36 +136,35 @@ export function PlatformTwoFactorForm({
       .finally(() => {
         setLoadingSetup(false);
       });
-  }, [isPreview, pendingState, clearCountdown, handleWindowExpired, startCountdown, t]);
+  }, [pendingState, clearCountdown, handleWindowExpired, startCountdown, t]);
 
   React.useEffect(() => {
-    if (isPreview || !isSetupMode || setupData || setupStartedRef.current) {
+    if (!isSetupMode || expiredState || setupData || recoveryCodes || setupStartedRef.current) {
       return;
     }
     setupStartedRef.current = true;
     loadSetup();
-  }, [isPreview, isSetupMode, setupData, loadSetup]);
+  }, [isSetupMode, expiredState, setupData, recoveryCodes, loadSetup]);
 
-  const activeSetupData = isPreview ? (previewSetupData ?? setupData) : setupData;
-  const activeRecoveryCodes = isPreview ? (previewRecoveryCodes ?? recoveryCodes) : recoveryCodes;
-
-  if (!isPreview && !isSetupMode && !isChallengeMode && !activeRecoveryCodes) {
+  if (!expiredState && !isSetupMode && !isChallengeMode && !recoveryCodes) {
     return null;
   }
 
-  if (activeRecoveryCodes) {
+  if (recoveryCodes) {
     return (
       <PlatformRecoveryCodesPanel
-        recoveryCodes={activeRecoveryCodes}
+        recoveryCodes={recoveryCodes}
         onAcknowledge={() => {
           const completion = completionDtoRef.current;
           setRecoveryCodes(null);
           setSetupData(null);
           setCode("");
           completionDtoRef.current = null;
-          if (!isPreview && completion) {
+          if (completion) {
             completePlatform2Fa(completion);
-            router.push("/platform/schools");
+            if (!disableAutoRedirect) {
+              router.push("/platform/schools");
+            }
           }
         }}
       />
@@ -174,13 +172,13 @@ export function PlatformTwoFactorForm({
   }
 
   const handleCopySecret = async () => {
-    if (!activeSetupData?.secret || typeof navigator === "undefined" || !navigator.clipboard) {
+    if (!setupData?.secret || typeof navigator === "undefined" || !navigator.clipboard) {
       setFormError(t("errorCopyFailed"));
       return;
     }
     try {
       setFormError(null);
-      await navigator.clipboard.writeText(activeSetupData.secret);
+      await navigator.clipboard.writeText(setupData.secret);
       setCopiedSecret(true);
     } catch {
       setFormError(t("errorCopyFailed"));
@@ -194,7 +192,6 @@ export function PlatformTwoFactorForm({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (isPreview) return;
 
     setFormError(null);
     const trimmedCode = code.trim();
@@ -280,15 +277,21 @@ export function PlatformTwoFactorForm({
     }
   };
 
+  const isNearExpiry = secondsRemaining > 0 && secondsRemaining <= 60;
+
   return (
     <div className="w-full max-w-md rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-6 shadow-sm sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex items-center rounded-full border border-[var(--color-badge-info-border)] bg-[var(--color-badge-info-bg)] px-3 py-1 text-xs font-medium text-[var(--color-badge-info-text)]">
           {isSetupMode ? t("setupBadge") : t("challengeBadge")}
         </div>
-        {secondsRemaining > 0 && (
+        {!expiredState && secondsRemaining > 0 && (
           <span
-            className="font-mono text-xs text-[var(--color-text-muted)]"
+            className={
+              isNearExpiry
+                ? "rounded-full border border-[var(--color-badge-warning-border)] bg-[var(--color-badge-warning-bg)] px-2.5 py-0.5 font-mono text-xs font-semibold text-[var(--color-badge-warning-text)]"
+                : "font-mono text-xs text-[var(--color-text-muted)]"
+            }
             data-testid="platform-2fa-countdown"
           >
             {t("windowRemaining", { time: formatRemainingCountdown(secondsRemaining) })}
@@ -303,125 +306,156 @@ export function PlatformTwoFactorForm({
         {isSetupMode ? t("setupSubtitle") : t("challengeSubtitle")}
       </p>
 
-      {(formError || retryAfterSeconds > 0) && (
-        <div
-          role="alert"
-          aria-live="assertive"
-          className="mt-4 rounded-[var(--radius-md)] border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-[var(--color-danger-text)]"
-        >
-          {retryAfterSeconds > 0 ? t("errorExpired") : formError}
-        </div>
-      )}
-
-      {isSetupMode && loadingSetup && (
-        <p className="mt-6 text-sm text-[var(--color-text-muted)]">{t("loadingSetup")}</p>
-      )}
-
-      {isSetupMode && !loadingSetup && !activeSetupData && (
-        <div className="mt-6 space-y-3">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 w-full"
-            onClick={handleRetrySetup}
+      {expiredState ? (
+        <div className="mt-6 space-y-4">
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="rounded-[var(--radius-md)] border border-[var(--color-badge-warning-border)] bg-[var(--color-badge-warning-bg)] px-4 py-3 text-sm text-[var(--color-badge-warning-text)]"
           >
-            {t("retrySetupButton")}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-11 w-full"
-            onClick={handleWindowExpired}
-          >
-            {t("backToLogin")}
-          </Button>
-        </div>
-      )}
-
-      {((isSetupMode && activeSetupData) || isChallengeMode) && (
-        <form className="mt-6 space-y-5" onSubmit={handleSubmit} noValidate>
-          {isSetupMode && activeSetupData && (
-            <div className="space-y-4">
-              <div className="flex justify-center">
-                <DynamicTotpQrCode uri={activeSetupData.uri} label={t("qrLabel")} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="platform-manual-secret">{t("manualSecretLabel")}</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="platform-manual-secret"
-                    value={activeSetupData.secret}
-                    readOnly
-                    className="font-mono text-xs"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-11 shrink-0"
-                    onClick={() => void handleCopySecret()}
-                  >
-                    {copiedSecret ? t("copiedSecret") : t("copySecret")}
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor="platform-2fa-code">
-              {isSetupMode ? t("codeLabel") : t("challengeCodeLabel")}
-            </Label>
-            <Input
-              ref={codeRef}
-              id="platform-2fa-code"
-              name="code"
-              type="text"
-              inputMode={isSetupMode ? "numeric" : "text"}
-              autoComplete="one-time-code"
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value);
-                if (codeError) setCodeError(undefined);
-              }}
-              aria-invalid={Boolean(codeError)}
-              aria-describedby={codeError ? "platform-2fa-code-error" : undefined}
-            />
-            {codeError && (
-              <p
-                id="platform-2fa-code-error"
-                className="text-xs font-medium text-[var(--color-danger-text)]"
-              >
-                {codeError}
-              </p>
-            )}
+            {t("errorExpired")}
           </div>
-
-          <Button
-            type="submit"
-            className="h-11 w-full"
-            disabled={submitting || retryAfterSeconds > 0}
-          >
-            {submitting
-              ? t("verifyingButton")
-              : isSetupMode
-                ? t("enableButton")
-                : t("verifyButton")}
-          </Button>
-
           <Button
             type="button"
-            variant="ghost"
             className="h-11 w-full"
             onClick={() => {
-              if (!isPreview) {
-                expirePlatformSession(t("errorExpired"));
+              expirePlatformSession(t("errorExpired"));
+              if (!disableAutoRedirect) {
                 router.replace("/platform/login");
               }
             }}
           >
             {t("backToLogin")}
           </Button>
-        </form>
+        </div>
+      ) : (
+        <>
+          {(formError || retryAfterSeconds > 0) && (
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="mt-4 rounded-[var(--radius-md)] border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-[var(--color-danger-text)]"
+            >
+              {retryAfterSeconds > 0 ? t("errorExpired") : formError}
+            </div>
+          )}
+
+          {isSetupMode && loadingSetup && (
+            <p className="mt-6 text-sm text-[var(--color-text-muted)]">{t("loadingSetup")}</p>
+          )}
+
+          {isSetupMode && !loadingSetup && !setupData && (
+            <div className="mt-6 space-y-3">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 w-full"
+                onClick={handleRetrySetup}
+              >
+                {t("retrySetupButton")}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-11 w-full"
+                onClick={() => {
+                  expirePlatformSession(t("errorExpired"));
+                  if (!disableAutoRedirect) {
+                    router.replace("/platform/login");
+                  }
+                }}
+              >
+                {t("backToLogin")}
+              </Button>
+            </div>
+          )}
+
+          {((isSetupMode && setupData) || isChallengeMode) && (
+            <form className="mt-6 space-y-5" onSubmit={handleSubmit} noValidate>
+              {isSetupMode && setupData && (
+                <div className="space-y-4">
+                  <div className="flex justify-center">
+                    <DynamicTotpQrCode uri={setupData.uri} label={t("qrLabel")} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="platform-manual-secret">{t("manualSecretLabel")}</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        id="platform-manual-secret"
+                        value={setupData.secret}
+                        readOnly
+                        className="font-mono text-xs"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11 shrink-0"
+                        onClick={() => void handleCopySecret()}
+                      >
+                        {copiedSecret ? t("copiedSecret") : t("copySecret")}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="platform-2fa-code">
+                  {isSetupMode ? t("codeLabel") : t("challengeCodeLabel")}
+                </Label>
+                <Input
+                  ref={codeRef}
+                  id="platform-2fa-code"
+                  name="code"
+                  type="text"
+                  inputMode={isSetupMode ? "numeric" : "text"}
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(e) => {
+                    setCode(e.target.value);
+                    if (codeError) setCodeError(undefined);
+                  }}
+                  aria-invalid={Boolean(codeError)}
+                  aria-describedby={codeError ? "platform-2fa-code-error" : undefined}
+                />
+                {codeError && (
+                  <p
+                    id="platform-2fa-code-error"
+                    className="text-xs font-medium text-[var(--color-danger-text)]"
+                  >
+                    {codeError}
+                  </p>
+                )}
+              </div>
+
+              <Button
+                type="submit"
+                className="h-11 w-full"
+                disabled={submitting || retryAfterSeconds > 0}
+              >
+                {submitting
+                  ? t("verifyingButton")
+                  : isSetupMode
+                    ? t("enableButton")
+                    : t("verifyButton")}
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-11 w-full"
+                onClick={() => {
+                  expirePlatformSession(t("errorExpired"));
+                  if (!disableAutoRedirect) {
+                    router.replace("/platform/login");
+                  }
+                }}
+              >
+                {t("backToLogin")}
+              </Button>
+            </form>
+          )}
+        </>
       )}
     </div>
   );

@@ -13,17 +13,13 @@ import { usePlatformAuth } from "@/lib/platform/platform-auth-context";
 import { mapPlatformApiError } from "@/lib/platform/platform-error-helpers";
 
 export interface PlatformLoginFormProps {
-  previewNotice?: string | null;
-  previewError?: string | null;
-  previewRateLimitSeconds?: number;
-  disableNavigation?: boolean;
+  initialError?: string | null;
+  initialRateLimitSeconds?: number;
 }
 
 export function PlatformLoginForm({
-  previewNotice,
-  previewError,
-  previewRateLimitSeconds,
-  disableNavigation = false,
+  initialError = null,
+  initialRateLimitSeconds,
 }: PlatformLoginFormProps = {}) {
   const t = useTranslations("app.platform.login");
   const router = useRouter();
@@ -32,7 +28,7 @@ export function PlatformLoginForm({
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
-  const [formError, setFormError] = React.useState<string | null>(previewError ?? null);
+  const [formError, setFormError] = React.useState<string | null>(initialError);
   const [fieldErrors, setFieldErrors] = React.useState<{ email?: string; password?: string }>({});
   const { retryAfterSeconds, startCountdown, clearCountdown } = useRateLimitCountdown();
 
@@ -40,17 +36,16 @@ export function PlatformLoginForm({
   const passwordRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
-    if (previewRateLimitSeconds && previewRateLimitSeconds > 0) {
-      startCountdown(previewRateLimitSeconds);
+    if (initialRateLimitSeconds && initialRateLimitSeconds > 0) {
+      startCountdown(initialRateLimitSeconds);
     }
-  }, [previewRateLimitSeconds, startCountdown]);
+  }, [initialRateLimitSeconds, startCountdown]);
 
-  const effectiveNotice = previewNotice !== undefined ? previewNotice : authNotice;
+  const effectiveNotice = authNotice;
   const activeError = formError;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (disableNavigation) return;
 
     setFormError(null);
     setAuthNotice(null);

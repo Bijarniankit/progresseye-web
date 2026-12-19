@@ -19,7 +19,7 @@ import {
 import { mapPlatformApiError } from "@/lib/platform/platform-error-helpers";
 
 export interface PlatformFirstLoginFormProps {
-  previewMode?: boolean;
+  disableAutoRedirect?: boolean;
 }
 
 /**
@@ -27,7 +27,9 @@ export interface PlatformFirstLoginFormProps {
  * Deliberately avoids hard-coding password length rules: relies on the shared
  * PasswordStrengthMeter and surfaces API VALIDATION_ERROR / invalidParams by code.
  */
-export function PlatformFirstLoginForm({ previewMode = false }: PlatformFirstLoginFormProps = {}) {
+export function PlatformFirstLoginForm({
+  disableAutoRedirect = false,
+}: PlatformFirstLoginFormProps = {}) {
   const t = useTranslations("app.platform.firstLogin");
   const router = useRouter();
   const { pendingState, applyPlatformLoginResponse, expirePlatformSession } = usePlatformAuth();
@@ -48,31 +50,29 @@ export function PlatformFirstLoginForm({ previewMode = false }: PlatformFirstLog
   const isPendingMatch = pendingState?.kind === "platform_pwd_change_pending";
 
   const handleWindowExpired = React.useCallback(() => {
-    if (previewMode) return;
     expirePlatformSession(t("errorExpired"));
-    router.replace("/platform/login");
-  }, [previewMode, expirePlatformSession, t, router]);
-
-  const [previewExpiresAtMs] = React.useState(() => Date.now() + 890_000);
+    if (!disableAutoRedirect) {
+      router.replace("/platform/login");
+    }
+  }, [disableAutoRedirect, expirePlatformSession, t, router]);
 
   const { secondsRemaining } = useExpiryCountdown(
-    previewMode ? previewExpiresAtMs : isPendingMatch ? pendingState.expiresAtMs : null,
+    isPendingMatch ? pendingState.expiresAtMs : null,
     handleWindowExpired,
   );
 
   React.useEffect(() => {
-    if (!previewMode && !isPendingMatch) {
+    if (!disableAutoRedirect && !isPendingMatch) {
       router.replace("/platform/login");
     }
-  }, [previewMode, isPendingMatch, router]);
+  }, [disableAutoRedirect, isPendingMatch, router]);
 
-  if (!previewMode && !isPendingMatch) {
+  if (!isPendingMatch) {
     return null;
   }
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (previewMode) return;
 
     setFormError(null);
     const nextErrors: { newPassword?: string; confirmPassword?: string } = {};
@@ -243,8 +243,8 @@ export function PlatformFirstLoginForm({ previewMode = false }: PlatformFirstLog
           variant="ghost"
           className="h-11 w-full"
           onClick={() => {
-            if (!previewMode) {
-              expirePlatformSession(t("errorExpired"));
+            expirePlatformSession(t("errorExpired"));
+            if (!disableAutoRedirect) {
               router.replace("/platform/login");
             }
           }}

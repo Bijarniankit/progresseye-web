@@ -63,6 +63,7 @@ export interface PlatformSchoolsWorkspaceProps {
     | "reseed_confirm"
     | null;
   initialInviteConfirmation?: PlatformPrincipalInviteResponseDto | null;
+  initialTogglingKey?: string | null;
 }
 
 export function PlatformSchoolsWorkspace({
@@ -86,6 +87,7 @@ export function PlatformSchoolsWorkspace({
   onRefetchSchools,
   initialPreviewModal = null,
   initialInviteConfirmation = null,
+  initialTogglingKey = null,
 }: PlatformSchoolsWorkspaceProps) {
   const t = useTranslations("app.platform.schools");
 
@@ -120,7 +122,7 @@ export function PlatformSchoolsWorkspace({
         }
       : null,
   );
-  const [togglingKey, setTogglingKey] = React.useState<string | null>(null);
+  const [togglingKey, setTogglingKey] = React.useState<string | null>(initialTogglingKey);
 
   const [inviteTarget, setInviteTarget] =
     React.useState<PlatformSchoolListResponseDtoItemsItem | null>(
@@ -521,7 +523,7 @@ export function PlatformSchoolsWorkspace({
                             }}
                           >
                             {isSavingThis
-                              ? "..."
+                              ? t("featureSaving")
                               : isEnabled
                                 ? t("featureEnabled")
                                 : t("featureDisabled")}
