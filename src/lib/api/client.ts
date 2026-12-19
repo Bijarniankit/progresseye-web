@@ -125,6 +125,7 @@ export const API_ENDPOINT_CLASSIFICATION: readonly EndpointClassificationRule[] 
 
   // Platform public auth endpoints
   rule("POST", "/api/v1/platform/auth/login", "platform_public"),
+  rule("POST", "/api/v1/platform/auth/first-login-password", "platform_public"),
   rule("POST", "/api/v1/platform/auth/2fa/setup", "platform_public"),
   rule("POST", "/api/v1/platform/auth/2fa/enable", "platform_public"),
   rule("POST", "/api/v1/platform/auth/2fa/verify", "platform_public"),
@@ -166,6 +167,7 @@ let inMemoryAccessToken: string | null = null;
 let inMemoryPlatformToken: string | null = null;
 let refreshTokenHandler: (() => Promise<RefreshAttemptResult>) | null = null;
 let sessionLossHandler: (() => void) | null = null;
+let platformSessionLossHandler: (() => void) | null = null;
 
 export function setInMemoryAccessToken(token: string | null): void {
   inMemoryAccessToken = token;
@@ -189,6 +191,12 @@ export function configureApiAuthHooks(hooks: {
 }): void {
   refreshTokenHandler = hooks.onRefresh;
   sessionLossHandler = hooks.onSessionLoss;
+}
+
+export function configurePlatformAuthHooks(hooks: {
+  onPlatformSessionLoss: (() => void) | null;
+}): void {
+  platformSessionLossHandler = hooks.onPlatformSessionLoss;
 }
 
 function hasExplicitAuthorizationHeader(headers?: HeadersInit): boolean {
@@ -236,13 +244,26 @@ function buildTargetUrl(config: RequestConfig): string {
   return targetUrl;
 }
 
-async function parseErrorAndThrow(response: Response, endpointUrl: string): Promise<never> {
+async function parseErrorAndThrow(
+  response: Response,
+  endpointUrl: string,
+  endpointKind: EndpointAuthKind | "unknown",
+): Promise<never> {
   const errorBody = (await response.json().catch(() => ({}))) as ProblemDetailsPayload;
   const retryAfterHeader = response.headers.get("Retry-After");
   const retryAfter = retryAfterHeader ? Number.parseInt(retryAfterHeader, 10) : undefined;
-  const action = resolveErrorAction(response.status, errorBody.code, { endpoint: endpointUrl });
+  const isPlatformConsole = endpointKind === "platform_bearer";
+  const action = resolveErrorAction(response.status, errorBody.code, {
+    endpoint: endpointUrl,
+    isPlatformConsole,
+  });
   if (action.isSessionLoss) {
-    sessionLossHandler?.();
+    if (isPlatformConsole) {
+      inMemoryPlatformToken = null;
+      platformSessionLossHandler?.();
+    } else {
+      sessionLossHandler?.();
+    }
   }
   throw new ApiProblemError(
     response.status,
@@ -327,7 +348,7 @@ export const customFetchInstance = async <T>(
   }
 
   if (!response.ok) {
-    await parseErrorAndThrow(response, targetUrl);
+    await parseErrorAndThrow(response, targetUrl, endpointKind);
   }
 
   if (response.status === 204) {

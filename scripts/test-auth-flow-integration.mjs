@@ -40,22 +40,23 @@ function generateTotp(secretBase32, timeStepSeconds = 30) {
   return String(code % 1_000_000).padStart(6, "0");
 }
 
-const lastUsedStepBySecret = new Map();
-
-async function generateNextTotp(secretBase32, timeStepSeconds = 30) {
-  const lastStep = lastUsedStepBySecret.get(secretBase32);
-  let currentStep = Math.floor(Date.now() / 1000 / timeStepSeconds);
-  const msRemainingInWindow = 30000 - (Date.now() % 30000);
-  if (msRemainingInWindow < 3000 || (lastStep !== undefined && currentStep <= lastStep)) {
-    const waitMs =
-      lastStep !== undefined && currentStep <= lastStep
-        ? (lastStep + 1 - currentStep) * 30000 - (Date.now() % 30000) + 500
-        : msRemainingInWindow + 500;
-    await new Promise((r) => setTimeout(r, Math.max(500, waitMs)));
-    currentStep = Math.floor(Date.now() / 1000 / timeStepSeconds);
-  }
-  lastUsedStepBySecret.set(secretBase32, currentStep);
-  return { code: generateTotp(secretBase32, timeStepSeconds), step: currentStep };
+function createTotpSequencer() {
+  const lastUsedStepBySecret = new Map();
+  return async function nextTotp(secretBase32, timeStepSeconds = 30) {
+    const lastStep = lastUsedStepBySecret.get(secretBase32);
+    let currentStep = Math.floor(Date.now() / 1000 / timeStepSeconds);
+    const msRemainingInWindow = 30000 - (Date.now() % 30000);
+    if (msRemainingInWindow < 3000 || (lastStep !== undefined && currentStep <= lastStep)) {
+      const waitMs =
+        lastStep !== undefined && currentStep <= lastStep
+          ? (lastStep + 1 - currentStep) * 30000 - (Date.now() % 30000) + 500
+          : msRemainingInWindow + 500;
+      await new Promise((r) => setTimeout(r, Math.max(500, waitMs)));
+      currentStep = Math.floor(Date.now() / 1000 / timeStepSeconds);
+    }
+    lastUsedStepBySecret.set(secretBase32, currentStep);
+    return { code: generateTotp(secretBase32, timeStepSeconds), step: currentStep };
+  };
 }
 
 function runComposeSql(sql) {
@@ -163,7 +164,9 @@ async function flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId
     const totpSecret = await secretInput.inputValue();
     assert(totpSecret.length > 8, "Expected non-empty manual TOTP secret");
 
-    await page.getByLabel("6-digit verification code").fill(generateTotp(totpSecret));
+    const totp = createTotpSequencer();
+    const { code: enableTotpCode } = await totp(totpSecret);
+    await page.getByLabel("6-digit verification code").fill(enableTotpCode);
     await page.getByRole("button", { name: "Enable two-factor authentication" }).click();
 
     await page
@@ -198,7 +201,8 @@ async function flowB_LoginWithTotpAndRecovery(browser, principalCtx) {
     await page.getByRole("button", { name: "Sign In" }).click();
 
     await page.waitForURL("**/2fa/verify", { timeout: 15000 });
-    const { code: totpCode, step: lastTotpStep } = await generateNextTotp(totpSecret);
+    const totp = createTotpSequencer();
+    const { code: totpCode } = await totp(totpSecret);
     await page.getByLabel("Authentication code").fill(totpCode);
     await page.getByRole("button", { name: "Verify code" }).click();
     await page.waitForURL("**/login", { timeout: 15000 });
@@ -228,7 +232,7 @@ async function flowB_LoginWithTotpAndRecovery(browser, principalCtx) {
     assert(recoveryBody.accessToken, "Expected principal accessToken from recovery login");
     await page.waitForURL("**/login", { timeout: 15000 });
     await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
-    return { accessToken: recoveryBody.accessToken, lastTotpStep };
+    return { accessToken: recoveryBody.accessToken };
   } finally {
     await context.close();
   }
@@ -535,7 +539,8 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     await principalPage.getByRole("button", { name: "Sign In" }).click();
 
     await principalPage.waitForURL("**/2fa/verify", { timeout: 15000 });
-    const { code: principalTotpCode } = await generateNextTotp(principalTotpSecret);
+    const principalTotp = createTotpSequencer();
+    const { code: principalTotpCode } = await principalTotp(principalTotpSecret);
     await principalPage.getByLabel("Authentication code").fill(principalTotpCode);
     await principalPage.getByRole("button", { name: "Verify code" }).click();
     await principalPage.waitForURL("**/login", { timeout: 15000 });
@@ -580,7 +585,9 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     await secretInput.waitFor({ timeout: 15000 });
     const newSecret = await secretInput.inputValue();
 
-    await teacherPage.getByLabel("6-digit verification code").fill(generateTotp(newSecret));
+    const teacherTotp = createTotpSequencer();
+    const { code: newSecretCode } = await teacherTotp(newSecret);
+    await teacherPage.getByLabel("6-digit verification code").fill(newSecretCode);
     await teacherPage.getByRole("button", { name: "Enable two-factor authentication" }).click();
     await teacherPage
       .getByRole("heading", { name: "Save your recovery codes" })
@@ -653,7 +660,8 @@ async function flowH_RoleDesignerLifecycle(
     headers: { Authorization: `Bearer ${subJoin.temporaryToken}` },
     body: JSON.stringify({}),
   });
-  const { code: subEnableCode } = await generateNextTotp(subSetup.secret);
+  const subTotp = createTotpSequencer();
+  const { code: subEnableCode } = await subTotp(subSetup.secret);
   await apiJson("/auth/2fa/enable", {
     method: "POST",
     headers: { Authorization: `Bearer ${subSetup.temporaryToken ?? subJoin.temporaryToken}` },
@@ -690,7 +698,8 @@ async function flowH_RoleDesignerLifecycle(
     await principalPage.getByLabel("Password").fill(principalPassword);
     await principalPage.getByRole("button", { name: "Sign In" }).click();
     await principalPage.waitForURL("**/2fa/verify", { timeout: 15000 });
-    const { code: pCode } = await generateNextTotp(principalTotpSecret);
+    const principalTotp = createTotpSequencer();
+    const { code: pCode } = await principalTotp(principalTotpSecret);
     await principalPage.getByLabel("Authentication code").fill(pCode);
     await principalPage.getByRole("button", { name: "Verify code" }).click();
     await principalPage.waitForURL("**/login", { timeout: 15000 });
@@ -768,7 +777,7 @@ async function flowH_RoleDesignerLifecycle(
       await subPage.getByLabel("Password").fill(subPass);
       await subPage.getByRole("button", { name: "Sign In" }).click();
       await subPage.waitForURL("**/2fa/verify", { timeout: 15000 });
-      const { code: subCode } = await generateNextTotp(subSetup.secret);
+      const { code: subCode } = await subTotp(subSetup.secret);
       await subPage.getByLabel("Authentication code").fill(subCode);
       await subPage.getByRole("button", { name: "Verify code" }).click();
       await subPage.waitForURL("**/login", { timeout: 15000 });
@@ -876,22 +885,33 @@ async function main() {
     "PLATFORM_ADMIN_EMAIL and PLATFORM_ADMIN_PASSWORD are required",
   );
 
-  // Platform Admin login + school provisioning
+  // Platform Admin login + forced first-login password change + 2FA setup + school provisioning
   const platLogin = await apiJson("/platform/auth/login", {
     method: "POST",
     body: JSON.stringify({ email: adminEmail, password: adminPassword }),
   });
-  assert.equal(platLogin.scope, "platform_2fa_setup_pending");
+  assert.equal(platLogin.scope, "platform_pwd_change_pending");
+
+  const rotatedAdminPassword =
+    process.env.PLATFORM_ADMIN_NEW_PASSWORD || "PlatformComposePass!2026";
+  const platPwdChange = await apiJson("/platform/auth/first-login-password", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${platLogin.temporaryToken}` },
+    body: JSON.stringify({ newPassword: rotatedAdminPassword }),
+  });
+  assert.equal(platPwdChange.scope, "platform_2fa_setup_pending");
 
   const platSetup = await apiJson("/platform/auth/2fa/setup", {
     method: "POST",
-    headers: { Authorization: `Bearer ${platLogin.temporaryToken}` },
+    headers: { Authorization: `Bearer ${platPwdChange.temporaryToken}` },
     body: JSON.stringify({}),
   });
+  const platTotp = createTotpSequencer();
+  const { code: platEnableCode } = await platTotp(platSetup.secret);
   const platEnable = await apiJson("/platform/auth/2fa/enable", {
     method: "POST",
-    headers: { Authorization: `Bearer ${platLogin.temporaryToken}` },
-    body: JSON.stringify({ code: generateTotp(platSetup.secret) }),
+    headers: { Authorization: `Bearer ${platPwdChange.temporaryToken}` },
+    body: JSON.stringify({ code: platEnableCode }),
   });
   const platformToken = platEnable.accessToken;
 

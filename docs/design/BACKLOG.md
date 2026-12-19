@@ -174,9 +174,9 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 - **Context**: `GET /api/v1/auth/me` and `POST /api/v1/auth/login` currently return `id`, `email`, `firstName`, `lastName`, `roles`, and `isTwoFactorEnabled` without `schoolName`, and `GET /api/v1/tenancy/schools/me` requires `tenancy.school.read`. The sidebar header therefore displays the signed-in school slug (`pe_last_school_slug` / host label) instead of inventing a school name.
 - **Task**: Include `schoolName` in `GET /api/v1/auth/me` (and/or `LoginResponseDto.user`) in `progresseye-api` so the workspace sidebar can display the canonical school display name for all roles. (Remains open alongside Item 19.)
 
-### 22. Decouple Compose Auth Flows `b` and `g` from Shared `lastTotpStep`
-- **Context**: In `scripts/test-auth-flow-integration.mjs`, flow `b` (login TOTP challenge) and flow `g` (in-shell 2FA enrollment + sidebar gate) share a module-level `lastTotpStep` counter, which caused consecutive TOTP window collisions during Phase 14b stabilization.
-- **Task**: Make each compose flow track its own TOTP state independently (separate seeded user or isolated per-flow step counter) so flow ordering cannot cause replay collisions.
+### 22. Done (Phase 14d): Decouple Compose Auth Flows `b` and `g` from Shared `lastTotpStep`
+- **Status**: Resolved in Phase 14d (`scripts/test-auth-flow-integration.mjs` refactored to per-flow `createTotpSequencer()` helpers so each Compose flow tracks its own TOTP time steps cleanly).
+- **Context**: In `scripts/test-auth-flow-integration.mjs`, flow `b` (login TOTP challenge) and flow `g` (in-shell 2FA enrollment + sidebar gate) previously shared TOTP step tracking, risking consecutive TOTP window collisions.
 
 ### 23. Done (Post-14c Dependency Gate): Upgraded `next` and `@next/bundle-analyzer` to Exact `16.4.5`
 - **Status**: Resolved in Next.js `16.4.5` dependency PR (`chore/next-16.4.5-upgrade`).
@@ -192,9 +192,13 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 - **Context**: Flow `(h)` currently targets invited/deactivated rows in the Users table via `.last()` rather than pinning by specific user name/email locator.
 - **Target**: Phase 14d or test-cleanup pass — locate user rows by the unique user name or email created in that flow so table ordering cannot silently match another row.
 
-### 26. Unauthenticated Protected-Route Redirect Leaves Query Params in Browser History (`assign` vs `replace`)
-- **Context**: When an unauthenticated visitor hits `/roles?role=<id>`, `AuthProvider` `clearAuth({ redirectToLogin: true })` (`src/lib/auth/auth-context.tsx`) navigates via `window.location.assign("/login")`, landing on `/login` with empty search params while leaving `/roles?role=<id>` as the previous `history.back()` entry.
-- **Target**: Phase 14d — evaluate changing the auth-loss redirect in `src/lib/auth/auth-context.tsx` from `window.location.assign` to `window.location.replace` so query IDs (`?role=<id>`) do not persist in browser Back history either.
+### 26. Done (Phase 14d): Unauthenticated Protected-Route Redirect (`window.location.replace`)
+- **Status**: Resolved in Phase 14d (`src/lib/auth/auth-context.tsx` switches `clearAuth({ redirectToLogin: true })` to `window.location.replace("/login")` and removes `/platform` from tenant auth redirect checks).
+- **Context**: When an unauthenticated visitor hits `/roles?role=<id>`, navigating via `window.location.assign("/login")` left `/roles?role=<id>` in browser Back history.
+
+### 27. OpenTelemetry Peer Warning (`@opentelemetry/api@1.10.0` vs `<1.10.0`) Pre-Dates Next 16.4.5
+- **Context**: `pnpm install` emits unmet peer warnings for `@opentelemetry/api@1.10.0` against `@opentelemetry/core` / `@opentelemetry/sdk-trace-base` (`<1.10.0`) pulled transitively via Next.js.
+- **Verification**: Verified on `main` prior to the `next@16.4.5` upgrade (run on `next@16.4.2`) that the exact same peer warning already existed before upgrading Next. Recorded here for tracking on future OTel / Next bumps.
 
 
 

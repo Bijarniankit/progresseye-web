@@ -15,6 +15,18 @@ import type {
   UseMutationResult
 } from '@tanstack/react-query';
 
+import type {
+  Platform2FaEnableDto,
+  Platform2FaEnableResponseDto,
+  Platform2FaSetupResponseDto,
+  Platform2FaVerifyDto,
+  Platform2FaVerifyResponseDto,
+  PlatformFirstLoginPasswordDto,
+  PlatformFirstLoginPasswordResponseDto,
+  PlatformLoginDto,
+  PlatformLoginResponseDto
+} from '../../model';
+
 import { customFetchInstance } from '../../../client';
 
 
@@ -23,16 +35,19 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
 /**
+ * Verifies credentials and never issues an access token directly. Returns a 15-minute (900s) platform_pwd_change_pending token when mustChangePassword is true, or a 5-minute (300s) platform_2fa_pending / platform_2fa_setup_pending token otherwise.
  * @summary Platform administrator login (2FA mandatory)
  */
 export const platformAuthControllerLogin = (
-    
+    platformLoginDto: PlatformLoginDto,
  options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customFetchInstance<void>(
-      {url: `/api/v1/platform/auth/login`, method: 'POST', signal
+      return customFetchInstance<PlatformLoginResponseDto>(
+      {url: `/api/v1/platform/auth/login`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: platformLoginDto, signal
     },
       options);
     }
@@ -40,8 +55,8 @@ export const platformAuthControllerLogin = (
 
 
 export const getPlatformAuthControllerLoginMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerLogin>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerLogin>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerLogin>>, TError,{data: PlatformLoginDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerLogin>>, TError,{data: PlatformLoginDto}, TContext> => {
 
 const mutationKey = ['platformAuthControllerLogin'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -53,10 +68,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformAuthControllerLogin>>, void> = () => {
-          
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformAuthControllerLogin>>, {data: PlatformLoginDto}> = (props) => {
+          const {data} = props ?? {};
 
-          return  platformAuthControllerLogin(requestOptions)
+          return  platformAuthControllerLogin(data,requestOptions)
         }
 
         
@@ -65,18 +80,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PlatformAuthControllerLoginMutationResult = NonNullable<Awaited<ReturnType<typeof platformAuthControllerLogin>>>
-    
+    export type PlatformAuthControllerLoginMutationBody = PlatformLoginDto
     export type PlatformAuthControllerLoginMutationError = void
 
     /**
  * @summary Platform administrator login (2FA mandatory)
  */
 export const usePlatformAuthControllerLogin = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerLogin>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerLogin>>, TError,{data: PlatformLoginDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof platformAuthControllerLogin>>,
         TError,
-        void,
+        {data: PlatformLoginDto},
         TContext
       > => {
 
@@ -85,6 +100,72 @@ export const usePlatformAuthControllerLogin = <TError = void,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Consumes a 15-minute platform_pwd_change_pending token, enforces password policy/strength/breach rules, clears mustChangePassword, revokes prior sessions, and returns a 5-minute (300s) platform_2fa_setup_pending or platform_2fa_pending token.
+ * @summary Change initial password and proceed to mandatory platform 2FA step
+ */
+export const platformAuthControllerFirstLoginPassword = (
+    platformFirstLoginPasswordDto: PlatformFirstLoginPasswordDto,
+ options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
+) => {
+      
+      
+      return customFetchInstance<PlatformFirstLoginPasswordResponseDto>(
+      {url: `/api/v1/platform/auth/first-login-password`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: platformFirstLoginPasswordDto, signal
+    },
+      options);
+    }
+  
+
+
+export const getPlatformAuthControllerFirstLoginPasswordMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerFirstLoginPassword>>, TError,{data: PlatformFirstLoginPasswordDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerFirstLoginPassword>>, TError,{data: PlatformFirstLoginPasswordDto}, TContext> => {
+
+const mutationKey = ['platformAuthControllerFirstLoginPassword'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+      
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformAuthControllerFirstLoginPassword>>, {data: PlatformFirstLoginPasswordDto}> = (props) => {
+          const {data} = props ?? {};
+
+          return  platformAuthControllerFirstLoginPassword(data,requestOptions)
+        }
+
+        
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PlatformAuthControllerFirstLoginPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof platformAuthControllerFirstLoginPassword>>>
+    export type PlatformAuthControllerFirstLoginPasswordMutationBody = PlatformFirstLoginPasswordDto
+    export type PlatformAuthControllerFirstLoginPasswordMutationError = void
+
+    /**
+ * @summary Change initial password and proceed to mandatory platform 2FA step
+ */
+export const usePlatformAuthControllerFirstLoginPassword = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerFirstLoginPassword>>, TError,{data: PlatformFirstLoginPasswordDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof platformAuthControllerFirstLoginPassword>>,
+        TError,
+        {data: PlatformFirstLoginPasswordDto},
+        TContext
+      > => {
+
+      const mutationOptions = getPlatformAuthControllerFirstLoginPasswordMutationOptions(options);
+
+      return useMutation(mutationOptions, queryClient);
+    }
+    /**
+ * Requires a 5-minute (300s) platform_2fa_setup_pending temporary token and returns the TOTP secret and otpauth provisioning URI.
  * @summary Initialize 2FA setup for platform admin
  */
 export const platformAuthControllerSetup2Fa = (
@@ -93,7 +174,7 @@ export const platformAuthControllerSetup2Fa = (
 ) => {
       
       
-      return customFetchInstance<void>(
+      return customFetchInstance<Platform2FaSetupResponseDto>(
       {url: `/api/v1/platform/auth/2fa/setup`, method: 'POST', signal
     },
       options);
@@ -147,16 +228,19 @@ export const usePlatformAuthControllerSetup2Fa = <TError = void,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Consumes a 5-minute (300s) platform_2fa_setup_pending token, activates TOTP, returns one-time recovery codes, and issues a 15-minute (900s) platform access token.
  * @summary Verify first code to activate platform 2FA and receive recovery codes
  */
 export const platformAuthControllerEnable2Fa = (
-    
+    platform2FaEnableDto: Platform2FaEnableDto,
  options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customFetchInstance<void>(
-      {url: `/api/v1/platform/auth/2fa/enable`, method: 'POST', signal
+      return customFetchInstance<Platform2FaEnableResponseDto>(
+      {url: `/api/v1/platform/auth/2fa/enable`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: platform2FaEnableDto, signal
     },
       options);
     }
@@ -164,8 +248,8 @@ export const platformAuthControllerEnable2Fa = (
 
 
 export const getPlatformAuthControllerEnable2FaMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerEnable2Fa>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerEnable2Fa>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerEnable2Fa>>, TError,{data: Platform2FaEnableDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerEnable2Fa>>, TError,{data: Platform2FaEnableDto}, TContext> => {
 
 const mutationKey = ['platformAuthControllerEnable2Fa'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -177,10 +261,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformAuthControllerEnable2Fa>>, void> = () => {
-          
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformAuthControllerEnable2Fa>>, {data: Platform2FaEnableDto}> = (props) => {
+          const {data} = props ?? {};
 
-          return  platformAuthControllerEnable2Fa(requestOptions)
+          return  platformAuthControllerEnable2Fa(data,requestOptions)
         }
 
         
@@ -189,18 +273,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PlatformAuthControllerEnable2FaMutationResult = NonNullable<Awaited<ReturnType<typeof platformAuthControllerEnable2Fa>>>
-    
+    export type PlatformAuthControllerEnable2FaMutationBody = Platform2FaEnableDto
     export type PlatformAuthControllerEnable2FaMutationError = void
 
     /**
  * @summary Verify first code to activate platform 2FA and receive recovery codes
  */
 export const usePlatformAuthControllerEnable2Fa = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerEnable2Fa>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerEnable2Fa>>, TError,{data: Platform2FaEnableDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof platformAuthControllerEnable2Fa>>,
         TError,
-        void,
+        {data: Platform2FaEnableDto},
         TContext
       > => {
 
@@ -209,16 +293,19 @@ export const usePlatformAuthControllerEnable2Fa = <TError = void,
       return useMutation(mutationOptions, queryClient);
     }
     /**
+ * Consumes a 5-minute (300s) platform_2fa_pending token and issues a 15-minute (900s) platform access token (in-memory session; no refresh cookie).
  * @summary Complete platform login with 6-digit TOTP code or recovery code
  */
 export const platformAuthControllerVerify2Fa = (
-    
+    platform2FaVerifyDto: Platform2FaVerifyDto,
  options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customFetchInstance<void>(
-      {url: `/api/v1/platform/auth/2fa/verify`, method: 'POST', signal
+      return customFetchInstance<Platform2FaVerifyResponseDto>(
+      {url: `/api/v1/platform/auth/2fa/verify`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: platform2FaVerifyDto, signal
     },
       options);
     }
@@ -226,8 +313,8 @@ export const platformAuthControllerVerify2Fa = (
 
 
 export const getPlatformAuthControllerVerify2FaMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerVerify2Fa>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerVerify2Fa>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerVerify2Fa>>, TError,{data: Platform2FaVerifyDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerVerify2Fa>>, TError,{data: Platform2FaVerifyDto}, TContext> => {
 
 const mutationKey = ['platformAuthControllerVerify2Fa'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -239,10 +326,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformAuthControllerVerify2Fa>>, void> = () => {
-          
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformAuthControllerVerify2Fa>>, {data: Platform2FaVerifyDto}> = (props) => {
+          const {data} = props ?? {};
 
-          return  platformAuthControllerVerify2Fa(requestOptions)
+          return  platformAuthControllerVerify2Fa(data,requestOptions)
         }
 
         
@@ -251,18 +338,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PlatformAuthControllerVerify2FaMutationResult = NonNullable<Awaited<ReturnType<typeof platformAuthControllerVerify2Fa>>>
-    
+    export type PlatformAuthControllerVerify2FaMutationBody = Platform2FaVerifyDto
     export type PlatformAuthControllerVerify2FaMutationError = void
 
     /**
  * @summary Complete platform login with 6-digit TOTP code or recovery code
  */
 export const usePlatformAuthControllerVerify2Fa = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerVerify2Fa>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformAuthControllerVerify2Fa>>, TError,{data: Platform2FaVerifyDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof platformAuthControllerVerify2Fa>>,
         TError,
-        void,
+        {data: Platform2FaVerifyDto},
         TContext
       > => {
 

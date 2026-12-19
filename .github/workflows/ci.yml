@@ -247,7 +247,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Bijarniankit/progresseye-api
-          ref: 52c6412033d25da73f50f0f7d790226687a1d2de
+          ref: 95cb8c32ac65cdd983b8e56db75b1822ee1b7577
           path: progresseye-api
 
       - name: Setup Node.js
