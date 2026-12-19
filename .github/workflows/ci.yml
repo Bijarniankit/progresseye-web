@@ -38,7 +38,7 @@ jobs:
           version: 12.11.2
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: node scripts/ci-retry-network.mjs pnpm install --frozen-lockfile
 
       - name: Dependency Audit (Production)
         run: pnpm audit --prod --audit-level high
@@ -234,10 +234,9 @@ jobs:
           retention-days: 7
 
   lead-flow-compose-integration:
-    name: Compose Lead Flow Integration (Non-blocking)
+    name: Compose Integration
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - name: Checkout progresseye-web
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -263,8 +262,8 @@ jobs:
 
       - name: Install dependencies (API & Web)
         run: |
-          cd progresseye-api && pnpm install --frozen-lockfile
-          cd ../progresseye-web && pnpm install --frozen-lockfile
+          node progresseye-web/scripts/ci-retry-network.mjs --cwd progresseye-api pnpm install --frozen-lockfile
+          node progresseye-web/scripts/ci-retry-network.mjs --cwd progresseye-web pnpm install --frozen-lockfile
 
       - name: Start Postgres, Redis & Mailpit
         run: |
@@ -295,7 +294,8 @@ jobs:
       - name: Build and Start Compose Services (API, Worker, Web)
         run: |
           cd progresseye-web
-          docker compose -f docker-compose.ci.yml up -d --build api worker web
+          node scripts/ci-retry-network.mjs docker compose -f docker-compose.ci.yml build
+          docker compose -f docker-compose.ci.yml up -d api worker web
 
       - name: Wait for Web & API Healthchecks
         run: |
