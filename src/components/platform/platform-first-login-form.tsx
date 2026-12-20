@@ -33,7 +33,8 @@ export function PlatformFirstLoginForm({
   const effectiveDisableRedirect = process.env.NODE_ENV !== "production" && disableAutoRedirect;
   const t = useTranslations("app.platform.firstLogin");
   const router = useRouter();
-  const { pendingState, applyPlatformLoginResponse, expirePlatformSession } = usePlatformAuth();
+  const { status, pendingState, applyPlatformLoginResponse, expirePlatformSession } =
+    usePlatformAuth();
 
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
@@ -63,10 +64,10 @@ export function PlatformFirstLoginForm({
   );
 
   React.useEffect(() => {
-    if (!effectiveDisableRedirect && !isPendingMatch) {
+    if (!effectiveDisableRedirect && !isPendingMatch && status === "unauthenticated") {
       router.replace("/platform/login");
     }
-  }, [effectiveDisableRedirect, isPendingMatch, router]);
+  }, [effectiveDisableRedirect, isPendingMatch, status, router]);
 
   if (!isPendingMatch) {
     return null;

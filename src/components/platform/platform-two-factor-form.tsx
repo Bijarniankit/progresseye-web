@@ -52,7 +52,7 @@ export function PlatformTwoFactorForm({
 
   const t = useTranslations("app.platform.twoFactor");
   const router = useRouter();
-  const { pendingState, completePlatform2Fa, expirePlatformSession } = usePlatformAuth();
+  const { status, pendingState, completePlatform2Fa, expirePlatformSession } = usePlatformAuth();
 
   const isSetupMode = pendingState?.kind === "platform_2fa_setup_pending";
   const isChallengeMode = pendingState?.kind === "platform_2fa_pending";
@@ -105,6 +105,7 @@ export function PlatformTwoFactorForm({
   React.useEffect(() => {
     if (
       !effectiveDisableRedirect &&
+      status !== "authenticated" &&
       !isSetupMode &&
       !isChallengeMode &&
       !recoveryCodes &&
@@ -112,7 +113,15 @@ export function PlatformTwoFactorForm({
     ) {
       router.replace("/platform/login");
     }
-  }, [effectiveDisableRedirect, isSetupMode, isChallengeMode, recoveryCodes, expiredState, router]);
+  }, [
+    effectiveDisableRedirect,
+    status,
+    isSetupMode,
+    isChallengeMode,
+    recoveryCodes,
+    expiredState,
+    router,
+  ]);
 
   const loadSetup = React.useCallback(() => {
     if (!pendingState || pendingState.kind !== "platform_2fa_setup_pending") {

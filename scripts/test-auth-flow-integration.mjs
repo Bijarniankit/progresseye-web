@@ -957,7 +957,7 @@ async function flowI_PlatformUiAndFeaturePropagation(browser, { adminEmail, admi
     await page.getByRole("button", { name: "Continue" }).click();
 
     await page.waitForURL("**/platform/first-login", { timeout: 15000 });
-    await page.getByLabel("New password").fill(rotatedAdminPassword);
+    await page.getByLabel("New password", { exact: true }).fill(rotatedAdminPassword);
     await page.getByLabel("Confirm new password").fill(rotatedAdminPassword);
     await page.getByRole("button", { name: "Save password & continue" }).click();
 
