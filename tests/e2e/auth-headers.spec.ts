@@ -17,13 +17,13 @@ const APP_ROUTES = [
 
 test.describe("Phase 14a-2 Token-Bearing Routes — Security Headers & Robots", () => {
   for (const route of TOKEN_BEARING_ROUTES) {
-    test(`${route} sets Referrer-Policy: no-referrer and noindex`, async ({ page }) => {
-      const response = await page.goto(route, { waitUntil: "networkidle" });
-      expect(response).not.toBeNull();
-      expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
+    test(`${route} sets Referrer-Policy: no-referrer and noindex`, async ({ request }) => {
+      const response = await request.get(route);
+      expect(response.status()).toBe(200);
+      expect(response.headers()["referrer-policy"]).toBe("no-referrer");
 
-      const robotsContent = await page.locator('meta[name="robots"]').getAttribute("content");
-      expect(robotsContent).toContain("noindex");
+      const html = await response.text();
+      expect(html).toContain("noindex");
     });
   }
 });

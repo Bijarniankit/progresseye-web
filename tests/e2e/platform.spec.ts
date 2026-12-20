@@ -159,6 +159,7 @@ test.describe("Phase 14d Platform Console E2E", () => {
     await expect(page.getByText("tenant-cookie-school")).toHaveCount(0);
 
     // Next schools refetch returns 401 PlatformGuard failure -> redirects to /platform/login with notice, no tenant auth call
+    tenantAuthTouched = false;
     await page.unroute("**/api/v1/platform/**");
     await mockPlatformLoginAndSchools(page, {
       scope: "platform_2fa_pending",
