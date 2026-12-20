@@ -5,6 +5,7 @@ import {
   ApiProblemError,
   classifyApiEndpoint,
   configureApiAuthHooks,
+  configurePlatformAuthHooks,
   customFetchInstance,
   getInMemoryPlatformToken,
   setInMemoryAccessToken,
@@ -18,6 +19,7 @@ describe("api client", () => {
     setInMemoryAccessToken(null);
     setInMemoryPlatformToken(null);
     configureApiAuthHooks({ onRefresh: null, onSessionLoss: null });
+    configurePlatformAuthHooks({ onPlatformSessionLoss: null });
   });
 
   afterEach(() => {
@@ -142,8 +144,11 @@ describe("api client", () => {
         }
       }
     }
-    expect(operationCount).toBe(51);
+    expect(operationCount).toBe(52);
     expect(classifyApiEndpoint("/api/v1/identity/users", "GET")).toBe("tenant_bearer");
+    expect(classifyApiEndpoint("/api/v1/platform/auth/first-login-password", "POST")).toBe(
+      "platform_public",
+    );
   });
 
   it("never attaches tenant access token or refreshes on 401 for public and pending-token endpoints even when a tenant session exists", async () => {
@@ -166,6 +171,7 @@ describe("api client", () => {
       { url: "/api/v1/auth/2fa/verify", method: "POST" },
       { url: "/api/v1/auth/2fa/recovery", method: "POST" },
       { url: "/api/v1/platform/auth/login", method: "POST" },
+      { url: "/api/v1/platform/auth/first-login-password", method: "POST" },
       { url: "/api/v1/platform/auth/2fa/setup", method: "POST" },
       { url: "/api/v1/platform/auth/2fa/enable", method: "POST" },
       { url: "/api/v1/platform/auth/2fa/verify", method: "POST" },
@@ -257,6 +263,69 @@ describe("api client", () => {
     const leakedHeaders = fetchNoPlatform.mock.calls[0]?.[1]?.headers as Record<string, string>;
     expect(leakedHeaders.Authorization).toBeUndefined();
     expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  it("isolates tenant and platform session loss handlers when both sessions coexist", async () => {
+    const onRefresh = vi.fn().mockResolvedValue({ kind: "session_lost" });
+    const onTenantSessionLoss = vi.fn();
+    const onPlatformSessionLoss = vi.fn();
+    configureApiAuthHooks({ onRefresh, onSessionLoss: onTenantSessionLoss });
+    configurePlatformAuthHooks({ onPlatformSessionLoss });
+
+    setInMemoryAccessToken("tenant-jwt");
+    setInMemoryPlatformToken("platform-jwt");
+
+    // 1. PoliciesGuard 403 FORBIDDEN_INSUFFICIENT_PERMISSIONS on platform route keeps BOTH sessions alive
+    global.fetch = vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: "FORBIDDEN_INSUFFICIENT_PERMISSIONS" }), {
+        status: 403,
+      }),
+    );
+    await expect(
+      customFetchInstance({ url: "/api/v1/platform/schools", method: "GET" }),
+    ).rejects.toBeInstanceOf(ApiProblemError);
+    expect(onPlatformSessionLoss).not.toHaveBeenCalled();
+    expect(onTenantSessionLoss).not.toHaveBeenCalled();
+    expect(getInMemoryPlatformToken()).toBe("platform-jwt");
+
+    // 2. PlatformGuard 401 UNAUTHORIZED (or 403 FORBIDDEN) clears ONLY platform token and invokes platform handler
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+      );
+    await expect(
+      customFetchInstance({ url: "/api/v1/platform/schools", method: "GET" }),
+    ).rejects.toBeInstanceOf(ApiProblemError);
+    expect(onPlatformSessionLoss).toHaveBeenCalledTimes(1);
+    expect(onTenantSessionLoss).not.toHaveBeenCalled();
+    expect(getInMemoryPlatformToken()).toBeNull();
+
+    // Re-set platform token; PlatformGuard 403 FORBIDDEN also clears only platform token
+    setInMemoryPlatformToken("platform-jwt-2");
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "FORBIDDEN" }), { status: 403 }));
+    await expect(
+      customFetchInstance({ url: "/api/v1/platform/schools", method: "POST", data: {} }),
+    ).rejects.toBeInstanceOf(ApiProblemError);
+    expect(onPlatformSessionLoss).toHaveBeenCalledTimes(2);
+    expect(onTenantSessionLoss).not.toHaveBeenCalled();
+    expect(getInMemoryPlatformToken()).toBeNull();
+
+    // 3. Tenant session loss (/auth/refresh 401 -> session_lost) leaves an active platform token intact
+    setInMemoryPlatformToken("platform-jwt-coexist");
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ code: "UNAUTHORIZED" }), { status: 401 }),
+      );
+    await expect(
+      customFetchInstance({ url: "/api/v1/identity/features/enabled", method: "GET" }),
+    ).rejects.toBeInstanceOf(ApiProblemError);
+    expect(onTenantSessionLoss).toHaveBeenCalledTimes(1);
+    expect(onPlatformSessionLoss).toHaveBeenCalledTimes(2);
+    expect(getInMemoryPlatformToken()).toBe("platform-jwt-coexist");
   });
 
   it("refreshes and retries on 401 for /auth/2fa/disable and /auth/2fa/recovery/regenerate", async () => {

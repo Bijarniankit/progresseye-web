@@ -15,7 +15,7 @@ All HTTP status codes remain **unchanged** from pre-14-0b behavior.
 | :--- | :---: | :--- | :--- | :--- | :--- |
 | `TWO_FACTOR_PENDING` | `403` | `FORBIDDEN` | `TWO_FACTOR_PENDING` | `JwtAuthGuard.canActivate` (`2fa_pending`, `platform_2fa_pending`) | Route to 2FA challenge screen (`/2fa/verify`) |
 | `TWO_FACTOR_REQUIRED` | `403` | `FORBIDDEN` | `TWO_FACTOR_REQUIRED` | `PoliciesGuard.canActivate` (un-enrolled sensitive role); `JwtAuthGuard.canActivate` (`2fa_setup_pending`, `platform_2fa_setup_pending`) | Route to mandatory 2FA setup/enrollment flow |
-| `PASSWORD_CHANGE_REQUIRED` | `403` | `FORBIDDEN` | `PASSWORD_CHANGE_REQUIRED` | `JwtAuthGuard.canActivate` (`pwd_change_pending`) | Route to forced first-login password change screen |
+| `PASSWORD_CHANGE_REQUIRED` | `403` | `FORBIDDEN` | `PASSWORD_CHANGE_REQUIRED` | `JwtAuthGuard.canActivate` (`pwd_change_pending`, `platform_pwd_change_pending`) | Route to forced first-login password change screen |
 | `FEATURE_DISABLED` | `403` | `FORBIDDEN` | `FEATURE_DISABLED` | `FeatureFlagsGuard.canActivate` | Hide/disable module UI and show feature-unavailable state |
 | `FORBIDDEN_INSUFFICIENT_PERMISSIONS` | `403` | `FORBIDDEN` | `FORBIDDEN_INSUFFICIENT_PERMISSIONS` | `PoliciesGuard.canActivate` | Show permission-denied / access-denied view (403) |
 | `CANNOT_REMOVE_LAST_ADMIN` | `400` | `VALIDATION_ERROR` | `CANNOT_REMOVE_LAST_ADMIN` | `RoleService.updateRole`, `RoleService.deleteRole`, `RoleService.unassignRole`, `RoleService.deactivateUser` | Show last-admin protection banner in Role Designer / Users |
@@ -29,7 +29,7 @@ All HTTP status codes remain **unchanged** from pre-14-0b behavior.
 | `UNAUTHORIZED` | `401` | `UNAUTHORIZED` | `UNAUTHORIZED` | `JwtAuthGuard.canActivate`, `PlatformGuard.canActivate` (inactive/soft-deleted or revoked-session platform admin), `AuthService.*`, `PlatformAuthService.*`, `AbusePreventionService.checkPreLogin` | On `/auth/refresh` or `PlatformGuard` `401`: treat as session loss & redirect to login. On login / 2FA challenge: show invalid credentials or lockout notice. |
 | `FORBIDDEN` | `403` | `FORBIDDEN` | `FORBIDDEN` | `ProblemExceptionFilter.statusCodeToErrorCode` fallback (`AuthService.validateOrigin` CSRF mismatch, `RoleService.createStaffInvite` forbidden role, `JwtAuthGuard.canActivate` unknown scope, `PlatformGuard.canActivate` revoked `platform_admin` role or tenant token) | On `/auth/refresh` or `/auth/logout`: **do not** treat as session loss (CSRF mismatch). In platform console from `PlatformGuard`: sign out. Otherwise show access denied. |
 | `NOT_FOUND` | `404` | `NOT_FOUND` | `NOT_FOUND` | `ProblemExceptionFilter.statusCodeToErrorCode` fallback (`RoleService.*`, `AuthService.*`, `PlatformSchoolService.*`) | Show not-found state |
-| `CONFLICT` | `409` | `CONFLICT` | `CONFLICT` | `ProblemExceptionFilter.statusCodeToErrorCode` fallback (`PlatformSchoolService.provisionSchool`) | Show conflict message (e.g., duplicate slug) |
+| `CONFLICT` | `409` | `CONFLICT` | `CONFLICT` | `ProblemExceptionFilter.statusCodeToErrorCode` fallback (`PlatformSchoolService.provisionSchool`, `RoleService.updateRole`) | Show conflict / stale-edit reload message (e.g., duplicate slug or concurrent role edit) |
 | `UNPROCESSABLE_ENTITY` | `422` | `UNPROCESSABLE_ENTITY` | `UNPROCESSABLE_ENTITY` | `ProblemExceptionFilter.extractErrorMetadata` (`UnprocessableEntityException`) | Show validation/entity error |
 | `PAYLOAD_TOO_LARGE` | `413` | `PAYLOAD_TOO_LARGE` | `PAYLOAD_TOO_LARGE` | `ProblemExceptionFilter.extractErrorMetadata` (body size `> 16 kB`) | Show payload-too-large message |
 | `RATE_LIMIT_EXCEEDED` | `429` | `RATE_LIMIT_EXCEEDED` | `RATE_LIMIT_EXCEEDED` | `ThrottlerGuard`, `AbusePreventionService.*` per-IP / endpoint rate limits | Respect `Retry-After` header and show cooldown message |
@@ -47,7 +47,7 @@ All HTTP status codes remain **unchanged** from pre-14-0b behavior.
 | Any `@RequirePermission` route (when user lacks required permission) | `403` | `FORBIDDEN` | `FORBIDDEN_INSUFFICIENT_PERMISSIONS` | `PoliciesGuard.canActivate` |
 | Any `JwtAuthGuard`-protected route with `2fa_pending` or `platform_2fa_pending` token | `403` | `FORBIDDEN` | `TWO_FACTOR_PENDING` | `JwtAuthGuard.canActivate` |
 | Any `JwtAuthGuard`-protected route (except `/api/v1/auth/2fa/setup`, `/api/v1/auth/2fa/enable`) with `2fa_setup_pending` or `platform_2fa_setup_pending` token | `403` | `FORBIDDEN` | `TWO_FACTOR_REQUIRED` | `JwtAuthGuard.canActivate` |
-| Any `JwtAuthGuard`-protected route with `pwd_change_pending` token | `403` | `FORBIDDEN` | `PASSWORD_CHANGE_REQUIRED` | `JwtAuthGuard.canActivate` |
+| Any `JwtAuthGuard`-protected route with `pwd_change_pending` or `platform_pwd_change_pending` token | `403` | `FORBIDDEN` | `PASSWORD_CHANGE_REQUIRED` | `JwtAuthGuard.canActivate` |
 | `POST /api/v1/identity/roles` (on `platform.*` permission) | `403` | `FORBIDDEN` | `PLATFORM_PERMISSION_FORBIDDEN` | `RoleService.createRole` |
 | `POST /api/v1/identity/roles` (on missing actor permission) | `403` | `FORBIDDEN` | `PRIVILEGE_ESCALATION_PREVENTED` | `RoleService.createRole` |
 | `POST /api/v1/identity/roles/:id/clone` (on missing actor permission) | `403` | `FORBIDDEN` | `PRIVILEGE_ESCALATION_PREVENTED` | `RoleService.cloneRole` |
@@ -68,7 +68,9 @@ All HTTP status codes remain **unchanged** from pre-14-0b behavior.
 
 ## 3. Platform Console & Platform 2FA Token Behavior
 
-- Challenge/setup routes (`/api/v1/platform/auth/2fa/setup`, `/api/v1/platform/auth/2fa/enable`, `/api/v1/platform/auth/2fa/verify`) are `@Public()` and bypass `JwtAuthGuard`; `PlatformAuthService` validates `platform_2fa_setup_pending` and `platform_2fa_pending` directly.
+- Challenge, setup, and first-login routes (`/api/v1/platform/auth/first-login-password`, `/api/v1/platform/auth/2fa/setup`, `/api/v1/platform/auth/2fa/enable`, `/api/v1/platform/auth/2fa/verify`) are `@Public()` and bypass `JwtAuthGuard`; `PlatformAuthService` validates `platform_pwd_change_pending`, `platform_2fa_setup_pending`, and `platform_2fa_pending` directly.
+- When a bootstrapped or password-reset platform admin logs in with `mustChangePassword = true`, `POST /api/v1/platform/auth/login` returns a 15-minute `platform_pwd_change_pending` token; after `POST /api/v1/platform/auth/first-login-password` validates policy/strength/breach rules, clears `mustChangePassword`, and revokes prior sessions, it transitions to `platform_2fa_setup_pending` or `platform_2fa_pending` (no `platform` access token is issued before both password change and 2FA complete).
+- If a `platform_pwd_change_pending` token is presented to any `JwtAuthGuard`-protected route, `JwtAuthGuard.canActivate` rejects it with **`403` `PASSWORD_CHANGE_REQUIRED`**; if presented to platform 2FA routes, `PlatformAuthService` rejects it with **`401` `UNAUTHORIZED`**.
 - If a `platform_2fa_pending` token is presented to any `JwtAuthGuard`-protected route (tenant or platform, e.g. `GET /api/v1/platform/schools` or `GET /api/v1/auth/me`), `JwtAuthGuard.canActivate` rejects it **before** `PlatformGuard` runs with **`403` `TWO_FACTOR_PENDING`**.
 - If a `platform_2fa_setup_pending` token is presented to any `JwtAuthGuard`-protected route, `JwtAuthGuard.canActivate` rejects it with **`403` `TWO_FACTOR_REQUIRED`**.
 - **`PlatformGuard` vs `PoliciesGuard` in the platform console:**

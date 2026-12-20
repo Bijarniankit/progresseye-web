@@ -24,6 +24,18 @@ import type {
   UseQueryResult
 } from '@tanstack/react-query';
 
+import type {
+  CreatePrincipalInviteDto,
+  CreateSchoolDto,
+  PlatformPrincipalInviteResponseDto,
+  PlatformReseedRolesResponseDto,
+  PlatformSchoolControllerListSchoolsParams,
+  PlatformSchoolListResponseDto,
+  PlatformSchoolProvisionResponseDto,
+  PlatformToggleFeatureResponseDto,
+  ToggleFeatureDto
+} from '../../model';
+
 import { customFetchInstance } from '../../../client';
 
 
@@ -35,13 +47,14 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
  * @summary List active provisioned school tenants (paginated)
  */
 export const platformSchoolControllerListSchools = (
-    
+    params?: PlatformSchoolControllerListSchoolsParams,
  options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customFetchInstance<void>(
-      {url: `/api/v1/platform/schools`, method: 'GET', signal
+      return customFetchInstance<PlatformSchoolListResponseDto>(
+      {url: `/api/v1/platform/schools`, method: 'GET',
+        params, signal
     },
       options);
     }
@@ -49,23 +62,23 @@ export const platformSchoolControllerListSchools = (
 
 
 
-export const getPlatformSchoolControllerListSchoolsQueryKey = () => {
+export const getPlatformSchoolControllerListSchoolsQueryKey = (params?: PlatformSchoolControllerListSchoolsParams,) => {
     return [
-    `/api/v1/platform/schools`
+    `/api/v1/platform/schools`, ...(params ? [params]: [])
     ] as const;
     }
 
     
-export const getPlatformSchoolControllerListSchoolsQueryOptions = <TData = Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError, TData>>, request?: SecondParameter<typeof customFetchInstance>}
+export const getPlatformSchoolControllerListSchoolsQueryOptions = <TData = Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError = unknown>(params?: PlatformSchoolControllerListSchoolsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError, TData>>, request?: SecondParameter<typeof customFetchInstance>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getPlatformSchoolControllerListSchoolsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getPlatformSchoolControllerListSchoolsQueryKey(params);
 
   
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof platformSchoolControllerListSchools>>> = ({ signal }) => platformSchoolControllerListSchools(requestOptions, signal);
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof platformSchoolControllerListSchools>>> = ({ signal }) => platformSchoolControllerListSchools(params, requestOptions, signal);
 
       
 
@@ -79,7 +92,7 @@ export type PlatformSchoolControllerListSchoolsQueryError = unknown
 
 
 export function usePlatformSchoolControllerListSchools<TData = Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError = unknown>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError, TData>> & Pick<
+ params: undefined |  PlatformSchoolControllerListSchoolsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof platformSchoolControllerListSchools>>,
           TError,
@@ -89,7 +102,7 @@ export function usePlatformSchoolControllerListSchools<TData = Awaited<ReturnTyp
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function usePlatformSchoolControllerListSchools<TData = Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError, TData>> & Pick<
+ params?: PlatformSchoolControllerListSchoolsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof platformSchoolControllerListSchools>>,
           TError,
@@ -99,7 +112,7 @@ export function usePlatformSchoolControllerListSchools<TData = Awaited<ReturnTyp
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function usePlatformSchoolControllerListSchools<TData = Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError, TData>>, request?: SecondParameter<typeof customFetchInstance>}
+ params?: PlatformSchoolControllerListSchoolsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError, TData>>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -107,11 +120,11 @@ export function usePlatformSchoolControllerListSchools<TData = Awaited<ReturnTyp
  */
 
 export function usePlatformSchoolControllerListSchools<TData = Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError = unknown>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError, TData>>, request?: SecondParameter<typeof customFetchInstance>}
+ params?: PlatformSchoolControllerListSchoolsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof platformSchoolControllerListSchools>>, TError, TData>>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getPlatformSchoolControllerListSchoolsQueryOptions(options)
+  const queryOptions = getPlatformSchoolControllerListSchoolsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -127,13 +140,15 @@ export function usePlatformSchoolControllerListSchools<TData = Awaited<ReturnTyp
  * @summary Provision a new tenant school with SECURITY DEFINER and built-in roles
  */
 export const platformSchoolControllerProvisionSchool = (
-    
+    createSchoolDto: CreateSchoolDto,
  options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customFetchInstance<void>(
-      {url: `/api/v1/platform/schools`, method: 'POST', signal
+      return customFetchInstance<PlatformSchoolProvisionResponseDto>(
+      {url: `/api/v1/platform/schools`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createSchoolDto, signal
     },
       options);
     }
@@ -141,8 +156,8 @@ export const platformSchoolControllerProvisionSchool = (
 
 
 export const getPlatformSchoolControllerProvisionSchoolMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerProvisionSchool>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerProvisionSchool>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerProvisionSchool>>, TError,{data: CreateSchoolDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerProvisionSchool>>, TError,{data: CreateSchoolDto}, TContext> => {
 
 const mutationKey = ['platformSchoolControllerProvisionSchool'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -154,10 +169,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformSchoolControllerProvisionSchool>>, void> = () => {
-          
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformSchoolControllerProvisionSchool>>, {data: CreateSchoolDto}> = (props) => {
+          const {data} = props ?? {};
 
-          return  platformSchoolControllerProvisionSchool(requestOptions)
+          return  platformSchoolControllerProvisionSchool(data,requestOptions)
         }
 
         
@@ -166,18 +181,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PlatformSchoolControllerProvisionSchoolMutationResult = NonNullable<Awaited<ReturnType<typeof platformSchoolControllerProvisionSchool>>>
-    
+    export type PlatformSchoolControllerProvisionSchoolMutationBody = CreateSchoolDto
     export type PlatformSchoolControllerProvisionSchoolMutationError = void
 
     /**
  * @summary Provision a new tenant school with SECURITY DEFINER and built-in roles
  */
 export const usePlatformSchoolControllerProvisionSchool = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerProvisionSchool>>, TError,void, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerProvisionSchool>>, TError,{data: CreateSchoolDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof platformSchoolControllerProvisionSchool>>,
         TError,
-        void,
+        {data: CreateSchoolDto},
         TContext
       > => {
 
@@ -194,7 +209,7 @@ export const platformSchoolControllerReseedRoles = (
 ) => {
       
       
-      return customFetchInstance<void>(
+      return customFetchInstance<PlatformReseedRolesResponseDto>(
       {url: `/api/v1/platform/schools/${id}/reseed-roles`, method: 'POST', signal
     },
       options);
@@ -252,12 +267,15 @@ export const usePlatformSchoolControllerReseedRoles = <TError = void,
  */
 export const platformSchoolControllerCreateInvite = (
     id: string,
+    createPrincipalInviteDto: CreatePrincipalInviteDto,
  options?: SecondParameter<typeof customFetchInstance>,signal?: AbortSignal
 ) => {
       
       
-      return customFetchInstance<void>(
-      {url: `/api/v1/platform/schools/${id}/invites`, method: 'POST', signal
+      return customFetchInstance<PlatformPrincipalInviteResponseDto>(
+      {url: `/api/v1/platform/schools/${id}/invites`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createPrincipalInviteDto, signal
     },
       options);
     }
@@ -265,8 +283,8 @@ export const platformSchoolControllerCreateInvite = (
 
 
 export const getPlatformSchoolControllerCreateInviteMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerCreateInvite>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerCreateInvite>>, TError,{id: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerCreateInvite>>, TError,{id: string;data: CreatePrincipalInviteDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerCreateInvite>>, TError,{id: string;data: CreatePrincipalInviteDto}, TContext> => {
 
 const mutationKey = ['platformSchoolControllerCreateInvite'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -278,10 +296,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformSchoolControllerCreateInvite>>, {id: string}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformSchoolControllerCreateInvite>>, {id: string;data: CreatePrincipalInviteDto}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  platformSchoolControllerCreateInvite(id,requestOptions)
+          return  platformSchoolControllerCreateInvite(id,data,requestOptions)
         }
 
         
@@ -290,18 +308,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PlatformSchoolControllerCreateInviteMutationResult = NonNullable<Awaited<ReturnType<typeof platformSchoolControllerCreateInvite>>>
-    
+    export type PlatformSchoolControllerCreateInviteMutationBody = CreatePrincipalInviteDto
     export type PlatformSchoolControllerCreateInviteMutationError = void
 
     /**
  * @summary Create and dispatch principal onboarding invite for a tenant school
  */
 export const usePlatformSchoolControllerCreateInvite = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerCreateInvite>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerCreateInvite>>, TError,{id: string;data: CreatePrincipalInviteDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof platformSchoolControllerCreateInvite>>,
         TError,
-        {id: string},
+        {id: string;data: CreatePrincipalInviteDto},
         TContext
       > => {
 
@@ -315,11 +333,14 @@ export const usePlatformSchoolControllerCreateInvite = <TError = void,
 export const platformSchoolControllerToggleFeature = (
     id: string,
     featureKey: string,
+    toggleFeatureDto: ToggleFeatureDto,
  options?: SecondParameter<typeof customFetchInstance>,) => {
       
       
-      return customFetchInstance<void>(
-      {url: `/api/v1/platform/schools/${id}/features/${featureKey}`, method: 'PUT'
+      return customFetchInstance<PlatformToggleFeatureResponseDto>(
+      {url: `/api/v1/platform/schools/${id}/features/${featureKey}`, method: 'PUT',
+      headers: {'Content-Type': 'application/json', },
+      data: toggleFeatureDto
     },
       options);
     }
@@ -327,8 +348,8 @@ export const platformSchoolControllerToggleFeature = (
 
 
 export const getPlatformSchoolControllerToggleFeatureMutationOptions = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerToggleFeature>>, TError,{id: string;featureKey: string}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerToggleFeature>>, TError,{id: string;featureKey: string}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerToggleFeature>>, TError,{id: string;featureKey: string;data: ToggleFeatureDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+): UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerToggleFeature>>, TError,{id: string;featureKey: string;data: ToggleFeatureDto}, TContext> => {
 
 const mutationKey = ['platformSchoolControllerToggleFeature'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -340,10 +361,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformSchoolControllerToggleFeature>>, {id: string;featureKey: string}> = (props) => {
-          const {id,featureKey} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof platformSchoolControllerToggleFeature>>, {id: string;featureKey: string;data: ToggleFeatureDto}> = (props) => {
+          const {id,featureKey,data} = props ?? {};
 
-          return  platformSchoolControllerToggleFeature(id,featureKey,requestOptions)
+          return  platformSchoolControllerToggleFeature(id,featureKey,data,requestOptions)
         }
 
         
@@ -352,18 +373,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type PlatformSchoolControllerToggleFeatureMutationResult = NonNullable<Awaited<ReturnType<typeof platformSchoolControllerToggleFeature>>>
-    
+    export type PlatformSchoolControllerToggleFeatureMutationBody = ToggleFeatureDto
     export type PlatformSchoolControllerToggleFeatureMutationError = void
 
     /**
  * @summary Enable or disable a feature flag for a tenant school
  */
 export const usePlatformSchoolControllerToggleFeature = <TError = void,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerToggleFeature>>, TError,{id: string;featureKey: string}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof platformSchoolControllerToggleFeature>>, TError,{id: string;featureKey: string;data: ToggleFeatureDto}, TContext>, request?: SecondParameter<typeof customFetchInstance>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof platformSchoolControllerToggleFeature>>,
         TError,
-        {id: string;featureKey: string},
+        {id: string;featureKey: string;data: ToggleFeatureDto},
         TContext
       > => {
 

@@ -40,22 +40,23 @@ function generateTotp(secretBase32, timeStepSeconds = 30) {
   return String(code % 1_000_000).padStart(6, "0");
 }
 
-const lastUsedStepBySecret = new Map();
-
-async function generateNextTotp(secretBase32, timeStepSeconds = 30) {
-  const lastStep = lastUsedStepBySecret.get(secretBase32);
-  let currentStep = Math.floor(Date.now() / 1000 / timeStepSeconds);
-  const msRemainingInWindow = 30000 - (Date.now() % 30000);
-  if (msRemainingInWindow < 3000 || (lastStep !== undefined && currentStep <= lastStep)) {
-    const waitMs =
-      lastStep !== undefined && currentStep <= lastStep
-        ? (lastStep + 1 - currentStep) * 30000 - (Date.now() % 30000) + 500
-        : msRemainingInWindow + 500;
-    await new Promise((r) => setTimeout(r, Math.max(500, waitMs)));
-    currentStep = Math.floor(Date.now() / 1000 / timeStepSeconds);
-  }
-  lastUsedStepBySecret.set(secretBase32, currentStep);
-  return { code: generateTotp(secretBase32, timeStepSeconds), step: currentStep };
+function createTotpSequencer() {
+  const lastUsedStepBySecret = new Map();
+  return async function nextTotp(secretBase32, timeStepSeconds = 30) {
+    const lastStep = lastUsedStepBySecret.get(secretBase32);
+    let currentStep = Math.floor(Date.now() / 1000 / timeStepSeconds);
+    const msRemainingInWindow = 30000 - (Date.now() % 30000);
+    if (msRemainingInWindow < 3000 || (lastStep !== undefined && currentStep <= lastStep)) {
+      const waitMs =
+        lastStep !== undefined && currentStep <= lastStep
+          ? (lastStep + 1 - currentStep) * 30000 - (Date.now() % 30000) + 500
+          : msRemainingInWindow + 500;
+      await new Promise((r) => setTimeout(r, Math.max(500, waitMs)));
+      currentStep = Math.floor(Date.now() / 1000 / timeStepSeconds);
+    }
+    lastUsedStepBySecret.set(secretBase32, currentStep);
+    return { code: generateTotp(secretBase32, timeStepSeconds), step: currentStep };
+  };
 }
 
 function runComposeSql(sql) {
@@ -163,7 +164,9 @@ async function flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId
     const totpSecret = await secretInput.inputValue();
     assert(totpSecret.length > 8, "Expected non-empty manual TOTP secret");
 
-    await page.getByLabel("6-digit verification code").fill(generateTotp(totpSecret));
+    const totp = createTotpSequencer();
+    const { code: enableTotpCode } = await totp(totpSecret);
+    await page.getByLabel("6-digit verification code").fill(enableTotpCode);
     await page.getByRole("button", { name: "Enable two-factor authentication" }).click();
 
     await page
@@ -178,14 +181,15 @@ async function flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId
     await page.getByRole("button", { name: "Continue" }).click();
     await page.waitForURL("**/login", { timeout: 15000 });
 
-    return { principalEmail, principalPassword, totpSecret, recoveryCodes };
+    return { principalEmail, principalPassword, totpSecret, recoveryCodes, nextTotp: totp };
   } finally {
     await context.close();
   }
 }
 
 async function flowB_LoginWithTotpAndRecovery(browser, principalCtx) {
-  const { schoolSlug, principalEmail, principalPassword, totpSecret, recoveryCodes } = principalCtx;
+  const { schoolSlug, principalEmail, principalPassword, totpSecret, recoveryCodes, nextTotp } =
+    principalCtx;
   const context = await browser.newContext();
   const page = await context.newPage();
 
@@ -198,7 +202,7 @@ async function flowB_LoginWithTotpAndRecovery(browser, principalCtx) {
     await page.getByRole("button", { name: "Sign In" }).click();
 
     await page.waitForURL("**/2fa/verify", { timeout: 15000 });
-    const { code: totpCode, step: lastTotpStep } = await generateNextTotp(totpSecret);
+    const { code: totpCode } = await nextTotp(totpSecret);
     await page.getByLabel("Authentication code").fill(totpCode);
     await page.getByRole("button", { name: "Verify code" }).click();
     await page.waitForURL("**/login", { timeout: 15000 });
@@ -228,7 +232,7 @@ async function flowB_LoginWithTotpAndRecovery(browser, principalCtx) {
     assert(recoveryBody.accessToken, "Expected principal accessToken from recovery login");
     await page.waitForURL("**/login", { timeout: 15000 });
     await page.getByRole("heading", { name: "Signed in" }).waitFor({ timeout: 15000 });
-    return { accessToken: recoveryBody.accessToken, lastTotpStep };
+    return { accessToken: recoveryBody.accessToken };
   } finally {
     await context.close();
   }
@@ -492,28 +496,67 @@ async function flowF_TwoTabRefreshLogoutAndNegativeControl(
   }
 }
 
-async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
-  browser,
-  {
-    schoolSlug,
-    principalEmail,
-    principalPassword,
-    principalTotpSecret,
-    principalToken,
-    teacherRoleId,
-    accountantRoleId,
-  },
-) {
+async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(browser, { platformToken }) {
+  // Provision an isolated tenant school for flow (g) so its 2FA principal, secrets, and admin count
+  // are 100% independent of flows (a), (b), and (h) (BACKLOG 22).
+  const gateSchoolSlug = `gate-school-${Date.now().toString().slice(-6)}`;
+  const gateSchoolRes = await apiJson("/platform/schools", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${platformToken}` },
+    body: JSON.stringify({
+      name: "Compose Gate School",
+      slug: gateSchoolSlug,
+      planSlug: "starter",
+    }),
+  });
+  const gateSchoolId = gateSchoolRes.id;
+
+  const gatePrincipalEmail = `gate.principal.${Date.now()}@compose.edu`;
+  const gatePrincipalPassword = "GatePrincipalPass123!";
+  await apiJson(`/platform/schools/${gateSchoolId}/invites`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${platformToken}` },
+    body: JSON.stringify({
+      email: gatePrincipalEmail,
+      firstName: "Gaurav",
+      lastName: "Principal",
+    }),
+  });
+  const gateInviteToken = await readLatestTokenFromMailpit(gatePrincipalEmail);
+  const gateJoin = await apiJson("/auth/invites/join", {
+    method: "POST",
+    body: JSON.stringify({ token: gateInviteToken, password: gatePrincipalPassword }),
+  });
+  const gateSetup = await apiJson("/auth/2fa/setup", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${gateJoin.temporaryToken}` },
+    body: JSON.stringify({}),
+  });
+  const gatePrincipalTotp = createTotpSequencer();
+  const { code: gateEnableCode } = await gatePrincipalTotp(gateSetup.secret);
+  const gateEnable = await apiJson("/auth/2fa/enable", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${gateSetup.temporaryToken ?? gateJoin.temporaryToken}` },
+    body: JSON.stringify({ code: gateEnableCode }),
+  });
+  const gatePrincipalToken = gateEnable.accessToken;
+  const gateRoles = await apiJson("/identity/roles", {
+    headers: { Authorization: `Bearer ${gatePrincipalToken}` },
+  });
+  const gateTeacherRole = gateRoles.find((r) => r.slug === "teacher");
+  const gateAccountantRole = gateRoles.find((r) => r.slug === "accountant");
+  assert(gateTeacherRole && gateAccountantRole, "gate teacher and accountant roles must exist");
+
   const teacherEmail = `gate.teacher.${Date.now()}@compose.edu`;
   const teacherPassword = "GateTeacherPass123!";
   await apiJson("/identity/invites", {
     method: "POST",
-    headers: { Authorization: `Bearer ${principalToken}` },
+    headers: { Authorization: `Bearer ${gatePrincipalToken}` },
     body: JSON.stringify({
       email: teacherEmail,
       firstName: "Gita",
       lastName: "Teacher",
-      roleId: teacherRoleId,
+      roleId: gateTeacherRole.id,
     }),
   });
   const inviteToken = await readLatestTokenFromMailpit(teacherEmail);
@@ -524,18 +567,18 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
   const teacherUserId = joinRes.user?.id;
   assert(teacherUserId, "Joined teacher user.id is required");
 
-  // 1. Principal signs in and sees Roles & user access capability + Security Settings
+  // 1. Isolated flow-g Principal signs in and sees Roles & user access capability + Security Settings
   const principalContext = await browser.newContext();
   const principalPage = await principalContext.newPage();
   try {
     await principalPage.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
-    await principalPage.getByLabel("School Identifier").fill(schoolSlug);
-    await principalPage.getByLabel("Email").fill(principalEmail);
-    await principalPage.getByLabel("Password").fill(principalPassword);
+    await principalPage.getByLabel("School Identifier").fill(gateSchoolSlug);
+    await principalPage.getByLabel("Email").fill(gatePrincipalEmail);
+    await principalPage.getByLabel("Password").fill(gatePrincipalPassword);
     await principalPage.getByRole("button", { name: "Sign In" }).click();
 
     await principalPage.waitForURL("**/2fa/verify", { timeout: 15000 });
-    const { code: principalTotpCode } = await generateNextTotp(principalTotpSecret);
+    const { code: principalTotpCode } = await gatePrincipalTotp(gateSetup.secret);
     await principalPage.getByLabel("Authentication code").fill(principalTotpCode);
     await principalPage.getByRole("button", { name: "Verify code" }).click();
     await principalPage.waitForURL("**/login", { timeout: 15000 });
@@ -555,7 +598,7 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
   const teacherPage = await teacherContext.newPage();
   try {
     await teacherPage.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
-    await teacherPage.getByLabel("School Identifier").fill(schoolSlug);
+    await teacherPage.getByLabel("School Identifier").fill(gateSchoolSlug);
     await teacherPage.getByLabel("Email").fill(teacherEmail);
     await teacherPage.getByLabel("Password").fill(teacherPassword);
     await teacherPage.getByRole("button", { name: "Sign In" }).click();
@@ -567,8 +610,8 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     // 3. Principal assigns accountant role (requires 2FA) while teacher has an active session
     await apiJson("/identity/roles/assign", {
       method: "POST",
-      headers: { Authorization: `Bearer ${principalToken}` },
-      body: JSON.stringify({ userId: teacherUserId, roleId: accountantRoleId }),
+      headers: { Authorization: `Bearer ${gatePrincipalToken}` },
+      body: JSON.stringify({ userId: teacherUserId, roleId: gateAccountantRole.id }),
     });
 
     // Reload teacher shell -> PoliciesGuard returns 403 TWO_FACTOR_REQUIRED -> enrollment gate appears
@@ -580,7 +623,9 @@ async function flowG_RolePermissionsAndTwoFactorEnrollmentGate(
     await secretInput.waitFor({ timeout: 15000 });
     const newSecret = await secretInput.inputValue();
 
-    await teacherPage.getByLabel("6-digit verification code").fill(generateTotp(newSecret));
+    const teacherTotp = createTotpSequencer();
+    const { code: newSecretCode } = await teacherTotp(newSecret);
+    await teacherPage.getByLabel("6-digit verification code").fill(newSecretCode);
     await teacherPage.getByRole("button", { name: "Enable two-factor authentication" }).click();
     await teacherPage
       .getByRole("heading", { name: "Save your recovery codes" })
@@ -616,6 +661,7 @@ async function flowH_RoleDesignerLifecycle(
     principalEmail,
     principalPassword,
     principalTotpSecret,
+    principalNextTotp,
     principalToken,
     teacherRoleId,
   },
@@ -653,7 +699,8 @@ async function flowH_RoleDesignerLifecycle(
     headers: { Authorization: `Bearer ${subJoin.temporaryToken}` },
     body: JSON.stringify({}),
   });
-  const { code: subEnableCode } = await generateNextTotp(subSetup.secret);
+  const subTotp = createTotpSequencer();
+  const { code: subEnableCode } = await subTotp(subSetup.secret);
   await apiJson("/auth/2fa/enable", {
     method: "POST",
     headers: { Authorization: `Bearer ${subSetup.temporaryToken ?? subJoin.temporaryToken}` },
@@ -690,7 +737,7 @@ async function flowH_RoleDesignerLifecycle(
     await principalPage.getByLabel("Password").fill(principalPassword);
     await principalPage.getByRole("button", { name: "Sign In" }).click();
     await principalPage.waitForURL("**/2fa/verify", { timeout: 15000 });
-    const { code: pCode } = await generateNextTotp(principalTotpSecret);
+    const { code: pCode } = await principalNextTotp(principalTotpSecret);
     await principalPage.getByLabel("Authentication code").fill(pCode);
     await principalPage.getByRole("button", { name: "Verify code" }).click();
     await principalPage.waitForURL("**/login", { timeout: 15000 });
@@ -768,7 +815,7 @@ async function flowH_RoleDesignerLifecycle(
       await subPage.getByLabel("Password").fill(subPass);
       await subPage.getByRole("button", { name: "Sign In" }).click();
       await subPage.waitForURL("**/2fa/verify", { timeout: 15000 });
-      const { code: subCode } = await generateNextTotp(subSetup.secret);
+      const { code: subCode } = await subTotp(subSetup.secret);
       await subPage.getByLabel("Authentication code").fill(subCode);
       await subPage.getByRole("button", { name: "Verify code" }).click();
       await subPage.waitForURL("**/login", { timeout: 15000 });
@@ -839,7 +886,13 @@ async function flowH_RoleDesignerLifecycle(
     await principalPage.getByText("Role unassigned.").waitFor({ timeout: 15000 });
 
     // Deactivate Rohan Staff via confirm dialog -> Inactive badge appears
-    await principalPage.getByRole("button", { name: "Deactivate" }).last().click();
+    await principalPage
+      .locator("section", { hasText: "School user directory" })
+      .locator("div")
+      .filter({ hasText: staffEmail })
+      .getByRole("button", { name: "Deactivate" })
+      .last()
+      .click();
     await principalPage.getByText("Deactivate user account?").waitFor({ timeout: 15000 });
     await principalPage.getByRole("dialog").getByRole("button", { name: "Deactivate" }).click();
     await principalPage.getByText("User deactivated.").waitFor({ timeout: 15000 });
@@ -868,6 +921,171 @@ async function flowH_RoleDesignerLifecycle(
   }
 }
 
+async function flowI_PlatformUiAndFeaturePropagation(browser, { adminEmail, adminPassword }) {
+  const tag = Date.now().toString().slice(-6);
+  const rotatedAdminPassword =
+    process.env.PLATFORM_ADMIN_NEW_PASSWORD || "PlatformComposePass!2026";
+  const uiSchoolName = `Platform UI School ${tag}`;
+  const uiSchoolSlug = `platform-ui-${tag}`;
+  const uiPrincipalEmail = `ui.principal.${tag}@compose.edu`;
+  const uiPrincipalPassword = "UiPrincipalPass123!";
+  const platTotp = createTotpSequencer();
+
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  let platSecret = "";
+
+  try {
+    // Verify preview query params have zero effect on live production (platform) routes
+    await page.goto(`${WEB_URL}/platform/2fa?disableAutoRedirect=true&initialExpired=true`, {
+      waitUntil: "networkidle",
+    });
+    await page.waitForURL("**/platform/login", { timeout: 15000 });
+
+    await page.goto(`${WEB_URL}/platform/login?initialRateLimitSeconds=45`, {
+      waitUntil: "networkidle",
+    });
+    assert.equal(
+      await page.getByText(/Too many attempts/i).count(),
+      0,
+      "Preview cooldown query param must be inert in production",
+    );
+
+    // 1. Platform login -> forced first-login password change -> 2FA setup + recovery ack -> /platform/schools
+    await page.getByLabel("Administrator email").fill(adminEmail);
+    await page.getByLabel("Password").fill(adminPassword);
+    await page.getByRole("button", { name: "Continue" }).click();
+
+    await page.waitForURL("**/platform/first-login", { timeout: 15000 });
+    await page.getByLabel("New password", { exact: true }).fill(rotatedAdminPassword);
+    await page.getByLabel("Confirm new password").fill(rotatedAdminPassword);
+    await page.getByRole("button", { name: "Save password & continue" }).click();
+
+    await page.waitForURL("**/platform/2fa", { timeout: 15000 });
+    const secretInput = page.locator("#platform-manual-secret");
+    await secretInput.waitFor({ timeout: 15000 });
+    platSecret = await secretInput.inputValue();
+    assert(platSecret.length > 8, "Expected non-empty platform TOTP secret");
+
+    const { code: platEnableCode } = await platTotp(platSecret);
+    await page.getByLabel("6-digit authenticator code").fill(platEnableCode);
+    await page.getByRole("button", { name: "Enable two-factor authentication" }).click();
+
+    await page
+      .getByRole("heading", { name: "Save your platform recovery codes" })
+      .waitFor({ timeout: 15000 });
+    await page.getByLabel("I have saved my platform recovery codes securely").check();
+    await page.getByRole("button", { name: "Continue to Platform Console" }).click();
+    await page.waitForURL("**/platform/schools", { timeout: 15000 });
+    await page
+      .getByRole("heading", { name: "Schools & Tenant Control" })
+      .waitFor({ timeout: 15000 });
+
+    // 2. Provision school
+    await page.getByRole("button", { name: "Provision school" }).click();
+    await page.locator("#provision-school-name").fill(uiSchoolName);
+    await page.locator("#provision-school-slug").fill(uiSchoolSlug);
+    await page.locator("#provision-school-plan").fill("starter");
+    await page.getByRole("dialog").getByRole("button", { name: "Provision school" }).click();
+    await page.getByText(`Provisioned ${uiSchoolName} (${uiSchoolSlug}).`).waitFor({
+      timeout: 15000,
+    });
+
+    const schoolCard = page.locator("article", { hasText: uiSchoolSlug });
+    await schoolCard.waitFor({ timeout: 15000 });
+
+    // 3. Invite principal (generic message only, no email echo)
+    await schoolCard.getByRole("button", { name: "Invite principal" }).click();
+    await page.locator("#invite-principal-email").fill(uiPrincipalEmail);
+    await page.getByRole("button", { name: "Send principal invitation" }).click();
+    await page
+      .getByRole("dialog")
+      .getByText("If eligible, an invitation has been dispatched.")
+      .waitFor({ timeout: 15000 });
+    const inviteModalText = await page.getByRole("dialog").innerText();
+    assert(
+      !inviteModalText.includes(uiPrincipalEmail),
+      "Platform invite confirmation must not echo invited email",
+    );
+    await page.getByRole("dialog").getByRole("button", { name: "Confirm" }).click();
+
+    // 4. Toggle biometric_attendance ON via confirm dialog
+    await schoolCard
+      .getByRole("switch", { name: `Biometric Attendance for ${uiSchoolName}` })
+      .click();
+    await page.getByText(`Enable Biometric Attendance for ${uiSchoolName}?`).waitFor({
+      timeout: 15000,
+    });
+    await page.getByRole("dialog").getByRole("button", { name: "Confirm" }).click();
+    await page
+      .getByText(`Biometric Attendance enabled for ${uiSchoolName}.`)
+      .waitFor({ timeout: 15000 });
+
+    // 5. Reseed roles confirm
+    await schoolCard.getByRole("button", { name: "Reseed roles" }).click();
+    await page.getByText(`Reseed built-in roles for ${uiSchoolName}?`).waitFor({ timeout: 15000 });
+    await page.getByRole("dialog").getByRole("button", { name: "Reseed built-in roles" }).click();
+    await page
+      .getByText(new RegExp(`Reseeded \\d+ built-in roles for ${uiSchoolName}\\.`))
+      .waitFor({ timeout: 15000 });
+
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.waitForURL("**/platform/login", { timeout: 15000 });
+  } finally {
+    await context.close();
+  }
+
+  // 6. Invited principal joins via Mailpit + /join-school and sees toggled feature via /identity/features/enabled
+  const uiPrincipalInviteToken = await readLatestTokenFromMailpit(uiPrincipalEmail);
+  const pContext = await browser.newContext();
+  const pPage = await pContext.newPage();
+  const uiPrincipalTotp = createTotpSequencer();
+
+  try {
+    await pPage.goto(`${WEB_URL}/join-school#token=${encodeURIComponent(uiPrincipalInviteToken)}`, {
+      waitUntil: "networkidle",
+    });
+    await pPage.getByLabel("New Password").fill(uiPrincipalPassword);
+    await pPage.getByLabel("Confirm Password").fill(uiPrincipalPassword);
+    await pPage.getByRole("button", { name: "Create account" }).click();
+
+    await pPage.waitForURL("**/2fa/setup", { timeout: 15000 });
+    const pSecretInput = pPage.locator("#twofa-manual-secret");
+    await pSecretInput.waitFor({ timeout: 15000 });
+    const pSecret = await pSecretInput.inputValue();
+
+    const enableResPromise = pPage.waitForResponse(
+      (res) => res.url().includes("/api/v1/auth/2fa/enable") && res.request().method() === "POST",
+    );
+    const { code: pEnableCode } = await uiPrincipalTotp(pSecret);
+    await pPage.getByLabel("6-digit verification code").fill(pEnableCode);
+    await pPage.getByRole("button", { name: "Enable two-factor authentication" }).click();
+    const enableRes = await enableResPromise;
+    const enableBody = await enableRes.json();
+    assert(enableBody.accessToken, "Expected principal accessToken from join 2FA enable");
+
+    await pPage
+      .getByRole("heading", { name: "Save your recovery codes" })
+      .waitFor({ timeout: 15000 });
+    await pPage.getByLabel("I have saved my recovery codes").check();
+    await pPage.getByRole("button", { name: "Continue" }).click();
+    await pPage.waitForURL("**/login", { timeout: 15000 });
+
+    const enabledFeaturesRes = await apiJson("/identity/features/enabled", {
+      headers: { Authorization: `Bearer ${enableBody.accessToken}` },
+    });
+    assert(
+      Array.isArray(enabledFeaturesRes.enabledFeatures) &&
+        enabledFeaturesRes.enabledFeatures.includes("biometric_attendance"),
+      `Expected biometric_attendance in principal enabledFeatures, got ${JSON.stringify(enabledFeaturesRes)}`,
+    );
+  } finally {
+    await pContext.close();
+  }
+
+  return { rotatedAdminPassword, platSecret, platTotp };
+}
+
 async function main() {
   const adminEmail = process.env.PLATFORM_ADMIN_EMAIL;
   const adminPassword = process.env.PLATFORM_ADMIN_PASSWORD;
@@ -875,37 +1093,6 @@ async function main() {
     adminEmail && adminPassword,
     "PLATFORM_ADMIN_EMAIL and PLATFORM_ADMIN_PASSWORD are required",
   );
-
-  // Platform Admin login + school provisioning
-  const platLogin = await apiJson("/platform/auth/login", {
-    method: "POST",
-    body: JSON.stringify({ email: adminEmail, password: adminPassword }),
-  });
-  assert.equal(platLogin.scope, "platform_2fa_setup_pending");
-
-  const platSetup = await apiJson("/platform/auth/2fa/setup", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${platLogin.temporaryToken}` },
-    body: JSON.stringify({}),
-  });
-  const platEnable = await apiJson("/platform/auth/2fa/enable", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${platLogin.temporaryToken}` },
-    body: JSON.stringify({ code: generateTotp(platSetup.secret) }),
-  });
-  const platformToken = platEnable.accessToken;
-
-  const schoolSlug = `compose-school-${Date.now().toString().slice(-6)}`;
-  const schoolRes = await apiJson("/platform/schools", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${platformToken}` },
-    body: JSON.stringify({
-      name: "Compose Integration School",
-      slug: schoolSlug,
-      planSlug: "starter",
-    }),
-  });
-  const schoolId = schoolRes.id;
 
   const browser = await chromium.launch({ headless: true });
   const cspViolations = [];
@@ -935,7 +1122,38 @@ async function main() {
     });
     return context;
   };
+
   try {
+    const { rotatedAdminPassword, platSecret, platTotp } = await runFlow(
+      "i: /platform UI onboarding, school provision, invite, feature toggle, reseed & principal feature check",
+      () => flowI_PlatformUiAndFeaturePropagation(browser, { adminEmail, adminPassword }),
+    );
+
+    // Sign in as bootstrapped Platform Admin (post-rotation) to seed flows (a)-(h)
+    const platLogin = await apiJson("/platform/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email: adminEmail, password: rotatedAdminPassword }),
+    });
+    assert.equal(platLogin.scope, "platform_2fa_pending");
+    const { code: platVerifyCode } = await platTotp(platSecret);
+    const platVerify = await apiJson("/platform/auth/2fa/verify", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${platLogin.temporaryToken}` },
+      body: JSON.stringify({ code: platVerifyCode }),
+    });
+    const platformToken = platVerify.accessToken;
+
+    const schoolSlug = `compose-school-${Date.now().toString().slice(-6)}`;
+    const schoolRes = await apiJson("/platform/schools", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${platformToken}` },
+      body: JSON.stringify({
+        name: "Compose Integration School",
+        slug: schoolSlug,
+        planSlug: "starter",
+      }),
+    });
+    const schoolId = schoolRes.id;
     const principalCtx = await runFlow("a: principal invite, join, 2FA setup & recovery ack", () =>
       flowA_PrincipalJoinAnd2faSetup(browser, { platformToken, schoolId }),
     );
@@ -998,18 +1216,9 @@ async function main() {
       }),
     );
 
-    const accountantRole = roles.find((r) => r.slug === "accountant");
-    assert(accountantRole, "accountant role must exist");
-
     await runFlow("g: role permissions, 2FA enrollment gate, and logout-everywhere broadcast", () =>
       flowG_RolePermissionsAndTwoFactorEnrollmentGate(browser, {
-        schoolSlug,
-        principalEmail: principalCtx.principalEmail,
-        principalPassword: principalCtx.principalPassword,
-        principalTotpSecret: principalCtx.totpSecret,
-        principalToken,
-        teacherRoleId: teacherRole.id,
-        accountantRoleId: accountantRole.id,
+        platformToken,
       }),
     );
 
@@ -1021,6 +1230,7 @@ async function main() {
           principalEmail: principalCtx.principalEmail,
           principalPassword: principalCtx.principalPassword,
           principalTotpSecret: principalCtx.totpSecret,
+          principalNextTotp: principalCtx.nextTotp,
           principalToken,
           teacherRoleId: teacherRole.id,
         }),
@@ -1029,10 +1239,10 @@ async function main() {
     assert.strictEqual(
       cspViolations.length,
       0,
-      `Expected 0 Report-Only CSP violations across flows (a)-(h), got ${cspViolations.length}: ${cspViolations.join(" | ")}`,
+      `Expected 0 Report-Only CSP violations across flows (a)-(i), got ${cspViolations.length}: ${cspViolations.join(" | ")}`,
     );
     console.log(`CSP REPORT-ONLY VIOLATIONS: ${cspViolations.length}`);
-    console.log("SUCCESS: All Phase 14a-2, 14b & 14c Compose E2E flows (a)-(h) passed.");
+    console.log("SUCCESS: All Phase 14a-2, 14b, 14c & 14d Compose E2E flows (a)-(i) passed.");
   } finally {
     await browser.close();
   }
