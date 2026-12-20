@@ -89,9 +89,13 @@ export function PlatformSchoolsWorkspace({
   initialInviteConfirmation = null,
   initialTogglingKey = null,
 }: PlatformSchoolsWorkspaceProps) {
+  const isNonProd = process.env.NODE_ENV !== "production";
+  const effectivePreviewModal = isNonProd ? initialPreviewModal : null;
+  const effectiveInviteConfirmation = isNonProd ? initialInviteConfirmation : null;
+  const effectiveTogglingKey = isNonProd ? initialTogglingKey : null;
   const t = useTranslations("app.platform.schools");
 
-  const [provisionOpen, setProvisionOpen] = React.useState(initialPreviewModal === "provision");
+  const [provisionOpen, setProvisionOpen] = React.useState(effectivePreviewModal === "provision");
   const [provisionName, setProvisionName] = React.useState(provisionDraft?.name ?? "");
   const [provisionSlug, setProvisionSlug] = React.useState(provisionDraft?.slug ?? "");
   const [provisionPlan, setProvisionPlan] = React.useState(provisionDraft?.planSlug ?? "");
@@ -107,7 +111,7 @@ export function PlatformSchoolsWorkspace({
     featureKey: PlatformSchoolListResponseDtoItemsItemFeaturesItemFeatureKey;
     nextEnabled: boolean;
   } | null>(() =>
-    initialPreviewModal === "feature_confirm" && schools[0]
+    effectivePreviewModal === "feature_confirm" && schools[0]
       ? {
           school: schools[0],
           featureKey:
@@ -122,11 +126,12 @@ export function PlatformSchoolsWorkspace({
         }
       : null,
   );
-  const [togglingKey, setTogglingKey] = React.useState<string | null>(initialTogglingKey);
+  const [togglingKey, setTogglingKey] = React.useState<string | null>(effectiveTogglingKey);
 
   const [inviteTarget, setInviteTarget] =
     React.useState<PlatformSchoolListResponseDtoItemsItem | null>(
-      (initialPreviewModal === "invite" || initialPreviewModal === "invite_confirm") && schools[0]
+      (effectivePreviewModal === "invite" || effectivePreviewModal === "invite_confirm") &&
+        schools[0]
         ? schools[0]
         : null,
     );
@@ -136,11 +141,11 @@ export function PlatformSchoolsWorkspace({
   const [inviteEmailError, setInviteEmailError] = React.useState<string | undefined>(undefined);
   const [inviteSubmitting, setInviteSubmitting] = React.useState(false);
   const [inviteConfirmation, setInviteConfirmation] =
-    React.useState<PlatformPrincipalInviteResponseDto | null>(initialInviteConfirmation);
+    React.useState<PlatformPrincipalInviteResponseDto | null>(effectiveInviteConfirmation);
 
   const [reseedTarget, setReseedTarget] =
     React.useState<PlatformSchoolListResponseDtoItemsItem | null>(
-      initialPreviewModal === "reseed_confirm" && schools[0] ? schools[0] : null,
+      effectivePreviewModal === "reseed_confirm" && schools[0] ? schools[0] : null,
     );
   const [reseedSubmitting, setReseedSubmitting] = React.useState(false);
 
@@ -162,7 +167,12 @@ export function PlatformSchoolsWorkspace({
     } else if (actionError.kind === "not_found") {
       setLocalError(t("errorNotFound"));
     } else if (actionError.kind === "validation") {
-      setLocalError(t("errorValidation"));
+      const paramReasons = Object.values(actionError.fieldErrors).filter(Boolean);
+      setLocalError(
+        paramReasons.length > 0
+          ? `${t("errorValidation")} ${paramReasons.join(" ")}`
+          : t("errorValidation"),
+      );
       setProvisionFieldErrors({
         name: actionError.fieldErrors.name,
         slug: actionError.fieldErrors.slug,
@@ -170,7 +180,7 @@ export function PlatformSchoolsWorkspace({
       });
     } else if (actionError.kind === "rate_limit") {
       setLocalError(t("errorRateLimited", { seconds: actionError.retryAfter ?? 60 }));
-    } else {
+    } else if (actionError.kind !== "access_denied") {
       setLocalError(t("errorGeneric"));
     }
   }, [actionError, t]);
@@ -304,7 +314,7 @@ export function PlatformSchoolsWorkspace({
     }
   };
 
-  if (accessDenied) {
+  if (accessDenied || actionError?.kind === "access_denied") {
     return (
       <section
         aria-labelledby="platform-access-denied-title"
@@ -495,7 +505,7 @@ export function PlatformSchoolsWorkspace({
                           className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-3 py-2.5"
                         >
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-[var(--color-text)]">
+                            <p className="text-sm font-medium leading-snug text-[var(--color-text)]">
                               {label}
                             </p>
                             <p className="font-mono text-xs text-[var(--color-text-muted)]">
@@ -511,7 +521,7 @@ export function PlatformSchoolsWorkspace({
                               school: school.name,
                             })}
                             variant={isEnabled ? "default" : "outline"}
-                            className="h-11 shrink-0 px-3 text-xs"
+                            className="h-11 min-w-11 shrink-0 px-3 text-xs"
                             disabled={togglingKey !== null}
                             onClick={() => {
                               setLocalError(null);

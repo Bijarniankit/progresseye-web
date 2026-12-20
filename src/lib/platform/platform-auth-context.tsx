@@ -150,23 +150,24 @@ export function PlatformAuthProvider({
   children: React.ReactNode;
   initialState?: PlatformAuthInitialState;
 }) {
+  const effectiveInitialState = process.env.NODE_ENV !== "production" ? initialState : undefined;
   const [status, setStatus] = React.useState<PlatformAuthStatus>(
-    initialState?.status ?? "unauthenticated",
+    effectiveInitialState?.status ?? "unauthenticated",
   );
   const [user, setUser] = React.useState<Platform2FaVerifyResponseDtoUser | null>(
-    initialState?.user ?? null,
+    effectiveInitialState?.user ?? null,
   );
   const [pendingState, setPendingState] = React.useState<PlatformPendingState | null>(
-    initialState?.pendingState ?? null,
+    effectiveInitialState?.pendingState ?? null,
   );
   const [accessExpiresAtMs, setAccessExpiresAtMs] = React.useState<number | null>(
-    initialState?.accessExpiresAtMs ?? null,
+    effectiveInitialState?.accessExpiresAtMs ?? null,
   );
   const [authNotice, setAuthNotice] = React.useState<string | null>(
-    initialState?.authNotice ?? null,
+    effectiveInitialState?.authNotice ?? null,
   );
   const [provisionDraft, setProvisionDraft] = React.useState<PlatformProvisionDraft | null>(
-    initialState?.provisionDraft ?? null,
+    effectiveInitialState?.provisionDraft ?? null,
   );
 
   const expirePlatformSession = React.useCallback((notice?: string) => {

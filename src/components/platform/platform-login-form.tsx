@@ -21,6 +21,7 @@ export function PlatformLoginForm({
   initialError = null,
   initialRateLimitSeconds,
 }: PlatformLoginFormProps = {}) {
+  const isNonProd = process.env.NODE_ENV !== "production";
   const t = useTranslations("app.platform.login");
   const router = useRouter();
   const { authNotice, setAuthNotice, applyPlatformLoginResponse } = usePlatformAuth();
@@ -28,7 +29,7 @@ export function PlatformLoginForm({
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
-  const [formError, setFormError] = React.useState<string | null>(initialError);
+  const [formError, setFormError] = React.useState<string | null>(isNonProd ? initialError : null);
   const [fieldErrors, setFieldErrors] = React.useState<{ email?: string; password?: string }>({});
   const { retryAfterSeconds, startCountdown, clearCountdown } = useRateLimitCountdown();
 
@@ -36,10 +37,10 @@ export function PlatformLoginForm({
   const passwordRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
-    if (initialRateLimitSeconds && initialRateLimitSeconds > 0) {
+    if (isNonProd && initialRateLimitSeconds && initialRateLimitSeconds > 0) {
       startCountdown(initialRateLimitSeconds);
     }
-  }, [initialRateLimitSeconds, startCountdown]);
+  }, [isNonProd, initialRateLimitSeconds, startCountdown]);
 
   const effectiveNotice = authNotice;
   const activeError = formError;

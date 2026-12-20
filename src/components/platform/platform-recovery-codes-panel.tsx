@@ -112,7 +112,7 @@ export function PlatformRecoveryCodesPanel({
         <Button
           type="button"
           variant="outline"
-          className="h-11 flex-1"
+          className="min-h-11 w-full sm:w-auto sm:flex-1"
           onClick={() => void handleCopyCodes()}
         >
           {copiedCodes ? t("copiedCodes") : t("copyCodes")}
@@ -120,7 +120,7 @@ export function PlatformRecoveryCodesPanel({
         <Button
           type="button"
           variant="outline"
-          className="h-11 flex-1"
+          className="min-h-11 w-full sm:w-auto sm:flex-1"
           onClick={handleDownloadCodes}
         >
           {t("downloadCodes")}

@@ -30,6 +30,7 @@ export interface PlatformFirstLoginFormProps {
 export function PlatformFirstLoginForm({
   disableAutoRedirect = false,
 }: PlatformFirstLoginFormProps = {}) {
+  const effectiveDisableRedirect = process.env.NODE_ENV !== "production" && disableAutoRedirect;
   const t = useTranslations("app.platform.firstLogin");
   const router = useRouter();
   const { pendingState, applyPlatformLoginResponse, expirePlatformSession } = usePlatformAuth();
@@ -51,10 +52,10 @@ export function PlatformFirstLoginForm({
 
   const handleWindowExpired = React.useCallback(() => {
     expirePlatformSession(t("errorExpired"));
-    if (!disableAutoRedirect) {
+    if (!effectiveDisableRedirect) {
       router.replace("/platform/login");
     }
-  }, [disableAutoRedirect, expirePlatformSession, t, router]);
+  }, [effectiveDisableRedirect, expirePlatformSession, t, router]);
 
   const { secondsRemaining } = useExpiryCountdown(
     isPendingMatch ? pendingState.expiresAtMs : null,
@@ -62,10 +63,10 @@ export function PlatformFirstLoginForm({
   );
 
   React.useEffect(() => {
-    if (!disableAutoRedirect && !isPendingMatch) {
+    if (!effectiveDisableRedirect && !isPendingMatch) {
       router.replace("/platform/login");
     }
-  }, [disableAutoRedirect, isPendingMatch, router]);
+  }, [effectiveDisableRedirect, isPendingMatch, router]);
 
   if (!isPendingMatch) {
     return null;

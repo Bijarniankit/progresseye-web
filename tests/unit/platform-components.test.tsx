@@ -513,6 +513,153 @@ describe("PlatformSchoolsWorkspace", () => {
     ).toBeInTheDocument();
   });
 
+  it("handles 400 VALIDATION_ERROR, 403 FORBIDDEN_INSUFFICIENT_PERMISSIONS, 500 retry, empty state copy, and non-truncated 44px feature rows", () => {
+    const baseProps = {
+      total: 1,
+      page: 1,
+      limit: 20,
+      search: "",
+      onSearchChange: vi.fn(),
+      onPageChange: vi.fn(),
+      onProvisionSchool: vi.fn(),
+      onToggleFeature: vi.fn(),
+      onInvitePrincipal: vi.fn(),
+      onReseedRoles: vi.fn(),
+      onRefetchSchools: vi.fn(),
+    };
+
+    const { rerender } = render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <PlatformSchoolsWorkspace
+          {...baseProps}
+          schools={[SAMPLE_SCHOOL]}
+          actionError={mapPlatformApiError(
+            new ApiProblemError(400, {
+              code: ErrorCode.VALIDATION_ERROR,
+              invalidParams: [
+                { name: "featureKey", reason: "Unsupported feature toggle parameter." },
+              ],
+            }),
+          )}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(
+      screen.getByText(
+        /Review the highlighted inputs and try again\. Unsupported feature toggle parameter\./,
+      ),
+    ).toBeInTheDocument();
+
+    const labelEl = screen.getByText("Biometric Attendance");
+    expect(labelEl.className).not.toContain("truncate");
+    const switchEl = screen.getByRole("switch", {
+      name: "Biometric Attendance for Heritage Public Academy",
+    });
+    expect(switchEl.className).toContain("h-11");
+    expect(switchEl.className).toContain("min-w-11");
+
+    // 500 retryable error
+    rerender(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <PlatformSchoolsWorkspace
+          {...baseProps}
+          schools={[SAMPLE_SCHOOL]}
+          actionError={mapPlatformApiError(
+            new ApiProblemError(500, { code: ErrorCode.INTERNAL_SERVER_ERROR }),
+          )}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(
+      screen.getByText("Unable to complete platform operation. Retry in a moment."),
+    ).toBeInTheDocument();
+
+    // 403 FORBIDDEN_INSUFFICIENT_PERMISSIONS -> access denied view
+    rerender(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <PlatformSchoolsWorkspace
+          {...baseProps}
+          schools={[SAMPLE_SCHOOL]}
+          actionError={mapPlatformApiError(
+            new ApiProblemError(403, { code: ErrorCode.FORBIDDEN_INSUFFICIENT_PERMISSIONS }),
+          )}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole("heading", { name: "Access denied" })).toBeInTheDocument();
+
+    // Empty active schools copy
+    rerender(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <PlatformSchoolsWorkspace {...baseProps} schools={[]} total={0} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole("heading", { name: "No active schools yet" })).toBeInTheDocument();
+  });
+
+  it("redirects missing or expired pending sessions to /platform/login and keeps preview-only props inert in production", async () => {
+    routerReplace.mockClear();
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <PlatformAuthProvider>
+          <PlatformFirstLoginForm />
+          <PlatformTwoFactorForm />
+        </PlatformAuthProvider>
+      </NextIntlClientProvider>,
+    );
+    await waitFor(() => {
+      expect(routerReplace).toHaveBeenCalledWith("/platform/login");
+      expect(routerReplace).toHaveBeenCalledTimes(2);
+    });
+
+    // Expired pending token triggers redirect to /platform/login without preview props
+    routerReplace.mockClear();
+    vi.useFakeTimers();
+    const now = 1_700_000_000_000;
+    vi.setSystemTime(now);
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <PlatformAuthProvider
+          initialState={{
+            status: "2fa_pending",
+            pendingState: {
+              kind: "platform_2fa_pending",
+              temporaryToken: "expiring-token",
+              expiresIn: 12,
+              expiresAtMs: now + 2_000,
+            },
+          }}
+        >
+          <PlatformTwoFactorForm />
+        </PlatformAuthProvider>
+      </NextIntlClientProvider>,
+    );
+    expect(routerReplace).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(2_000);
+    expect(routerReplace).toHaveBeenCalledWith("/platform/login");
+    vi.useRealTimers();
+
+    // In production mode, disableAutoRedirect & initialExpired are inert
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      routerReplace.mockClear();
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <PlatformAuthProvider>
+            <PlatformFirstLoginForm disableAutoRedirect />
+            <PlatformTwoFactorForm disableAutoRedirect initialExpired />
+          </PlatformAuthProvider>
+        </NextIntlClientProvider>,
+      );
+      await waitFor(() => {
+        expect(routerReplace).toHaveBeenCalledWith("/platform/login");
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("preserves provision form draft in memory across same-tab session expiry and re-login, and clears on reload", () => {
     function DraftWorkspaceHarness() {
       const { provisionDraft, setProvisionDraft, expirePlatformSession, completePlatform2Fa } =

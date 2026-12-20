@@ -44,6 +44,12 @@ export function PlatformTwoFactorForm({
   initialExpired = false,
   disableAutoRedirect = false,
 }: PlatformTwoFactorFormProps = {}) {
+  const isNonProd = process.env.NODE_ENV !== "production";
+  const effectiveInitialSetupData = isNonProd ? initialSetupData : null;
+  const effectiveInitialRecoveryCodes = isNonProd ? initialRecoveryCodes : null;
+  const effectiveInitialExpired = isNonProd && initialExpired;
+  const effectiveDisableRedirect = isNonProd && disableAutoRedirect;
+
   const t = useTranslations("app.platform.twoFactor");
   const router = useRouter();
   const { pendingState, completePlatform2Fa, expirePlatformSession } = usePlatformAuth();
@@ -52,15 +58,20 @@ export function PlatformTwoFactorForm({
   const isChallengeMode = pendingState?.kind === "platform_2fa_pending";
 
   const [setupData, setSetupData] = React.useState<Platform2FaSetupResponseDto | null>(
-    initialSetupData,
+    effectiveInitialSetupData,
   );
   const [loadingSetup, setLoadingSetup] = React.useState(
-    isSetupMode && !initialSetupData && !initialRecoveryCodes && !initialExpired,
+    isSetupMode &&
+      !effectiveInitialSetupData &&
+      !effectiveInitialRecoveryCodes &&
+      !effectiveInitialExpired,
   );
   const [code, setCode] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
-  const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(initialRecoveryCodes);
-  const [expiredState, setExpiredState] = React.useState(initialExpired);
+  const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(
+    effectiveInitialRecoveryCodes,
+  );
+  const [expiredState, setExpiredState] = React.useState(effectiveInitialExpired);
   const [copiedSecret, setCopiedSecret] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [codeError, setCodeError] = React.useState<string | undefined>(undefined);
@@ -72,11 +83,11 @@ export function PlatformTwoFactorForm({
 
   const handleWindowExpired = React.useCallback(() => {
     setExpiredState(true);
-    if (!disableAutoRedirect) {
-      expirePlatformSession(t("errorExpired"));
+    expirePlatformSession(t("errorExpired"));
+    if (!effectiveDisableRedirect) {
       router.replace("/platform/login");
     }
-  }, [disableAutoRedirect, expirePlatformSession, t, router]);
+  }, [effectiveDisableRedirect, expirePlatformSession, t, router]);
 
   const { secondsRemaining } = useExpiryCountdown(
     !expiredState && pendingState && (isSetupMode || isChallengeMode)
@@ -93,7 +104,7 @@ export function PlatformTwoFactorForm({
 
   React.useEffect(() => {
     if (
-      !disableAutoRedirect &&
+      !effectiveDisableRedirect &&
       !isSetupMode &&
       !isChallengeMode &&
       !recoveryCodes &&
@@ -101,7 +112,7 @@ export function PlatformTwoFactorForm({
     ) {
       router.replace("/platform/login");
     }
-  }, [disableAutoRedirect, isSetupMode, isChallengeMode, recoveryCodes, expiredState, router]);
+  }, [effectiveDisableRedirect, isSetupMode, isChallengeMode, recoveryCodes, expiredState, router]);
 
   const loadSetup = React.useCallback(() => {
     if (!pendingState || pendingState.kind !== "platform_2fa_setup_pending") {

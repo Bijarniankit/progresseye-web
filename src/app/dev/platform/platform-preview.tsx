@@ -36,6 +36,7 @@ export type PlatformPreviewState =
   | "feature_confirm"
   | "toggle_saving"
   | "toggle_failed"
+  | "toggle_failed_500"
   | "school_not_found"
   | "invite_principal"
   | "invite_confirm"
@@ -139,6 +140,7 @@ function isPreviewState(raw: string | null): raw is PlatformPreviewState {
     raw === "feature_confirm" ||
     raw === "toggle_saving" ||
     raw === "toggle_failed" ||
+    raw === "toggle_failed_500" ||
     raw === "school_not_found" ||
     raw === "invite_principal" ||
     raw === "invite_confirm" ||
@@ -252,10 +254,19 @@ export function PlatformPreview() {
 
   const previewActionError =
     state === "toggle_failed"
-      ? mapPlatformApiError(new ApiProblemError(409, { code: ErrorCode.CONFLICT }))
-      : state === "school_not_found"
-        ? mapPlatformApiError(new ApiProblemError(404, { code: ErrorCode.NOT_FOUND }))
-        : null;
+      ? mapPlatformApiError(
+          new ApiProblemError(400, {
+            code: ErrorCode.VALIDATION_ERROR,
+            invalidParams: [
+              { name: "featureKey", reason: "Feature toggle payload failed validation." },
+            ],
+          }),
+        )
+      : state === "toggle_failed_500"
+        ? mapPlatformApiError(new ApiProblemError(500, { code: ErrorCode.INTERNAL_SERVER_ERROR }))
+        : state === "school_not_found"
+          ? mapPlatformApiError(new ApiProblemError(404, { code: ErrorCode.NOT_FOUND }))
+          : null;
 
   return (
     <PlatformAuthProvider

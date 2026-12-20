@@ -674,13 +674,13 @@
         "nextPage": "Next",
         "pageLabel": "Page {page} of {totalPages}",
         "totalLabel": "{count, plural, one {# active school} other {# active schools}}",
-        "emptyTitle": "No active schools found",
+        "emptyTitle": "No active schools yet",
         "emptyBody": "Adjust your search or provision a new school workspace to get started.",
         "errorConflict": "A school with that slug already exists or could not be updated.",
         "errorValidation": "Review the highlighted inputs and try again.",
         "errorNotFound": "That school is no longer available. Refresh the directory and try again.",
         "errorRateLimited": "Too many requests. Wait {seconds}s before retrying.",
-        "errorGeneric": "Unable to complete platform operation.",
+        "errorGeneric": "Unable to complete platform operation. Retry in a moment.",
         "accessDeniedTitle": "Access denied",
         "accessDeniedBody": "Your account remains signed in, but lacks permission for this platform operation."
       }

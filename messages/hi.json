@@ -674,13 +674,13 @@
         "nextPage": "[HI STUB] Next",
         "pageLabel": "[HI STUB] Page {page} of {totalPages}",
         "totalLabel": "[HI STUB] {count, plural, one {# active school} other {# active schools}}",
-        "emptyTitle": "[HI STUB] No active schools found",
+        "emptyTitle": "[HI STUB] No active schools yet",
         "emptyBody": "[HI STUB] Adjust your search or provision a new school workspace to get started.",
         "errorConflict": "[HI STUB] A school with that slug already exists or could not be updated.",
         "errorValidation": "[HI STUB] Review the highlighted inputs and try again.",
         "errorNotFound": "[HI STUB] That school is no longer available. Refresh the directory and try again.",
         "errorRateLimited": "[HI STUB] Too many requests. Wait {seconds}s before retrying.",
-        "errorGeneric": "[HI STUB] Unable to complete platform operation.",
+        "errorGeneric": "[HI STUB] Unable to complete platform operation. Retry in a moment.",
         "accessDeniedTitle": "[HI STUB] Access denied",
         "accessDeniedBody": "[HI STUB] Your account remains signed in, but lacks permission for this platform operation."
       }
