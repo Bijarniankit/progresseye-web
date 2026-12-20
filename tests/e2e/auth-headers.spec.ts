@@ -1,7 +1,19 @@
 import { expect, test } from "@playwright/test";
 
-const TOKEN_BEARING_ROUTES = ["/reset-password", "/verify-email", "/join-school"] as const;
-const APP_ROUTES = ["/dashboard", "/roles", "/settings/security"] as const;
+const TOKEN_BEARING_ROUTES = [
+  "/reset-password",
+  "/verify-email",
+  "/join-school",
+  "/platform/first-login",
+  "/platform/2fa",
+] as const;
+const APP_ROUTES = [
+  "/dashboard",
+  "/roles",
+  "/settings/security",
+  "/platform/login",
+  "/platform/schools",
+] as const;
 
 test.describe("Phase 14a-2 Token-Bearing Routes — Security Headers & Robots", () => {
   for (const route of TOKEN_BEARING_ROUTES) {
@@ -73,5 +85,22 @@ test.describe("Proxy x-tenant-slug Stripping", () => {
     const html = await response.text();
     expect(html).not.toContain("spoofed-school");
     expect(html).toContain('value="real-school"');
+  });
+
+  test("ignores spoofed x-tenant-slug and pe_last_school_slug cookie on /platform/login and /platform/schools", async ({
+    request,
+  }) => {
+    for (const route of ["/platform/login", "/platform/schools"]) {
+      const response = await request.get(route, {
+        headers: {
+          "x-tenant-slug": "spoofed-school",
+          cookie: "pe_last_school_slug=real-school",
+        },
+      });
+      expect(response.status()).toBe(200);
+      const html = await response.text();
+      expect(html).not.toContain("spoofed-school");
+      expect(html).not.toContain("real-school");
+    }
   });
 });

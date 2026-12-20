@@ -94,9 +94,9 @@ jobs:
         continue-on-error: true
         run: |
           if [ "${{ inputs.update_visual_baselines }}" = "true" ]; then
-            pnpm exec playwright test tests/visual/shell.visual.spec.ts --update-snapshots
+            pnpm test:visual -- --update-snapshots
           else
-            pnpm exec playwright test tests/visual/shell.visual.spec.ts
+            pnpm test:visual
           fi
         env:
           CI: true
