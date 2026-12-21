@@ -76,4 +76,12 @@ describe("error-map", () => {
       isSessionLoss: false,
     });
   });
+
+  it("maps STRUCTURE_IN_USE (409) to SHOW_STRUCTURE_IN_USE", () => {
+    expect(resolveErrorAction(409, ErrorCode.STRUCTURE_IN_USE)).toMatchObject({
+      code: ErrorCode.STRUCTURE_IN_USE,
+      status: 409,
+      action: "SHOW_STRUCTURE_IN_USE",
+    });
+  });
 });

@@ -1,0 +1,86 @@
+"use client";
+
+import { AlertTriangle, UserCheck } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import { ApiProblemError } from "@/lib/api/client";
+import { resolveErrorAction } from "@/lib/api/error-map";
+import type {
+  SectionResponseDtoClassTeacher,
+  SectionSubjectResponseDtoTeacher,
+} from "@/lib/api/generated/model";
+
+export type AcademicTeacherRef = SectionResponseDtoClassTeacher | SectionSubjectResponseDtoTeacher;
+
+export function mapAcademicError(
+  err: unknown,
+  t: (key: "errorStructureInUse" | "errorConflict" | "errorValidation" | "errorGeneric") => string,
+): string {
+  if (err instanceof ApiProblemError) {
+    const resolved = resolveErrorAction(err.status, err.problem.code);
+    if (resolved.action === "SHOW_STRUCTURE_IN_USE") {
+      return t("errorStructureInUse");
+    }
+    if (resolved.action === "SHOW_CONFLICT") {
+      return t("errorConflict");
+    }
+    if (resolved.action === "SHOW_VALIDATION_ERROR") {
+      const firstReason = err.problem.invalidParams?.[0]?.reason;
+      return firstReason || t("errorValidation");
+    }
+  }
+  return t("errorGeneric");
+}
+
+export function TeacherAssignmentCell({
+  teacher,
+  canWrite,
+  onAssignClick,
+}: {
+  teacher: AcademicTeacherRef | null;
+  canWrite: boolean;
+  onAssignClick?: () => void;
+}) {
+  const t = useTranslations("app.academic");
+
+  const unavailableLabel =
+    teacher && !teacher.isAvailable
+      ? teacher.unavailableReason === "deleted"
+        ? t("teacherUnavailableDeleted")
+        : teacher.unavailableReason === "role_removed"
+          ? t("teacherUnavailableRoleRemoved")
+          : t("teacherUnavailableInactive")
+      : null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {teacher ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--color-text)]">
+            <UserCheck className="h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+            {teacher.firstName} {teacher.lastName}
+          </span>
+          {!teacher.isAvailable && unavailableLabel && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--color-badge-warning-border)] bg-[var(--color-badge-warning-bg)] px-2 py-0.5 text-xs font-medium text-[var(--color-badge-warning-text)]">
+              <AlertTriangle className="h-3 w-3 shrink-0" />
+              {unavailableLabel}
+            </span>
+          )}
+        </div>
+      ) : (
+        <span className="text-sm text-[var(--color-text-muted)]">{t("unassignedTeacher")}</span>
+      )}
+      {canWrite && onAssignClick && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11"
+          onClick={onAssignClick}
+        >
+          {teacher ? t("reassignTeacher") : t("assignTeacher")}
+        </Button>
+      )}
+    </div>
+  );
+}

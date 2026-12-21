@@ -144,7 +144,8 @@ describe("api client", () => {
         }
       }
     }
-    expect(operationCount).toBe(52);
+    expect(operationCount).toBe(79);
+    expect(classifyApiEndpoint("/api/v1/academic/years", "GET")).toBe("tenant_bearer");
     expect(classifyApiEndpoint("/api/v1/identity/users", "GET")).toBe("tenant_bearer");
     expect(classifyApiEndpoint("/api/v1/platform/auth/first-login-password", "POST")).toBe(
       "platform_public",

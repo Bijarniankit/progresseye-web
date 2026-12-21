@@ -9,6 +9,7 @@ import { AppShell } from "@/components/app/app-shell";
 import { TwoFactorSetupForm } from "@/components/auth/two-factor-setup-form";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AcademicYearProvider, useAcademicYear } from "@/lib/academic/academic-year-context";
 import { ApiProblemError } from "@/lib/api/client";
 import {
   getRoleControllerGetEffectivePermissionsForMeQueryKey,
@@ -180,11 +181,17 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
     return null;
   }
 
-  const pageTitle = pathname?.startsWith("/roles")
-    ? t("navRoles")
-    : pathname?.startsWith("/settings/security")
-      ? t("navSecurity")
-      : t("navDashboard");
+  const pageTitle = pathname?.startsWith("/academic/years")
+    ? t("navAcademicYears")
+    : pathname?.startsWith("/academic/classes")
+      ? t("navAcademicClasses")
+      : pathname?.startsWith("/academic/subjects")
+        ? t("navAcademicSubjects")
+        : pathname?.startsWith("/roles")
+          ? t("navRoles")
+          : pathname?.startsWith("/settings/security")
+            ? t("navSecurity")
+            : t("navDashboard");
 
   const resolvedUser = {
     email: user?.email ?? "",
@@ -255,25 +262,48 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
 
   return (
     <AppWorkspaceContext.Provider value={workspaceValue}>
-      <AppShell
-        navItems={navItems}
-        pageTitle={pageTitle}
-        schoolSlug={schoolSlug}
-        user={resolvedUser}
-        permissionsError={hasNonTwoFactorError ? t("permissionsLoadError") : null}
-        onRetryPermissions={
-          hasNonTwoFactorError
-            ? () => {
-                void permissionsQuery.refetch();
-                void featuresQuery.refetch();
-              }
-            : undefined
-        }
-        onLogout={logout}
-        onLogoutAll={logoutAll}
+      <AcademicYearProvider
+        effectivePermissions={workspaceValue.effectivePermissions}
+        isTwoFactorRequired={false}
       >
-        {children}
-      </AppShell>
+        <AppShellWithYearSwitcher
+          navItems={navItems}
+          pageTitle={pageTitle}
+          schoolSlug={schoolSlug}
+          user={resolvedUser}
+          permissionsError={hasNonTwoFactorError ? t("permissionsLoadError") : null}
+          onRetryPermissions={
+            hasNonTwoFactorError
+              ? () => {
+                  void permissionsQuery.refetch();
+                  void featuresQuery.refetch();
+                }
+              : undefined
+          }
+          onLogout={logout}
+          onLogoutAll={logoutAll}
+        >
+          {children}
+        </AppShellWithYearSwitcher>
+      </AcademicYearProvider>
     </AppWorkspaceContext.Provider>
+  );
+}
+
+function AppShellWithYearSwitcher(props: React.ComponentProps<typeof AppShell>) {
+  const { canViewYears, years, selectedYearId, setSelectedYearId } = useAcademicYear();
+  return (
+    <AppShell
+      {...props}
+      yearSwitcher={
+        canViewYears
+          ? {
+              years,
+              selectedYearId,
+              onSelectYear: setSelectedYearId,
+            }
+          : null
+      }
+    />
   );
 }

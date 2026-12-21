@@ -1,15 +1,27 @@
 export interface AppNavItem {
   id: string;
-  href: "/dashboard" | "/roles" | "/settings/security";
-  labelKey: "navDashboard" | "navRoles" | "navSecurity";
-  icon: "dashboard" | "roles" | "security";
+  href:
+    | "/dashboard"
+    | "/academic/years"
+    | "/academic/classes"
+    | "/academic/subjects"
+    | "/roles"
+    | "/settings/security";
+  labelKey:
+    | "navDashboard"
+    | "navAcademicYears"
+    | "navAcademicClasses"
+    | "navAcademicSubjects"
+    | "navRoles"
+    | "navSecurity";
+  icon: "dashboard" | "calendar" | "classes" | "subjects" | "roles" | "security";
   requiredPermissions?: readonly string[];
   requiredFeature?: string;
 }
 
 /**
- * Navigation registry for Phase 14c.
- * Lists ONLY routes that exist in progresseye-web after 14c (zero dead links).
+ * Navigation registry for Phase 15a.
+ * Lists ONLY routes that exist in progresseye-web after 15a (zero dead links).
  * Gated by permission codes and enabled feature keys — never role names.
  */
 export const APP_NAV_ITEMS: readonly AppNavItem[] = [
@@ -18,6 +30,27 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
     href: "/dashboard",
     labelKey: "navDashboard",
     icon: "dashboard",
+  },
+  {
+    id: "academic-years",
+    href: "/academic/years",
+    labelKey: "navAcademicYears",
+    icon: "calendar",
+    requiredPermissions: ["academic.class.read", "academic.year.manage"],
+  },
+  {
+    id: "academic-classes",
+    href: "/academic/classes",
+    labelKey: "navAcademicClasses",
+    icon: "classes",
+    requiredPermissions: ["academic.class.read"],
+  },
+  {
+    id: "academic-subjects",
+    href: "/academic/subjects",
+    labelKey: "navAcademicSubjects",
+    icon: "subjects",
+    requiredPermissions: ["academic.class.read"],
   },
   {
     id: "roles",
