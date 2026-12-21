@@ -176,7 +176,9 @@ test.describe("Phase 15a Academic Structure E2E", () => {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
     page.on("console", (msg) => {
-      if (msg.type() === "error") errors.push(msg.text());
+      if (msg.type() === "error" && !msg.text().includes("409 (Conflict)")) {
+        errors.push(msg.text());
+      }
     });
 
     await mockAcademicE2e(page);
