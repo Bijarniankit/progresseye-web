@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, UserCheck } from "lucide-react";
+import { AlertCircle, AlertTriangle, UserCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { ApiProblemError } from "@/lib/api/client";
@@ -81,6 +81,19 @@ export function TeacherAssignmentCell({
           {teacher ? t("reassignTeacher") : t("assignTeacher")}
         </Button>
       )}
+    </div>
+  );
+}
+
+export function AcademicErrorAlert({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2.5 rounded-[var(--radius-lg)] border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] p-3.5 text-sm text-[var(--color-status-danger-text)]"
+    >
+      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+      <span>{message}</span>
     </div>
   );
 }

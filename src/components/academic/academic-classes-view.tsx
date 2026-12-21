@@ -4,7 +4,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { mapAcademicError, TeacherAssignmentCell } from "@/components/academic/academic-shared";
+import {
+  AcademicErrorAlert,
+  mapAcademicError,
+  TeacherAssignmentCell,
+} from "@/components/academic/academic-shared";
 import { useAppWorkspace } from "@/components/app/app-session-gate";
 import { Button } from "@/components/ui/button";
 import {
@@ -427,6 +431,7 @@ export function AcademicClassesView() {
             <DialogTitle>{editingClass ? tCls("editClass") : tCls("addClass")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveClass} className="space-y-4">
+            <AcademicErrorAlert message={bannerError} />
             <div className="space-y-1.5">
               <Label htmlFor="academic-class-name">{tCls("classNameLabel")}</Label>
               <Input
@@ -482,6 +487,7 @@ export function AcademicClassesView() {
             <DialogTitle>{editingSection ? tCls("editSection") : tCls("addSection")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveSection} className="space-y-4">
+            <AcademicErrorAlert message={bannerError} />
             {!editingSection && (
               <div className="space-y-1.5">
                 <Label htmlFor="academic-section-class">{tCls("classLabel")}</Label>
@@ -567,6 +573,7 @@ export function AcademicClassesView() {
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAssignTeacher} className="space-y-4">
+            <AcademicErrorAlert message={bannerError} />
             <div className="space-y-1.5">
               <Label htmlFor="academic-reassign-teacher">{tCls("classTeacherLabel")}</Label>
               <select

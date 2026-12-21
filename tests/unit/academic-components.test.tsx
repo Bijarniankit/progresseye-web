@@ -8,6 +8,7 @@ import { ApiProblemError } from "@/lib/api/client";
 import { ErrorCode } from "@/lib/api/generated/model";
 import messages from "../../messages/en.json";
 
+const createYearMock = vi.fn();
 const deleteYearMock = vi.fn();
 const refetchYearsMock = vi.fn();
 
@@ -64,7 +65,7 @@ vi.mock("@/lib/academic/academic-year-context", () => ({
 vi.mock("@/lib/api/generated/endpoints/academic-structure/academic-structure", () => ({
   useAcademicControllerListTerms: () => ({ data: [], refetch: vi.fn() }),
   getAcademicControllerListTermsQueryKey: () => ["/api/v1/academic/terms"],
-  academicControllerCreateYear: vi.fn(),
+  academicControllerCreateYear: (...args: unknown[]) => createYearMock(...args),
   academicControllerUpdateYear: vi.fn(),
   academicControllerActivateYear: vi.fn(),
   academicControllerDeleteYear: (...args: unknown[]) => deleteYearMock(...args),
@@ -113,6 +114,38 @@ describe("Phase 15a Academic UI Components", () => {
         "Cannot delete this record while active child records exist or it is currently active.",
       );
     });
+    expect(screen.getByText("AY 2026-27")).toBeInTheDocument();
+  });
+
+  it("keeps Add academic year dialog open, shows validation error, and preserves typed values when saving fails", async () => {
+    createYearMock.mockRejectedValueOnce(
+      new ApiProblemError(400, {
+        code: ErrorCode.VALIDATION_ERROR,
+        detail: "Validation failed",
+        invalidParams: [{ name: "endDate", reason: "End date must be after start date" }],
+      }),
+    );
+
+    renderWithIntl(<AcademicYearsView />);
+    fireEvent.click(screen.getByRole("button", { name: /Add academic year/i }));
+
+    const nameInput = screen.getByLabelText("Academic year name") as HTMLInputElement;
+    const startInput = screen.getByLabelText("Start date") as HTMLInputElement;
+    const endInput = screen.getByLabelText("End date") as HTMLInputElement;
+
+    fireEvent.change(nameInput, { target: { value: "AY 2028-29" } });
+    fireEvent.change(startInput, { target: { value: "2028-04-01" } });
+    fireEvent.change(endInput, { target: { value: "2028-03-01" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("End date must be after start date");
+    });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(nameInput.value).toBe("AY 2028-29");
+    expect(startInput.value).toBe("2028-04-01");
+    expect(endInput.value).toBe("2028-03-01");
   });
 
   it("renders unavailable teacher warnings for inactive, deleted, and role_removed states with Reassign action", () => {

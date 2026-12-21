@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CalendarCheck2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { mapAcademicError } from "@/components/academic/academic-shared";
+import { AcademicErrorAlert, mapAcademicError } from "@/components/academic/academic-shared";
 import { useAppWorkspace } from "@/components/app/app-session-gate";
 import { Button } from "@/components/ui/button";
 import {
@@ -433,6 +433,7 @@ export function AcademicYearsView() {
             <DialogTitle>{editingYear ? tYears("editYear") : tYears("addYear")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveYear} className="space-y-4">
+            <AcademicErrorAlert message={bannerError} />
             <div className="space-y-1.5">
               <Label htmlFor="academic-year-name">{tYears("nameLabel")}</Label>
               <Input
@@ -499,6 +500,7 @@ export function AcademicYearsView() {
             <DialogTitle>{editingTerm ? tYears("editTerm") : tYears("addTerm")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveTerm} className="space-y-4">
+            <AcademicErrorAlert message={bannerError} />
             <div className="space-y-1.5">
               <Label htmlFor="academic-term-name">{tYears("termNameLabel")}</Label>
               <Input

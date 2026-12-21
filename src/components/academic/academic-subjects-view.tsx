@@ -4,7 +4,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { mapAcademicError, TeacherAssignmentCell } from "@/components/academic/academic-shared";
+import {
+  AcademicErrorAlert,
+  mapAcademicError,
+  TeacherAssignmentCell,
+} from "@/components/academic/academic-shared";
 import { useAppWorkspace } from "@/components/app/app-session-gate";
 import { Button } from "@/components/ui/button";
 import {
@@ -417,6 +421,7 @@ export function AcademicSubjectsView() {
             <DialogTitle>{editingSubject ? tSubj("editSubject") : tSubj("addSubject")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveSubject} className="space-y-4">
+            <AcademicErrorAlert message={bannerError} />
             <div className="space-y-1.5">
               <Label htmlFor="academic-subject-name">{tSubj("subjectNameLabel")}</Label>
               <Input
@@ -469,6 +474,7 @@ export function AcademicSubjectsView() {
             <DialogTitle>{tSubj("linkSubject")}</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSaveLink} className="space-y-4">
+            <AcademicErrorAlert message={bannerError} />
             <div className="space-y-1.5">
               <Label htmlFor="academic-link-subject">{tSubj("subjectLabel")}</Label>
               <select
@@ -526,6 +532,7 @@ export function AcademicSubjectsView() {
             </DialogTitle>
           </DialogHeader>
           <form onSubmit={handleAssignTeacher} className="space-y-4">
+            <AcademicErrorAlert message={bannerError} />
             <div className="space-y-1.5">
               <Label htmlFor="academic-subject-reassign-teacher">{tSubj("teacherLabel")}</Label>
               <select

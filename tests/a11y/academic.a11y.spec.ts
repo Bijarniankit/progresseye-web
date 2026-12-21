@@ -233,5 +233,34 @@ test.describe("Phase 15a Academic Routes — Accessibility (Light & Dark)", () =
       await page.getByText("MATH · Core").waitFor();
       await assertNoAxeViolations(page);
     });
+
+    test(`/academic/years Add academic year dialog passes axe in ${theme} mode`, async ({
+      page,
+    }) => {
+      await setTheme(page, theme);
+      await mockAcademicRoutes(page);
+      await page.goto("/academic/years", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: /Add academic year/i }).click();
+      await page.getByRole("dialog").waitFor();
+      await assertNoAxeViolations(page);
+    });
+
+    test(`/academic/classes Add section dialog passes axe in ${theme} mode`, async ({ page }) => {
+      await setTheme(page, theme);
+      await mockAcademicRoutes(page);
+      await page.goto("/academic/classes", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: /Add section/i }).click();
+      await page.getByRole("dialog").waitFor();
+      await assertNoAxeViolations(page);
+    });
+
+    test(`/academic/subjects Add subject dialog passes axe in ${theme} mode`, async ({ page }) => {
+      await setTheme(page, theme);
+      await mockAcademicRoutes(page);
+      await page.goto("/academic/subjects", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: /Add subject/i }).click();
+      await page.getByRole("dialog").waitFor();
+      await assertNoAxeViolations(page);
+    });
   }
 });

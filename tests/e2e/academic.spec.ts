@@ -21,7 +21,17 @@ const SAMPLE_YEARS = [
   },
 ];
 
-async function mockAcademicE2e(page: Page) {
+async function mockAcademicE2e(page: Page, options?: { permissions?: string[]; roles?: string[] }) {
+  const permissions = options?.permissions ?? [
+    "academic.year.manage",
+    "academic.class.read",
+    "academic.class.write",
+    "academic.subject.read",
+    "academic.subject.write",
+  ];
+  const roles = options?.roles ?? ["principal"];
+  let sectionReassigned = false;
+
   await page.addInitScript(() => {
     document.cookie = "pe_last_school_slug=heritage-academy; Path=/";
   });
@@ -54,8 +64,8 @@ async function mockAcademicE2e(page: Page) {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          permissions: ["academic.year.manage", "academic.class.read", "academic.class.write"],
-          roles: ["principal"],
+          permissions,
+          roles,
         }),
       });
     }
@@ -100,6 +110,7 @@ async function mockAcademicE2e(page: Page) {
       });
     }
     if (url.includes("/academic/sections") && url.includes("/teacher") && method === "PUT") {
+      sectionReassigned = true;
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -125,6 +136,35 @@ async function mockAcademicE2e(page: Page) {
       });
     }
     if (url.includes("/academic/sections")) {
+      const parsedUrl = new URL(url);
+      const yearId = parsedUrl.searchParams.get("academicYearId");
+      if (yearId === SAMPLE_YEARS[1]!.id) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify([
+            {
+              id: "44444444-4444-4444-8444-444444444002",
+              academicYearId: SAMPLE_YEARS[1]!.id,
+              academicYearName: "AY 2027-28",
+              classId: "33333333-3333-4333-8333-333333333001",
+              className: "IX",
+              name: "B",
+              displayName: "IX-B",
+              capacity: 35,
+              classTeacher: {
+                id: "55555555-5555-4555-8555-555555555002",
+                firstName: "Ananya",
+                lastName: "Sharma",
+                isAvailable: true,
+                unavailableReason: null,
+              },
+              createdAt: "2026-04-01T00:00:00.000Z",
+              updatedAt: "2026-04-01T00:00:00.000Z",
+            },
+          ]),
+        });
+      }
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -138,13 +178,61 @@ async function mockAcademicE2e(page: Page) {
             name: "A",
             displayName: "VIII-A",
             capacity: 40,
-            classTeacher: {
-              id: "55555555-5555-4555-8555-555555555001",
-              firstName: "Ravi",
-              lastName: "Kumar",
-              isAvailable: false,
-              unavailableReason: "role_removed",
+            classTeacher: sectionReassigned
+              ? {
+                  id: "55555555-5555-4555-8555-555555555002",
+                  firstName: "Ananya",
+                  lastName: "Sharma",
+                  isAvailable: true,
+                  unavailableReason: null,
+                }
+              : {
+                  id: "55555555-5555-4555-8555-555555555001",
+                  firstName: "Ravi",
+                  lastName: "Kumar",
+                  isAvailable: false,
+                  unavailableReason: "role_removed",
+                },
+            createdAt: "2026-04-01T00:00:00.000Z",
+            updatedAt: "2026-04-01T00:00:00.000Z",
+          },
+        ]),
+      });
+    }
+    if (url.includes("/academic/section-subjects")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "77777777-7777-4777-8777-777777777001",
+            sectionId: "44444444-4444-4444-8444-444444444001",
+            subjectId: "66666666-6666-4666-8666-666666666001",
+            subjectName: "Mathematics",
+            subjectCode: "MATH",
+            teacher: {
+              id: "55555555-5555-4555-8555-555555555002",
+              firstName: "Ananya",
+              lastName: "Sharma",
+              isAvailable: true,
+              unavailableReason: null,
             },
+            createdAt: "2026-04-01T00:00:00.000Z",
+            updatedAt: "2026-04-01T00:00:00.000Z",
+          },
+        ]),
+      });
+    }
+    if (url.includes("/academic/subjects")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "66666666-6666-4666-8666-666666666001",
+            name: "Mathematics",
+            code: "MATH",
+            isElective: false,
             createdAt: "2026-04-01T00:00:00.000Z",
             updatedAt: "2026-04-01T00:00:00.000Z",
           },
@@ -190,7 +278,7 @@ test.describe("Phase 15a Academic Structure E2E", () => {
     await switcher.selectOption(SAMPLE_YEARS[1]!.id);
     await expect(page.getByRole("heading", { name: "Terms for AY 2027-28" })).toBeVisible();
 
-    // STRUCTURE_IN_USE mapped cleanly on delete attempt
+    // STRUCTURE_IN_USE mapped cleanly on delete attempt and record stays on screen
     await page.getByRole("button", { name: "Delete" }).first().click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
     await expect(
@@ -198,10 +286,16 @@ test.describe("Phase 15a Academic Structure E2E", () => {
         "Cannot delete this record while active child records exist or it is currently active.",
       ),
     ).toBeVisible();
+    await expect(page.getByText("AY 2026-27").first()).toBeVisible();
 
-    // Navigate to /academic/classes, verify unavailable teacher warning and Reassign dialog
+    // Navigate to /academic/classes, verify year switcher changes displayed sections
     await page.getByRole("link", { name: "Classes & Sections" }).click();
     await page.waitForURL("**/academic/classes");
+    await expect(page.getByText("VIII-A", { exact: true })).toBeVisible();
+    await switcher.selectOption(SAMPLE_YEARS[1]!.id);
+    await expect(page.getByText("IX-B", { exact: true })).toBeVisible();
+    await expect(page.getByText("VIII-A", { exact: true })).toHaveCount(0);
+    await switcher.selectOption(SAMPLE_YEARS[0]!.id);
     await expect(page.getByText("VIII-A", { exact: true })).toBeVisible();
     await expect(page.getByText(/Teacher role was removed/i)).toBeVisible();
 
@@ -211,7 +305,38 @@ test.describe("Phase 15a Academic Structure E2E", () => {
       .selectOption("55555555-5555-4555-8555-555555555002");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByText("Ananya Sharma")).toBeVisible();
+    await expect(page.getByText(/Teacher role was removed/i)).toHaveCount(0);
 
     expect(errors).toEqual([]);
+  });
+
+  test("renders academic screens read-only for teacher/student without write controls or teacher emails", async ({
+    page,
+  }) => {
+    await mockAcademicE2e(page, {
+      permissions: ["academic.year.read", "academic.class.read", "academic.subject.read"],
+      roles: ["teacher"],
+    });
+
+    await page.goto("/academic/classes", { waitUntil: "networkidle" });
+    await expect(page.getByText("VIII-A", { exact: true })).toBeVisible();
+    await expect(page.getByText("Ravi Kumar")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Add class/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Add section/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Reassign" })).toHaveCount(0);
+    expect(await page.locator("main").innerText()).not.toContain("@");
+
+    await page.goto("/academic/subjects", { waitUntil: "networkidle" });
+    await expect(page.getByText("Mathematics", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Ananya Sharma")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Add subject/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Link subject/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Edit" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Reassign" })).toHaveCount(0);
+    expect(await page.locator("main").innerText()).not.toContain("@");
   });
 });
