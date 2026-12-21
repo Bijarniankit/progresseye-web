@@ -109,6 +109,30 @@ async function mockAcademicE2e(page: Page, options?: { permissions?: string[]; r
         ]),
       });
     }
+    if (url.includes("/academic/sections/") && url.includes("/subjects")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "77777777-7777-4777-8777-777777777001",
+            sectionId: "44444444-4444-4444-8444-444444444001",
+            subjectId: "66666666-6666-4666-8666-666666666001",
+            subjectName: "Mathematics",
+            subjectCode: "MATH",
+            teacher: {
+              id: "55555555-5555-4555-8555-555555555002",
+              firstName: "Ananya",
+              lastName: "Sharma",
+              isAvailable: true,
+              unavailableReason: null,
+            },
+            createdAt: "2026-04-01T00:00:00.000Z",
+            updatedAt: "2026-04-01T00:00:00.000Z",
+          },
+        ]),
+      });
+    }
     if (url.includes("/academic/sections") && url.includes("/teacher") && method === "PUT") {
       sectionReassigned = true;
       return route.fulfill({
@@ -199,30 +223,6 @@ async function mockAcademicE2e(page: Page, options?: { permissions?: string[]; r
         ]),
       });
     }
-    if (url.includes("/academic/section-subjects")) {
-      return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([
-          {
-            id: "77777777-7777-4777-8777-777777777001",
-            sectionId: "44444444-4444-4444-8444-444444444001",
-            subjectId: "66666666-6666-4666-8666-666666666001",
-            subjectName: "Mathematics",
-            subjectCode: "MATH",
-            teacher: {
-              id: "55555555-5555-4555-8555-555555555002",
-              firstName: "Ananya",
-              lastName: "Sharma",
-              isAvailable: true,
-              unavailableReason: null,
-            },
-            createdAt: "2026-04-01T00:00:00.000Z",
-            updatedAt: "2026-04-01T00:00:00.000Z",
-          },
-        ]),
-      });
-    }
     if (url.includes("/academic/subjects")) {
       return route.fulfill({
         status: 200,
@@ -286,7 +286,7 @@ test.describe("Phase 15a Academic Structure E2E", () => {
         "Cannot delete this record while active child records exist or it is currently active.",
       ),
     ).toBeVisible();
-    await expect(page.getByText("AY 2026-27").first()).toBeVisible();
+    await expect(page.locator("main").getByText("AY 2026-27", { exact: true })).toBeVisible();
 
     // Navigate to /academic/classes, verify year switcher changes displayed sections
     await page.getByRole("link", { name: "Classes & Sections" }).click();
