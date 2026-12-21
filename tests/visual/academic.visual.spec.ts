@@ -204,7 +204,7 @@ test.describe("Phase 15a Academic Screens — Visual Baselines", () => {
           await page.setViewportSize({ width: vp.width, height: vp.height });
           await setupMockAcademic(page, theme);
           await page.goto(r.path, { waitUntil: "networkidle" });
-          await page.getByText(r.marker).first().waitFor();
+          await page.getByText(r.marker, { exact: true }).waitFor();
           await expect(page).toHaveScreenshot(`${r.slug}-${vp.name}-${theme}.png`, {
             fullPage: false,
             animations: "disabled",

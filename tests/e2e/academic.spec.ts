@@ -200,7 +200,7 @@ test.describe("Phase 15a Academic Structure E2E", () => {
     // Navigate to /academic/classes, verify unavailable teacher warning and Reassign dialog
     await page.getByRole("link", { name: "Classes & Sections" }).click();
     await page.waitForURL("**/academic/classes");
-    await expect(page.getByText("VIII-A")).toBeVisible();
+    await expect(page.getByText("VIII-A", { exact: true })).toBeVisible();
     await expect(page.getByText(/Teacher role was removed/i)).toBeVisible();
 
     await page.getByRole("button", { name: "Reassign" }).click();

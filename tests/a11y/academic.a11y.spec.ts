@@ -222,7 +222,7 @@ test.describe("Phase 15a Academic Routes — Accessibility (Light & Dark)", () =
       await setTheme(page, theme);
       await mockAcademicRoutes(page);
       await page.goto("/academic/classes", { waitUntil: "networkidle" });
-      await page.getByText("VIII-A").waitFor();
+      await page.getByText("VIII-A", { exact: true }).waitFor();
       await assertNoAxeViolations(page);
     });
 
