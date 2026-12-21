@@ -110,6 +110,10 @@ const baseConfig: NextConfig = {
         headers: [{ key: "Cache-Control", value: "no-store" }],
       },
       {
+        source: "/academic/:path*",
+        headers: [{ key: "Cache-Control", value: "no-store" }],
+      },
+      {
         source: "/settings/:path*",
         headers: [{ key: "Cache-Control", value: "no-store" }],
       },

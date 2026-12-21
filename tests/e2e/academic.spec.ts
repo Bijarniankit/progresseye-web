@@ -183,7 +183,7 @@ test.describe("Phase 15a Academic Structure E2E", () => {
     await page.goto("/academic/years", { waitUntil: "networkidle" });
 
     // Shell year switcher switches selected academic year
-    const switcher = page.getByLabel("Academic year");
+    const switcher = page.getByLabel("Academic year", { exact: true });
     await expect(switcher).toBeVisible();
     await switcher.selectOption(SAMPLE_YEARS[1]!.id);
     await expect(page.getByRole("heading", { name: "Terms for AY 2027-28" })).toBeVisible();
