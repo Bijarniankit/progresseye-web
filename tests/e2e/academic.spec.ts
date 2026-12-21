@@ -291,12 +291,11 @@ test.describe("Phase 15a Academic Structure E2E", () => {
     // Navigate to /academic/classes, verify year switcher changes displayed sections
     await page.getByRole("link", { name: "Classes & Sections" }).click();
     await page.waitForURL("**/academic/classes");
-    await expect(page.getByText("VIII-A", { exact: true })).toBeVisible();
-    await switcher.selectOption(SAMPLE_YEARS[1]!.id);
     await expect(page.getByText("IX-B", { exact: true })).toBeVisible();
     await expect(page.getByText("VIII-A", { exact: true })).toHaveCount(0);
     await switcher.selectOption(SAMPLE_YEARS[0]!.id);
     await expect(page.getByText("VIII-A", { exact: true })).toBeVisible();
+    await expect(page.getByText("IX-B", { exact: true })).toHaveCount(0);
     await expect(page.getByText(/Teacher role was removed/i)).toBeVisible();
 
     await page.getByRole("button", { name: "Reassign" }).click();
