@@ -325,8 +325,7 @@ export function AppShell({
               </span>
               <ChevronRight className="hidden sm:inline h-3.5 w-3.5 text-[var(--color-text-muted)] shrink-0" />
               <h1 className="font-medium text-sm sm:text-base text-[var(--color-text)] whitespace-nowrap truncate">
-                <span className="sm:hidden">{mobilePageTitle ?? pageTitle}</span>
-                <span className="hidden sm:inline">{pageTitle}</span>
+                {isNarrowMobile ? (mobilePageTitle ?? pageTitle) : pageTitle}
               </h1>
             </nav>
           </div>
