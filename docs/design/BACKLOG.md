@@ -200,5 +200,9 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 - **Context**: `pnpm install` emits unmet peer warnings for `@opentelemetry/api@1.10.0` against `@opentelemetry/core` / `@opentelemetry/sdk-trace-base` (`<1.10.0`) pulled transitively via Next.js.
 - **Verification**: Verified on `main` prior to the `next@16.4.5` upgrade (run on `next@16.4.2`) that the exact same peer warning already existed before upgrading Next. Recorded here for tracking on future OTel / Next bumps.
 
+### 28. Force Deterministic Overlap in `progresseye-api` Delete-Parent / Create-Child Race Test
+- **Context**: In `progresseye-api/test/e2e/academic-structure.e2e-spec.ts`, the concurrent year-activation race test uses a deterministic `FOR UPDATE` barrier so both requests reliably collide, whereas the `deleteClass` vs `createSection` concurrency check dispatches both requests via `Promise.all` without an explicit barrier.
+- **Target**: Follow-up API test hardening pass — add a deterministic `FOR UPDATE` barrier on the parent `classes` row (matching the year-activation test) so CI exercises both serializations reliably.
+
 
 

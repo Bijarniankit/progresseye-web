@@ -3,9 +3,12 @@
 import {
   AlertCircle,
   Bell,
+  BookOpen,
+  Calendar,
   ChevronRight,
   Globe,
   KeyRound,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -50,6 +53,7 @@ export interface AppShellProps {
   children: React.ReactNode;
   navItems: readonly AppNavItem[];
   pageTitle: string;
+  mobilePageTitle?: string;
   schoolSlug?: string | null;
   user: AppShellUser;
   permissionsError?: string | null;
@@ -60,10 +64,18 @@ export interface AppShellProps {
   activeHref?: string;
   locale?: "en" | "hi";
   onToggleLocale?: () => void;
+  yearSwitcher?: {
+    years: ReadonlyArray<{ id: string; name: string; isCurrent: boolean }>;
+    selectedYearId: string | null;
+    onSelectYear: (yearId: string) => void;
+  } | null;
 }
 
 const ICON_MAP = {
   dashboard: LayoutDashboard,
+  calendar: Calendar,
+  classes: Layers,
+  subjects: BookOpen,
   roles: KeyRound,
   security: ShieldCheck,
 } as const;
@@ -72,6 +84,7 @@ export function AppShell({
   children,
   navItems,
   pageTitle,
+  mobilePageTitle,
   schoolSlug,
   user,
   permissionsError,
@@ -82,6 +95,7 @@ export function AppShell({
   activeHref,
   locale = "en",
   onToggleLocale,
+  yearSwitcher,
 }: AppShellProps) {
   const t = useTranslations("app.shell");
   const pathname = usePathname();
@@ -91,6 +105,16 @@ export function AppShell({
   const [collapsedOverride, setCollapsedOverride] = React.useState<boolean | null>(null);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [bellOpen, setBellOpen] = React.useState(false);
+  const [isNarrowMobile, setIsNarrowMobile] = React.useState(false);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const update = () => setIsNarrowMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   const [userMenuOpen, setUserMenuOpen] = React.useState(false);
   const [logoutAllConfirmOpen, setLogoutAllConfirmOpen] = React.useState(false);
   const [loggingOutAll, setLoggingOutAll] = React.useState(false);
@@ -300,14 +324,34 @@ export function AppShell({
                 {t("workspaceLabel")}
               </span>
               <ChevronRight className="hidden sm:inline h-3.5 w-3.5 text-[var(--color-text-muted)] shrink-0" />
-              <h1 className="font-medium text-sm sm:text-base text-[var(--color-text)] whitespace-nowrap">
-                {pageTitle}
+              <h1 className="font-medium text-sm sm:text-base text-[var(--color-text)] whitespace-nowrap truncate">
+                {isNarrowMobile ? (mobilePageTitle ?? pageTitle) : pageTitle}
               </h1>
             </nav>
           </div>
 
-          {/* Right Controls: Notification Bell (TODO-REAL-DATA) + User Menu (>= 44x44 targets) */}
+          {/* Right Controls: Year Switcher + Notification Bell + User Menu (>= 44x44 targets) */}
           <div className="flex items-center gap-1.5 shrink-0">
+            {yearSwitcher && yearSwitcher.years.length > 0 && (
+              <select
+                aria-label={t("academicYearLabel")}
+                value={yearSwitcher.selectedYearId ?? ""}
+                onChange={(e) => yearSwitcher.onSelectYear(e.target.value)}
+                className="min-h-11 max-w-[132px] sm:max-w-[180px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-2 text-xs font-medium text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand)]"
+              >
+                {yearSwitcher.years.map((y) => (
+                  <option
+                    key={y.id}
+                    value={y.id}
+                    aria-label={y.isCurrent ? `${y.name} (${t("activeYearShort")})` : y.name}
+                  >
+                    {y.isCurrent && !isNarrowMobile
+                      ? `${y.name} (${t("activeYearShort")})`
+                      : y.name}
+                  </option>
+                ))}
+              </select>
+            )}
             {/* TODO-REAL-DATA: Wire notification feed when notifications API ships */}
             <div className="relative">
               <Button

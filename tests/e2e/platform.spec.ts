@@ -173,4 +173,52 @@ test.describe("Phase 14d Platform Console E2E", () => {
     ).toBeVisible();
     expect(tenantAuthTouched).toBe(false);
   });
+
+  test("preserves provision draft across /platform/schools -> /platform/login -> /platform/schools without reload, and clears on reload", async ({
+    page,
+  }) => {
+    await mockPlatformLoginAndSchools(page, { scope: "platform_2fa_pending" });
+    await page.goto("/platform/login");
+    await page.getByLabel("Administrator email").fill("ops@progresseye.internal");
+    await page.getByLabel("Password").fill("PermPass123!@#");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForURL("**/platform/2fa");
+    await page.getByLabel("Authenticator or recovery code").fill("123456");
+    await page.getByRole("button", { name: "Verify & enter console" }).click();
+    await page.waitForURL("**/platform/schools");
+
+    await page.getByRole("button", { name: "Provision school" }).click();
+    await page.getByLabel("School name").fill("Draft Survive Academy");
+    await page.getByLabel("School slug").fill("draft-survive");
+
+    // Simulate 401 expiry during refetch -> redirects to /platform/login without reload
+    await page.unroute("**/api/v1/platform/**");
+    await mockPlatformLoginAndSchools(page, {
+      scope: "platform_2fa_pending",
+      schoolsStatus: 401,
+      schoolsErrorCode: "UNAUTHORIZED",
+    });
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await page.getByLabel("Search active schools").fill("draft");
+    await page.waitForURL("**/platform/login");
+
+    // Re-authenticate in the same tab without reload
+    await page.unroute("**/api/v1/platform/**");
+    await mockPlatformLoginAndSchools(page, { scope: "platform_2fa_pending" });
+    await page.getByLabel("Administrator email").fill("ops@progresseye.internal");
+    await page.getByLabel("Password").fill("PermPass123!@#");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.waitForURL("**/platform/2fa");
+    await page.getByLabel("Authenticator or recovery code").fill("123456");
+    await page.getByRole("button", { name: "Verify & enter console" }).click();
+    await page.waitForURL("**/platform/schools");
+
+    await page.getByRole("button", { name: "Provision school" }).click();
+    await expect(page.getByLabel("School name")).toHaveValue("Draft Survive Academy");
+    await expect(page.getByLabel("School slug")).toHaveValue("draft-survive");
+
+    // Full reload clears in-memory session and draft
+    await page.reload();
+    await page.waitForURL("**/platform/login");
+  });
 });

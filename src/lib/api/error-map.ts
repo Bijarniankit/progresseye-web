@@ -19,6 +19,7 @@ export type ErrorUiAction =
   | "SHOW_INVALID_CREDENTIALS"
   | "SHOW_NOT_FOUND"
   | "SHOW_CONFLICT"
+  | "SHOW_STRUCTURE_IN_USE"
   | "SHOW_PAYLOAD_TOO_LARGE"
   | "SHOW_RATE_LIMIT"
   | "SHOW_SERVICE_UNAVAILABLE"
@@ -116,6 +117,11 @@ export const ERROR_CODE_ACTIONS: Record<ErrorCode, ErrorActionSpec> = {
     code: ErrorCode.CONFLICT,
     status: 409,
     action: "SHOW_CONFLICT",
+  },
+  [ErrorCode.STRUCTURE_IN_USE]: {
+    code: ErrorCode.STRUCTURE_IN_USE,
+    status: 409,
+    action: "SHOW_STRUCTURE_IN_USE",
   },
   [ErrorCode.UNPROCESSABLE_ENTITY]: {
     code: ErrorCode.UNPROCESSABLE_ENTITY,

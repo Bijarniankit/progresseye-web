@@ -9,6 +9,9 @@ const TOKEN_BEARING_ROUTES = [
 ] as const;
 const APP_ROUTES = [
   "/dashboard",
+  "/academic/years",
+  "/academic/classes",
+  "/academic/subjects",
   "/roles",
   "/settings/security",
   "/platform/login",
