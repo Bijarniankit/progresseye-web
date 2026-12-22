@@ -7,9 +7,11 @@ import {
   Calendar,
   ChevronRight,
   Globe,
+  GraduationCap,
   KeyRound,
   Layers,
   LayoutDashboard,
+  Link2,
   LogOut,
   Menu,
   Moon,
@@ -17,6 +19,8 @@ import {
   PanelLeftOpen,
   ShieldCheck,
   Sun,
+  UserPlus,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -76,6 +80,10 @@ const ICON_MAP = {
   calendar: Calendar,
   classes: Layers,
   subjects: BookOpen,
+  staff: Users,
+  students: GraduationCap,
+  requests: UserPlus,
+  linkChild: Link2,
   roles: KeyRound,
   security: ShieldCheck,
 } as const;

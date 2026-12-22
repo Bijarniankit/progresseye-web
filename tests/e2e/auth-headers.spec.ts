@@ -12,10 +12,21 @@ const APP_ROUTES = [
   "/academic/years",
   "/academic/classes",
   "/academic/subjects",
+  "/people/staff",
+  "/people/students",
+  "/people/parent-requests",
+  "/people/link-child",
   "/roles",
   "/settings/security",
   "/platform/login",
   "/platform/schools",
+] as const;
+const PEOPLE_ROUTES = [
+  "/people/staff",
+  "/people/students",
+  "/people/students/11111111-1111-4111-8111-111111111001",
+  "/people/parent-requests",
+  "/people/link-child",
 ] as const;
 
 test.describe("Phase 14a-2 Token-Bearing Routes — Security Headers & Robots", () => {
@@ -59,6 +70,19 @@ test.describe("Phase 14b App Routes & Dev Guard — Headers & 404", () => {
     const response = await request.get("/dev/platform");
     expect(response.status()).toBe(404);
   });
+
+  for (const route of PEOPLE_ROUTES) {
+    test(`${route} sets Referrer-Policy: no-referrer, Cache-Control: no-store, and noindex`, async ({
+      request,
+    }) => {
+      const response = await request.get(route);
+      expect(response.status()).toBe(200);
+      expect(response.headers()["referrer-policy"]).toBe("no-referrer");
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      const html = await response.text();
+      expect(html).toContain("noindex");
+    });
+  }
 });
 
 test.describe("Proxy x-tenant-slug Stripping", () => {

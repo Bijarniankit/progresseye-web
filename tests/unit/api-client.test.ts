@@ -144,8 +144,14 @@ describe("api client", () => {
         }
       }
     }
-    expect(operationCount).toBe(79);
+    expect(operationCount).toBe(102);
     expect(classifyApiEndpoint("/api/v1/academic/years", "GET")).toBe("tenant_bearer");
+    expect(classifyApiEndpoint("/api/v1/people/students", "GET")).toBe("tenant_bearer");
+    expect(classifyApiEndpoint("/api/v1/people/staff", "GET")).toBe("tenant_bearer");
+    expect(classifyApiEndpoint("/api/v1/people/parent-requests", "POST")).toBe("tenant_bearer");
+    expect(classifyApiEndpoint("/api/v1/people/students/stu-1/photo-url", "GET")).toBe(
+      "tenant_bearer",
+    );
     expect(classifyApiEndpoint("/api/v1/identity/users", "GET")).toBe("tenant_bearer");
     expect(classifyApiEndpoint("/api/v1/platform/auth/first-login-password", "POST")).toBe(
       "platform_public",
