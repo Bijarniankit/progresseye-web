@@ -23,6 +23,7 @@ async function mockPeopleE2e(page: Page, options?: { permissions?: string[]; rol
   ];
   const roles = options?.roles ?? ["principal"];
   let photoStatus: "none" | "pending" | "ready" = "none";
+  let pendingReads = 0;
 
   await page.addInitScript(() => {
     document.cookie = "pe_last_school_slug=heritage-academy; Path=/";
@@ -122,6 +123,7 @@ async function mockPeopleE2e(page: Page, options?: { permissions?: string[]; rol
     }
     if (url.includes("/people/students/stu-1/photo/confirm") && method === "POST") {
       photoStatus = "pending";
+      pendingReads = 0;
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -142,7 +144,10 @@ async function mockPeopleE2e(page: Page, options?: { permissions?: string[]; rol
     if (url.includes("/people/students/stu-1")) {
       const currentStatus = photoStatus;
       if (photoStatus === "pending") {
-        photoStatus = "ready";
+        pendingReads += 1;
+        if (pendingReads >= 3) {
+          photoStatus = "ready";
+        }
       }
       return route.fulfill({
         status: 200,
