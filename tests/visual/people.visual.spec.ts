@@ -16,15 +16,25 @@ async function setTheme(page: Page, theme: "light" | "dark") {
   await page.addInitScript((value) => {
     window.localStorage.setItem("theme", value);
   }, theme);
+  await page.emulateMedia({ colorScheme: theme });
 }
 
-async function mockPeopleVisual(page: Page) {
+async function mockPeopleVisual(
+  page: Page,
+  options?: { photoStatus?: "none" | "pending" | "ready"; roles?: string[] },
+) {
+  const photoStatus = options?.photoStatus ?? "none";
+  const roles = options?.roles ?? ["principal", "parent"];
+
   await page.addInitScript(() => {
     document.cookie = "pe_last_school_slug=heritage-academy; Path=/";
   });
 
   await page.route("**/api/v1/**", async (route) => {
-    const url = route.request().url();
+    const req = route.request();
+    const url = req.url();
+    const method = req.method();
+
     if (url.includes("/auth/refresh")) {
       return route.fulfill({
         status: 200,
@@ -33,11 +43,11 @@ async function mockPeopleVisual(page: Page) {
           accessToken: "mock-access-token",
           expiresIn: 900,
           user: {
-            id: "u-principal",
-            email: "principal@heritage.edu",
+            id: "u-actor",
+            email: "actor@heritage.edu",
             firstName: "Priya",
             lastName: "Verma",
-            roles: ["principal"],
+            roles,
             isTwoFactorEnabled: true,
           },
         }),
@@ -56,7 +66,7 @@ async function mockPeopleVisual(page: Page) {
             "people.student.read",
             "people.student.write",
           ],
-          roles: ["principal"],
+          roles,
         }),
       });
     }
@@ -103,6 +113,17 @@ async function mockPeopleVisual(page: Page) {
         }),
       });
     }
+    if (url.includes("/people/students/stu-1/photo-url")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          signedUrl:
+            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+          expiresInSeconds: 300,
+        }),
+      });
+    }
     if (url.includes("/people/students/stu-1")) {
       return route.fulfill({
         status: 200,
@@ -115,11 +136,34 @@ async function mockPeopleVisual(page: Page) {
           dateOfBirth: "2015-03-10",
           gender: "male",
           status: "active",
-          photoStatus: "none",
+          photoStatus,
           currentEnrollment: { sectionDisplayName: "VIII-A", rollNumber: 4 },
           createdAt: "2026-04-01T00:00:00.000Z",
           updatedAt: "2026-04-01T00:00:00.000Z",
-          guardians: [],
+          guardians: [
+            {
+              id: "sg-1",
+              guardianId: "g-1",
+              firstName: "Rohan",
+              lastName: "Sharma",
+              phone: null,
+              email: null,
+              relationship: "father",
+              isPrimary: true,
+              hasPortalAccess: true,
+            },
+            {
+              id: "sg-2",
+              guardianId: "g-2",
+              firstName: "Anjali",
+              lastName: "Sharma",
+              phone: "+919876500001",
+              email: "anjali@example.com",
+              relationship: "mother",
+              isPrimary: false,
+              hasPortalAccess: true,
+            },
+          ],
           enrollments: [],
         }),
       });
@@ -146,6 +190,34 @@ async function mockPeopleVisual(page: Page) {
         }),
       });
     }
+    if (url.includes("/people/parent-requests") && method === "POST") {
+      return route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({
+          message:
+            "If the details match an enrolled student, your request has been queued for review.",
+        }),
+      });
+    }
+    if (url.includes("/people/parent-requests")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "req-1",
+            parentUserId: "u-parent",
+            submittedAdmissionNumber: "2026/0001",
+            submittedDateOfBirth: "2015-03-10",
+            relationship: "mother",
+            matchedStudentId: "stu-1",
+            status: "pending",
+            createdAt: "2026-04-01T00:00:00.000Z",
+          },
+        ]),
+      });
+    }
     return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
   });
 }
@@ -160,6 +232,11 @@ const VIEWPORTS = [
   { name: "360", width: 360, height: 800 },
   { name: "1280", width: 1280, height: 800 },
 ] as const;
+
+const ROUND1_PAIRS = [
+  { name: "1280-light", width: 1280, height: 800, theme: "light" as const },
+  { name: "360-dark", width: 360, height: 800, theme: "dark" as const },
+];
 
 test.describe("Phase 15b People Visual Baselines", () => {
   for (const route of ROUTES) {
@@ -178,5 +255,76 @@ test.describe("Phase 15b People Visual Baselines", () => {
         });
       }
     }
+  }
+
+  for (const pair of ROUND1_PAIRS) {
+    test(`people-guardians ${pair.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: pair.width, height: pair.height });
+      await setTheme(page, pair.theme);
+      await mockPeopleVisual(page);
+      await page.goto("/people/students/stu-1", { waitUntil: "networkidle" });
+      await page.getByRole("tab", { name: "Guardians" }).click();
+      await page.getByText(/Contact details restricted/i).waitFor();
+      await expect(page).toHaveScreenshot(`people-guardians-${pair.name}.png`, {
+        fullPage: false,
+        animations: "disabled",
+      });
+    });
+
+    test(`people-photo-processing ${pair.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: pair.width, height: pair.height });
+      await setTheme(page, pair.theme);
+      await mockPeopleVisual(page, { photoStatus: "pending" });
+      await page.goto("/people/students/stu-1", { waitUntil: "networkidle" });
+      await page.getByRole("tab", { name: "Photo" }).click();
+      await page
+        .getByRole("status")
+        .getByText(/Processing photo/i)
+        .waitFor();
+      await expect(page).toHaveScreenshot(`people-photo-processing-${pair.name}.png`, {
+        fullPage: false,
+        animations: "disabled",
+      });
+    });
+
+    test(`people-photo-ready ${pair.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: pair.width, height: pair.height });
+      await setTheme(page, pair.theme);
+      await mockPeopleVisual(page, { photoStatus: "ready" });
+      await page.goto("/people/students/stu-1", { waitUntil: "networkidle" });
+      await page.getByRole("tab", { name: "Photo" }).click();
+      await page.getByRole("img", { name: "Kabir Sharma" }).waitFor();
+      await expect(page).toHaveScreenshot(`people-photo-ready-${pair.name}.png`, {
+        fullPage: false,
+        animations: "disabled",
+      });
+    });
+
+    test(`people-link-child-submitted ${pair.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: pair.width, height: pair.height });
+      await setTheme(page, pair.theme);
+      await mockPeopleVisual(page, { roles: ["parent"] });
+      await page.goto("/people/link-child", { waitUntil: "networkidle" });
+      await page.getByLabel(/Admission number/i).fill("2026/0001");
+      await page.getByLabel(/Date of birth/i).fill("2015-03-10");
+      await page.getByRole("button", { name: /Submit request/i }).click();
+      await page.getByRole("status").waitFor();
+      await expect(page).toHaveScreenshot(`people-link-child-submitted-${pair.name}.png`, {
+        fullPage: false,
+        animations: "disabled",
+      });
+    });
+
+    test(`people-parent-requests ${pair.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: pair.width, height: pair.height });
+      await setTheme(page, pair.theme);
+      await mockPeopleVisual(page);
+      await page.goto("/people/parent-requests", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Approve" }).waitFor();
+      await expect(page).toHaveScreenshot(`people-parent-requests-${pair.name}.png`, {
+        fullPage: false,
+        animations: "disabled",
+      });
+    });
   }
 });

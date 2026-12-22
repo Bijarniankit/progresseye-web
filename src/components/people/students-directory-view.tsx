@@ -8,7 +8,7 @@ import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
 import { useAppWorkspace } from "@/components/app/app-session-gate";
 import {
-  formatDisplayDate,
+  formatStudentStatus,
   mapPeopleError,
   PeopleErrorAlert,
 } from "@/components/people/people-shared";
@@ -113,22 +113,7 @@ export function StudentsDirectoryView() {
 
   const sections = sectionsQuery.data ?? [];
 
-  const statusLabel = (s: string) => {
-    switch (s) {
-      case "applied":
-        return tStudents("statusApplied");
-      case "active":
-        return tStudents("statusActive");
-      case "transferred":
-        return tStudents("statusTransferred");
-      case "graduated":
-        return tStudents("statusGraduated");
-      case "withdrawn":
-        return tStudents("statusWithdrawn");
-      default:
-        return s;
-    }
-  };
+  const statusLabel = (s: string) => formatStudentStatus(s, tStudents);
 
   const openCreate = () => {
     setFirstName("");
@@ -305,8 +290,7 @@ export function StudentsDirectoryView() {
                   </span>
                 </div>
                 <p className="text-xs text-[var(--color-text-muted)]">
-                  {tStudents("admissionNumberLabel")}: {student.admissionNumber} ·{" "}
-                  {formatDisplayDate(student.dateOfBirth)}
+                  {tStudents("admissionNumberLabel")}: {student.admissionNumber}
                   {student.currentEnrollment
                     ? ` · ${tStudents("sectionLabel")}: ${student.currentEnrollment.sectionDisplayName}`
                     : ""}

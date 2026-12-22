@@ -207,7 +207,9 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
       ? t("navAcademicClassesShort")
       : pathname?.startsWith("/people/parent-requests")
         ? t("navPeopleParentRequestsShort")
-        : pageTitle;
+        : pathname?.startsWith("/people/link-child")
+          ? t("navPeopleLinkChildShort")
+          : pageTitle;
 
   const resolvedUser = {
     email: user?.email ?? "",

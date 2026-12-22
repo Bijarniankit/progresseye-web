@@ -8,6 +8,9 @@ import * as React from "react";
 import { useAppWorkspace } from "@/components/app/app-session-gate";
 import {
   formatDisplayDate,
+  formatEnrollmentStatus,
+  formatStudentGender,
+  formatStudentStatus,
   mapPeopleError,
   PeopleErrorAlert,
 } from "@/components/people/people-shared";
@@ -129,7 +132,13 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
     return () => clearInterval(timer);
   }, [student?.photoStatus, studentQuery]);
 
-  // Clear signed URL on unmount
+  // Clear signed URL whenever leaving Photo tab or on unmount
+  React.useEffect(() => {
+    if (activeTab !== "photo") {
+      setSignedPhotoUrl(null);
+    }
+  }, [activeTab]);
+
   React.useEffect(() => {
     return () => {
       setSignedPhotoUrl(null);
@@ -416,7 +425,7 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
       <div
         role="tablist"
         aria-label={tProf("tabOverview")}
-        className="flex gap-1 overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-1"
+        className="flex gap-1 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-1"
       >
         {tabs.map((tab) => (
           <button
@@ -426,7 +435,7 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
             aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={cn(
-              "min-h-11 shrink-0 rounded-[var(--radius-md)] px-4 text-sm font-medium transition-colors",
+              "min-h-11 flex-1 min-w-0 rounded-[var(--radius-md)] px-1.5 sm:px-4 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors",
               activeTab === tab.id
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -456,14 +465,14 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
           </div>
           <div>
             <p className="text-xs text-[var(--color-text-muted)]">{tProf("gender")}</p>
-            <p className="text-sm font-medium text-[var(--color-text)] capitalize">
-              {student.gender}
+            <p className="text-sm font-medium text-[var(--color-text)]">
+              {formatStudentGender(student.gender, tStudents)}
             </p>
           </div>
           <div>
             <p className="text-xs text-[var(--color-text-muted)]">{tProf("status")}</p>
-            <p className="text-sm font-medium text-[var(--color-text)] capitalize">
-              {student.status}
+            <p className="text-sm font-medium text-[var(--color-text)]">
+              {formatStudentStatus(student.status, tStudents)}
             </p>
           </div>
           <div>
@@ -612,8 +621,8 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
                         : ""}
                     </p>
                   </div>
-                  <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-text)] capitalize">
-                    {enr.status}
+                  <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-text)]">
+                    {formatEnrollmentStatus(enr.status, tProf)}
                   </span>
                 </div>
               ))}

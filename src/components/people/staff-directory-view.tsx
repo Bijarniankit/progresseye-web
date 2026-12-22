@@ -8,6 +8,7 @@ import * as React from "react";
 import { useAppWorkspace } from "@/components/app/app-session-gate";
 import {
   formatDisplayDate,
+  formatEmploymentType,
   mapPeopleError,
   PeopleErrorAlert,
 } from "@/components/people/people-shared";
@@ -268,7 +269,8 @@ export function StaffDirectoryView() {
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--color-text-muted)] pt-1">
                     {member.employmentType && (
                       <span>
-                        {tStaff("employmentTypeLabel")}: {member.employmentType}
+                        {tStaff("employmentTypeLabel")}:{" "}
+                        {formatEmploymentType(member.employmentType, tStaff)}
                       </span>
                     )}
                     {member.joiningDate && (
@@ -395,11 +397,18 @@ export function StaffDirectoryView() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="staff-employment-type">{tStaff("employmentType")}</Label>
-                <Input
+                <select
                   id="staff-employment-type"
                   value={employmentType}
                   onChange={(e) => setEmploymentType(e.target.value)}
-                />
+                  className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
+                >
+                  <option value="">{tStaff("selectEmploymentType")}</option>
+                  <option value="full_time">{tStaff("employmentTypeFullTime")}</option>
+                  <option value="part_time">{tStaff("employmentTypePartTime")}</option>
+                  <option value="contract">{tStaff("employmentTypeContract")}</option>
+                  <option value="visiting">{tStaff("employmentTypeVisiting")}</option>
+                </select>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="staff-joining-date">{tStaff("joiningDate")}</Label>

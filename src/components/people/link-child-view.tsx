@@ -3,6 +3,7 @@
 import { CheckCircle2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { useAppWorkspace } from "@/components/app/app-session-gate";
 import { mapPeopleError, PeopleErrorAlert } from "@/components/people/people-shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,8 @@ import { peopleControllerSubmitParentConnectionRequest } from "@/lib/api/generat
 export function LinkChildView() {
   const t = useTranslations("app.people");
   const tLink = useTranslations("app.people.linkChild");
+  const { actorRoles } = useAppWorkspace();
+  const isParent = actorRoles.includes("parent");
 
   const [admissionNumber, setAdmissionNumber] = React.useState("");
   const [dateOfBirth, setDateOfBirth] = React.useState("");
@@ -19,6 +22,17 @@ export function LinkChildView() {
   const [submitting, setSubmitting] = React.useState(false);
   const [submitted, setSubmitted] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+
+  if (!isParent) {
+    return (
+      <div className="mx-auto max-w-lg rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-6 space-y-2">
+        <h1 className="text-base font-semibold text-[var(--color-text)]">
+          {tLink("parentOnlyTitle")}
+        </h1>
+        <p className="text-sm text-[var(--color-text-muted)]">{tLink("parentOnlyBody")}</p>
+      </div>
+    );
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

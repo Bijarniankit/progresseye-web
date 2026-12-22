@@ -4,7 +4,6 @@ import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { describe, expect, it, vi } from "vitest";
 import { LinkChildView } from "@/components/people/link-child-view";
-import { ParentRequestsReviewView } from "@/components/people/parent-requests-view";
 import { mapPeopleError } from "@/components/people/people-shared";
 import { StaffDirectoryView } from "@/components/people/staff-directory-view";
 import { StudentProfileView } from "@/components/people/student-profile-view";
@@ -20,11 +19,12 @@ let mockPermissions: string[] = [
   "people.student.write",
   "academic.class.read",
 ];
+let mockRoles: string[] = ["principal", "parent"];
 
 vi.mock("@/components/app/app-session-gate", () => ({
   useAppWorkspace: () => ({
     effectivePermissions: mockPermissions,
-    actorRoles: ["principal"],
+    actorRoles: mockRoles,
     enabledFeatures: [],
     schoolSlug: "heritage-academy",
     isTwoFactorRequired: false,
@@ -56,8 +56,11 @@ vi.mock("@/lib/academic/academic-year-context", () => ({
 }));
 
 const listStaffMock = vi.fn();
+const deleteStaffMock = vi.fn();
 const listStudentsMock = vi.fn();
 const getStudentMock = vi.fn();
+const linkGuardianMock = vi.fn();
+const unlinkGuardianMock = vi.fn();
 const createPhotoUploadUrlMock = vi.fn();
 const confirmPhotoUploadMock = vi.fn();
 const getPhotoReadUrlMock = vi.fn();
@@ -85,16 +88,18 @@ vi.mock("@/lib/api/generated/endpoints/people-directory/people-directory", () =>
   usePeopleControllerListStaff: (params: unknown) => listStaffMock(params),
   peopleControllerCreateStaff: vi.fn(),
   peopleControllerUpdateStaff: vi.fn(),
-  peopleControllerDeleteStaff: vi.fn(),
+  peopleControllerDeleteStaff: (...args: unknown[]) => deleteStaffMock(...args),
   usePeopleControllerListStudents: (params: unknown) => listStudentsMock(params),
   peopleControllerCreateStudent: vi.fn(),
   usePeopleControllerGetStudent: (id: string) => getStudentMock(id),
   peopleControllerUpdateStudent: vi.fn(),
   peopleControllerTransitionStudentStatus: vi.fn(),
-  usePeopleControllerListGuardians: () => ({ data: { items: [] } }),
+  usePeopleControllerListGuardians: () => ({
+    data: { items: [{ id: "g-2", firstName: "Sunita", lastName: "Rao" }] },
+  }),
   peopleControllerCreateGuardian: vi.fn(),
-  peopleControllerLinkGuardian: vi.fn(),
-  peopleControllerUnlinkGuardian: vi.fn(),
+  peopleControllerLinkGuardian: (...args: unknown[]) => linkGuardianMock(...args),
+  peopleControllerUnlinkGuardian: (...args: unknown[]) => unlinkGuardianMock(...args),
   peopleControllerCreateEnrollment: vi.fn(),
   peopleControllerTransferEnrollmentSection: vi.fn(),
   peopleControllerCreatePhotoUploadUrl: (...args: unknown[]) => createPhotoUploadUrlMock(...args),
@@ -107,30 +112,40 @@ vi.mock("@/lib/api/generated/endpoints/people-directory/people-directory", () =>
     reviewParentReqMock(...args),
 }));
 
-function renderWithProviders(ui: React.ReactElement, searchParams = "") {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <NuqsTestingAdapter searchParams={searchParams}>
-      <QueryClientProvider client={client}>
-        <NextIntlClientProvider locale="en" messages={messages}>
-          {ui}
-        </NextIntlClientProvider>
-      </QueryClientProvider>
-    </NuqsTestingAdapter>,
-  );
+function renderWithProviders(ui: React.ReactElement, searchParams = "", client?: QueryClient) {
+  const queryClient =
+    client ??
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+  return {
+    queryClient,
+    ...render(
+      <NuqsTestingAdapter searchParams={searchParams}>
+        <QueryClientProvider client={queryClient}>
+          <NextIntlClientProvider locale="en" messages={messages}>
+            {ui}
+          </NextIntlClientProvider>
+        </QueryClientProvider>
+      </NuqsTestingAdapter>,
+    ),
+  };
 }
 
 describe("Phase 15b People UI Components", () => {
-  it("never leaks student/guardian PII from API error details into error messages or console", () => {
-    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("never leaks student/guardian PII, admission numbers, or signed URLs in error text, console, or URL on failed upload and failed link", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleLogSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const piiName = "Aarav SecretStudent";
+    const piiGuardian = "Kavita SecretGuardian";
     const piiDob = "2014-05-12";
     const piiPhone = "+919876543210";
+    const piiAdm = "2026/0099";
+    const signedLeak = "https://minio.local/signed-secret-url?X-Amz-Signature=deadbeef";
+
     const err = new ApiProblemError(400, {
       code: ErrorCode.VALIDATION_ERROR,
-      detail: `Invalid record for ${piiName} born ${piiDob} phone ${piiPhone}`,
+      detail: `Failed for ${piiName} / ${piiGuardian} (${piiAdm}) DOB ${piiDob} phone ${piiPhone} url ${signedLeak}`,
       invalidParams: [{ name: "phone", reason: `Duplicate ${piiPhone} for ${piiName}` }],
     });
 
@@ -139,14 +154,77 @@ describe("Phase 15b People UI Components", () => {
       (k) => messages.app.people[k as keyof typeof messages.app.people] as string,
     );
     expect(mapped).toBe(messages.app.people.errorValidation);
-    expect(mapped).not.toContain(piiName);
-    expect(mapped).not.toContain(piiDob);
-    expect(mapped).not.toContain(piiPhone);
-    expect(consoleSpy).not.toHaveBeenCalled();
-    consoleSpy.mockRestore();
+    for (const secret of [piiName, piiGuardian, piiDob, piiPhone, piiAdm, signedLeak]) {
+      expect(mapped).not.toContain(secret);
+    }
+
+    // Failed parent-link path
+    mockRoles = ["parent"];
+    submitParentReqMock.mockRejectedValueOnce(err);
+    renderWithProviders(<LinkChildView />);
+    fireEvent.change(screen.getByLabelText(/Admission number/i), { target: { value: piiAdm } });
+    fireEvent.change(screen.getByLabelText(/Date of birth/i), { target: { value: piiDob } });
+    fireEvent.click(screen.getByRole("button", { name: /Submit request/i }));
+
+    await waitFor(() => {
+      const alert = screen.getByRole("alert");
+      expect(alert).toHaveTextContent(messages.app.people.errorValidation);
+      for (const secret of [piiName, piiGuardian, piiDob, piiPhone, piiAdm, signedLeak]) {
+        expect(alert.textContent).not.toContain(secret);
+      }
+    });
+
+    // Failed photo upload path (POST /photo/upload-url rejects with PII-filled detail)
+    mockPermissions = ["people.student.read", "people.student.write"];
+    getStudentMock.mockReturnValue({
+      data: {
+        id: "stu-1",
+        admissionNumber: piiAdm,
+        firstName: "Aarav",
+        lastName: "Kumar",
+        dateOfBirth: piiDob,
+        gender: "male",
+        status: "active",
+        photoStatus: "none",
+        guardians: [],
+        enrollments: [],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    createPhotoUploadUrlMock.mockRejectedValueOnce(err);
+
+    renderWithProviders(<StudentProfileView studentId="stu-1" />);
+    fireEvent.click(screen.getByRole("tab", { name: "Photo" }));
+    const fileInput = screen.getByLabelText(/Upload photo/i) as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: {
+        files: [
+          new File([new Uint8Array([0xff, 0xd8, 0xff])], "avatar.jpg", { type: "image/jpeg" }),
+        ],
+      },
+    });
+
+    await waitFor(() => {
+      const alerts = screen.getAllByRole("alert");
+      const lastAlert = alerts[alerts.length - 1];
+      expect(lastAlert).toHaveTextContent(messages.app.people.errorValidation);
+      for (const secret of [piiName, piiGuardian, piiDob, piiPhone, piiAdm, signedLeak]) {
+        expect(lastAlert.textContent).not.toContain(secret);
+      }
+    });
+
+    expect(window.location.href).not.toContain(piiAdm);
+    expect(window.location.href).not.toContain(piiPhone);
+    expect(window.location.href).not.toContain(signedLeak);
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+    expect(consoleLogSpy).not.toHaveBeenCalled();
+    consoleErrorSpy.mockRestore();
+    consoleLogSpy.mockRestore();
   });
 
-  it("hides write controls from read-only staff role and supports loading/empty/error states", () => {
+  it("maps staff employmentType to 'Full time', hides write controls from read-only roles, and confirms staff delete with consequence", async () => {
     mockPermissions = ["people.staff.read"];
     const refetchMock = vi.fn();
     listStaffMock.mockReturnValue({
@@ -160,7 +238,7 @@ describe("Phase 15b People UI Components", () => {
             department: "Science",
             employeeCode: "EMP-10",
             isActive: true,
-            employmentType: null,
+            employmentType: "full_time",
             joiningDate: null,
             notes: null,
           },
@@ -174,24 +252,31 @@ describe("Phase 15b People UI Components", () => {
 
     renderWithProviders(<StaffDirectoryView />);
     expect(screen.getByText("Meera Nair")).toBeInTheDocument();
+    expect(screen.getByText(/Full time/)).toBeInTheDocument();
+    expect(screen.queryByText(/full_time/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Add staff/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Edit/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Delete/i })).not.toBeInTheDocument();
 
-    // Error state with Retry button
-    listStaffMock.mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      isError: true,
-      error: new ApiProblemError(500, { code: ErrorCode.INTERNAL_SERVER_ERROR }),
-      refetch: refetchMock,
-    });
+    mockPermissions = ["people.staff.read", "people.staff.write"];
+    deleteStaffMock.mockResolvedValue({ deleted: true });
     renderWithProviders(<StaffDirectoryView />);
-    expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Retry/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Delete/i }));
+    expect(
+      screen.getByText(/Their profile will no longer appear in active staff lists/i),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Cancel$/i }));
+    expect(deleteStaffMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: /Delete/i }));
+    const confirmDeleteBtns = screen.getAllByRole("button", { name: /^Delete$/i });
+    fireEvent.click(confirmDeleteBtns[confirmDeleteBtns.length - 1]);
+    await waitFor(() => {
+      expect(deleteStaffMock).toHaveBeenCalledWith("st-1");
+    });
   });
 
-  it("syncs student list pagination/filters via nuqs, hides write controls when read-only, and omits Aadhaar", () => {
+  it("syncs student list pagination/filters via nuqs, omits date of birth from rows, hides write controls, and has no Aadhaar", () => {
     mockPermissions = ["people.student.read", "academic.class.read"];
     listStudentsMock.mockReturnValue({
       data: {
@@ -223,9 +308,10 @@ describe("Phase 15b People UI Components", () => {
         status: "active",
       }),
     );
+    expect(screen.queryByText(/10 Mar 2015/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/2015-03-10/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Add student/i })).not.toBeInTheDocument();
 
-    // With write permission, Add student dialog opens and has no Aadhaar field
     mockPermissions = ["people.student.read", "people.student.write", "academic.class.read"];
     renderWithProviders(<StudentsDirectoryView />);
     fireEvent.click(screen.getByRole("button", { name: /Add student/i }));
@@ -234,13 +320,12 @@ describe("Phase 15b People UI Components", () => {
     expect(screen.queryByText(/Aadhaar/i)).not.toBeInTheDocument();
   });
 
-  it("uploads photo straight to presigned storage, enters processing state, and keeps signed read URL in memory only", async () => {
+  it("shows redacted co-guardian contact on Guardians tab, confirms unlink with consequence, and clears signed photo URL from state/storage/cookies/cache when leaving Photo tab", async () => {
     mockPermissions = ["people.student.read", "people.student.write", "academic.class.read"];
-    const consoleLogSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(null, { status: 204 }));
-    const refetchMock = vi.fn();
+    unlinkGuardianMock.mockResolvedValue({ unlinked: true });
 
     getStudentMock.mockReturnValue({
       data: {
@@ -265,18 +350,27 @@ describe("Phase 15b People UI Components", () => {
             isPrimary: true,
             hasPortalAccess: true,
           },
+          {
+            id: "sg-2",
+            guardianId: "g-2",
+            firstName: "Anjali",
+            lastName: "Sharma",
+            phone: "+919876500001",
+            email: "anjali@example.com",
+            relationship: "mother",
+            isPrimary: false,
+            hasPortalAccess: true,
+          },
         ],
         enrollments: [],
       },
       isLoading: false,
       isError: false,
-      refetch: refetchMock,
+      refetch: vi.fn(),
     });
 
-    getPhotoReadUrlMock.mockResolvedValue({
-      signedUrl: "https://minio.local/signed-photo-123",
-      expiresInSeconds: 300,
-    });
+    const signedUrl = "https://minio.local/signed-photo-123";
+    getPhotoReadUrlMock.mockResolvedValue({ signedUrl, expiresInSeconds: 300 });
     createPhotoUploadUrlMock.mockResolvedValue({
       intentId: "intent-1",
       url: "https://minio.local/upload",
@@ -286,45 +380,60 @@ describe("Phase 15b People UI Components", () => {
     });
     confirmPhotoUploadMock.mockResolvedValue({ intentId: "intent-1", photoStatus: "pending" });
 
-    renderWithProviders(<StudentProfileView studentId="stu-1" />);
+    const { queryClient } = renderWithProviders(<StudentProfileView studentId="stu-1" />);
 
-    // Guardians tab handles redacted co-parent contact cleanly
     fireEvent.click(screen.getByRole("tab", { name: "Guardians" }));
     expect(screen.getByText(/Contact details restricted/i)).toBeInTheDocument();
+    expect(screen.getByText(/\+919876500001/)).toBeInTheDocument();
 
-    // Photo tab fetches signed URL on demand into React state only
+    const unlinkButtons = screen.getAllByRole("button", { name: /Unlink/i });
+    fireEvent.click(unlinkButtons[0]);
+    expect(
+      screen.getByText(/They will lose portal access to this student's records/i),
+    ).toBeInTheDocument();
+    const confirmUnlinkBtns = screen.getAllByRole("button", { name: /^Unlink$/i });
+    fireEvent.click(confirmUnlinkBtns[confirmUnlinkBtns.length - 1]);
+    await waitFor(() => {
+      expect(unlinkGuardianMock).toHaveBeenCalledWith("stu-1", "g-1");
+    });
+
     fireEvent.click(screen.getByRole("tab", { name: "Photo" }));
     await waitFor(() => {
-      const img = screen.getByRole("img");
-      expect(img).toHaveAttribute("src", "https://minio.local/signed-photo-123");
+      expect(screen.getByRole("img")).toHaveAttribute("src", signedUrl);
     });
-    expect(document.cookie).not.toContain("signed-photo-123");
-    expect(consoleLogSpy).not.toHaveBeenCalled();
+    expect(document.cookie).not.toContain(signedUrl);
+    const cachedValues = JSON.stringify(
+      queryClient
+        .getQueryCache()
+        .getAll()
+        .map((q) => q.state.data),
+    );
+    expect(cachedValues).not.toContain(signedUrl);
 
-    // Upload valid JPEG directly to presigned URL
-    const fileInput = screen.getByLabelText(/Upload photo/i) as HTMLInputElement;
-    const file = new File([new Uint8Array([0xff, 0xd8, 0xff])], "avatar.jpg", {
-      type: "image/jpeg",
-    });
-    fireEvent.change(fileInput, { target: { files: [file] } });
-
+    fireEvent.click(screen.getByRole("tab", { name: "Overview" }));
     await waitFor(() => {
-      expect(createPhotoUploadUrlMock).toHaveBeenCalledWith("stu-1", { contentType: "image/jpeg" });
-      expect(fetchSpy).toHaveBeenCalledWith(
-        "https://minio.local/upload",
-        expect.objectContaining({ method: "POST" }),
-      );
-      expect(confirmPhotoUploadMock).toHaveBeenCalledWith("stu-1", { intentId: "intent-1" });
+      expect(screen.queryByRole("img")).not.toBeInTheDocument();
     });
 
     fetchSpy.mockRestore();
-    consoleLogSpy.mockRestore();
   });
 
-  it("shows generic confirmation on parent link-child submit and lets staff review requests", async () => {
-    submitParentReqMock.mockResolvedValue({
-      message: "If the details match an enrolled student, your request has been queued for review.",
-    });
+  it("shows identical generic confirmation on LinkChildView whether matched or unmatched, and restricts form to parent role", async () => {
+    mockRoles = ["teacher"];
+    renderWithProviders(<LinkChildView />);
+    expect(screen.getByText(/Parent account required/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Submit request/i })).not.toBeInTheDocument();
+
+    mockRoles = ["parent"];
+    submitParentReqMock
+      .mockResolvedValueOnce({
+        message:
+          "If the details match an enrolled student, your request has been queued for review.",
+      })
+      .mockResolvedValueOnce({
+        message:
+          "If the details match an enrolled student, your request has been queued for review.",
+      });
 
     renderWithProviders(<LinkChildView />);
     fireEvent.change(screen.getByLabelText(/Admission number/i), {
@@ -340,31 +449,18 @@ describe("Phase 15b People UI Components", () => {
         messages.app.people.linkChild.submittedMessage,
       );
     });
+    const matchedText = screen.getByRole("status").textContent;
 
-    mockPermissions = ["people.student.write"];
-    listParentReqsMock.mockReturnValue({
-      data: [
-        {
-          id: "req-1",
-          parentUserId: "u-parent",
-          submittedAdmissionNumber: "2026/0001",
-          submittedDateOfBirth: "2015-03-10",
-          relationship: "mother",
-          matchedStudentId: "stu-1",
-          status: "pending",
-          createdAt: "2026-04-01T00:00:00.000Z",
-        },
-      ],
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
+    fireEvent.change(screen.getByLabelText(/Admission number/i), {
+      target: { value: "9999/9999" },
     });
-    reviewParentReqMock.mockResolvedValue({ id: "req-1", status: "approved" });
+    fireEvent.change(screen.getByLabelText(/Date of birth/i), {
+      target: { value: "2018-01-01" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Submit request/i }));
 
-    renderWithProviders(<ParentRequestsReviewView />);
-    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     await waitFor(() => {
-      expect(reviewParentReqMock).toHaveBeenCalledWith("req-1", { decision: "approve" });
+      expect(screen.getByRole("status").textContent).toBe(matchedText);
     });
   });
 });

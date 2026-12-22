@@ -94,6 +94,97 @@ const MONTH_SHORT = [
   "Dec",
 ] as const;
 
+export function formatEmploymentType(
+  value: string | null | undefined,
+  tStaff: (
+    key:
+      | "employmentTypeFullTime"
+      | "employmentTypePartTime"
+      | "employmentTypeContract"
+      | "employmentTypeVisiting",
+  ) => string,
+): string {
+  switch (value) {
+    case "full_time":
+      return tStaff("employmentTypeFullTime");
+    case "part_time":
+      return tStaff("employmentTypePartTime");
+    case "contract":
+      return tStaff("employmentTypeContract");
+    case "visiting":
+      return tStaff("employmentTypeVisiting");
+    default:
+      return value ?? "";
+  }
+}
+
+export function formatStudentStatus(
+  value: string,
+  tStudents: (
+    key:
+      | "statusApplied"
+      | "statusActive"
+      | "statusTransferred"
+      | "statusGraduated"
+      | "statusWithdrawn",
+  ) => string,
+): string {
+  switch (value) {
+    case "applied":
+      return tStudents("statusApplied");
+    case "active":
+      return tStudents("statusActive");
+    case "transferred":
+      return tStudents("statusTransferred");
+    case "graduated":
+      return tStudents("statusGraduated");
+    case "withdrawn":
+      return tStudents("statusWithdrawn");
+    default:
+      return value;
+  }
+}
+
+export function formatStudentGender(
+  value: string,
+  tStudents: (key: "genderMale" | "genderFemale" | "genderOther") => string,
+): string {
+  switch (value) {
+    case "male":
+      return tStudents("genderMale");
+    case "female":
+      return tStudents("genderFemale");
+    case "other":
+      return tStudents("genderOther");
+    default:
+      return value;
+  }
+}
+
+export function formatEnrollmentStatus(
+  value: string,
+  tProf: (
+    key:
+      | "enrollmentActive"
+      | "enrollmentTransferred"
+      | "enrollmentCompleted"
+      | "enrollmentWithdrawn",
+  ) => string,
+): string {
+  switch (value) {
+    case "active":
+      return tProf("enrollmentActive");
+    case "transferred":
+      return tProf("enrollmentTransferred");
+    case "completed":
+      return tProf("enrollmentCompleted");
+    case "withdrawn":
+      return tProf("enrollmentWithdrawn");
+    default:
+      return value;
+  }
+}
+
 export function formatDisplayDate(iso: string | null | undefined): string {
   if (!iso) return "";
   const datePart = iso.slice(0, 10);

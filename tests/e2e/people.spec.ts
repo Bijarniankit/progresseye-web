@@ -274,7 +274,9 @@ test.describe("Phase 15b People E2E", () => {
     await expect(page.getByRole("img", { name: "Kabir Sharma" })).toBeVisible({ timeout: 10000 });
   });
 
-  test("has zero horizontal overflow at 360px across People routes", async ({ page }) => {
+  test("has zero horizontal overflow, full top-bar title, and all four profile tabs visible at 360px", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await mockPeopleE2e(page, {
       permissions: [
@@ -300,6 +302,20 @@ test.describe("Phase 15b People E2E", () => {
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
       );
       expect(overflow, `Horizontal overflow on ${route} at 360px`).toBe(false);
+
+      const headerTitleClipped = await page.evaluate(() => {
+        const h1 = document.querySelector("header h1");
+        if (!h1) return false;
+        return h1.scrollWidth > h1.clientWidth + 1;
+      });
+      expect(headerTitleClipped, `Header h1 clipped on ${route} at 360px`).toBe(false);
+    }
+
+    await page.goto("/people/students/stu-1", { waitUntil: "networkidle" });
+    for (const tabName of ["Overview", "Guardians", "Enrollments", "Photo"]) {
+      const box = await page.getByRole("tab", { name: tabName }).boundingBox();
+      expect(box, `Tab ${tabName} missing`).not.toBeNull();
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
     }
   });
 });
