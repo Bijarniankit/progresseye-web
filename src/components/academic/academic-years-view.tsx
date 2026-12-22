@@ -4,7 +4,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CalendarCheck2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { AcademicErrorAlert, mapAcademicError } from "@/components/academic/academic-shared";
+import {
+  AcademicDateRange,
+  AcademicErrorAlert,
+  mapAcademicError,
+} from "@/components/academic/academic-shared";
 import { useAppWorkspace } from "@/components/app/app-session-gate";
 import { Button } from "@/components/ui/button";
 import {
@@ -315,9 +319,7 @@ export function AcademicYearsView() {
                         </span>
                       )}
                     </div>
-                    <span className="text-xs text-[var(--color-text-muted)]">
-                      {year.startDate} — {year.endDate}
-                    </span>
+                    <AcademicDateRange startDate={year.startDate} endDate={year.endDate} />
                   </button>
 
                   {canManage && (
@@ -393,9 +395,7 @@ export function AcademicYearsView() {
                 >
                   <div>
                     <p className="text-sm font-medium text-[var(--color-text)]">{term.name}</p>
-                    <p className="text-xs text-[var(--color-text-muted)]">
-                      {term.startDate} — {term.endDate}
-                    </p>
+                    <AcademicDateRange startDate={term.startDate} endDate={term.endDate} />
                   </div>
                   {canManage && (
                     <div className="flex items-center gap-2">

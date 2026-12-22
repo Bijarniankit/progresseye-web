@@ -97,3 +97,40 @@ export function AcademicErrorAlert({ message }: { message: string | null }) {
     </div>
   );
 }
+
+const SHORT_DATE_FMT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+const FULL_DATE_FMT = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+function formatAcademicDate(isoDate: string, fmt: Intl.DateTimeFormat): string {
+  const parsed = new Date(`${isoDate.slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) ? isoDate : fmt.format(parsed);
+}
+
+export function AcademicDateRange({ startDate, endDate }: { startDate: string; endDate: string }) {
+  const startShort = formatAcademicDate(startDate, SHORT_DATE_FMT);
+  const endShort = formatAcademicDate(endDate, SHORT_DATE_FMT);
+  const startFull = formatAcademicDate(startDate, FULL_DATE_FMT);
+  const endFull = formatAcademicDate(endDate, FULL_DATE_FMT);
+
+  return (
+    <span className="text-xs text-[var(--color-text-muted)]">
+      <span aria-hidden="true">
+        <time dateTime={startDate}>{startShort}</time> — <time dateTime={endDate}>{endShort}</time>
+      </span>
+      <span className="sr-only">
+        {startFull} to {endFull}
+      </span>
+    </span>
+  );
+}

@@ -304,7 +304,7 @@ export function AcademicClassesView() {
         {/* Classes panel */}
         <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 sm:p-5 space-y-3">
           <h3 className="font-display text-base font-semibold text-[var(--color-text)]">
-            {tCls("classLabel")}
+            {tCls("classesHeading")}
           </h3>
           {classes.length === 0 ? (
             <p className="text-sm text-[var(--color-text-muted)]">{tCls("emptyClasses")}</p>
@@ -319,11 +319,11 @@ export function AcademicClassesView() {
                     <p className="text-sm font-medium text-[var(--color-text)] truncate">
                       {cls.name}
                     </p>
-                    {formatClassCode(cls.code) && (
-                      <p className="text-xs text-[var(--color-text-muted)]">
-                        {formatClassCode(cls.code)}
-                      </p>
-                    )}
+                    <p className="text-xs text-[var(--color-text-muted)]">
+                      {formatClassCode(cls.code)
+                        ? `${tCls("codeValue", { code: formatClassCode(cls.code) })} · ${tCls("orderValue", { order: cls.sortOrder })}`
+                        : tCls("orderValue", { order: cls.sortOrder })}
+                    </p>
                   </div>
                   {canWrite && (
                     <div className="flex items-center gap-1">
@@ -380,7 +380,7 @@ export function AcademicClassesView() {
                       </span>
                       {sec.capacity && (
                         <span className="text-xs text-[var(--color-text-muted)]">
-                          ({sec.capacity})
+                          · {tCls("capacityValue", { capacity: sec.capacity })}
                         </span>
                       )}
                     </div>

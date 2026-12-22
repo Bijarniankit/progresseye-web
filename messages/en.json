@@ -475,6 +475,10 @@
       },
       "classes": {
         "title": "Classes & sections",
+        "classesHeading": "Classes",
+        "codeValue": "Code {code}",
+        "orderValue": "Order {order}",
+        "capacityValue": "Capacity {capacity}",
         "subtitle": "Define grade-level classes and academic-year sections (such as VIII-A) with class teachers.",
         "addClass": "Add class",
         "editClass": "Edit class",
@@ -503,6 +507,7 @@
       },
       "subjects": {
         "title": "Subjects & teaching links",
+        "subjectsHeading": "Subjects",
         "subtitle": "Manage the school subject catalog and assign subjects and teachers to each section.",
         "addSubject": "Add subject",
         "editSubject": "Edit subject",

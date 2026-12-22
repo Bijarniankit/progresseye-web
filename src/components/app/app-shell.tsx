@@ -103,6 +103,16 @@ export function AppShell({
   const [collapsedOverride, setCollapsedOverride] = React.useState<boolean | null>(null);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [bellOpen, setBellOpen] = React.useState(false);
+  const [isNarrowMobile, setIsNarrowMobile] = React.useState(false);
+
+  React.useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 639px)");
+    const update = () => setIsNarrowMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   const [userMenuOpen, setUserMenuOpen] = React.useState(false);
   const [logoutAllConfirmOpen, setLogoutAllConfirmOpen] = React.useState(false);
   const [loggingOutAll, setLoggingOutAll] = React.useState(false);
@@ -312,7 +322,7 @@ export function AppShell({
                 {t("workspaceLabel")}
               </span>
               <ChevronRight className="hidden sm:inline h-3.5 w-3.5 text-[var(--color-text-muted)] shrink-0" />
-              <h1 className="font-medium text-sm sm:text-base text-[var(--color-text)] whitespace-nowrap">
+              <h1 className="font-medium text-sm sm:text-base text-[var(--color-text)] truncate">
                 {pageTitle}
               </h1>
             </nav>
@@ -325,11 +335,17 @@ export function AppShell({
                 aria-label={t("academicYearLabel")}
                 value={yearSwitcher.selectedYearId ?? ""}
                 onChange={(e) => yearSwitcher.onSelectYear(e.target.value)}
-                className="min-h-11 max-w-[116px] sm:max-w-[168px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-2 text-xs font-medium text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand)]"
+                className="min-h-11 max-w-[132px] sm:max-w-[180px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-2 text-xs font-medium text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand)]"
               >
                 {yearSwitcher.years.map((y) => (
-                  <option key={y.id} value={y.id}>
-                    {y.isCurrent ? `${y.name} (${t("activeYearShort")})` : y.name}
+                  <option
+                    key={y.id}
+                    value={y.id}
+                    aria-label={y.isCurrent ? `${y.name} (${t("activeYearShort")})` : y.name}
+                  >
+                    {y.isCurrent && !isNarrowMobile
+                      ? `${y.name} (${t("activeYearShort")})`
+                      : y.name}
                   </option>
                 ))}
               </select>

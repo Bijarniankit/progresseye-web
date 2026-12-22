@@ -115,6 +115,9 @@ describe("Phase 15a Academic UI Components", () => {
       );
     });
     expect(screen.getByText("AY 2026-27")).toBeInTheDocument();
+    expect(screen.getByText("1 Apr 2026")).toBeInTheDocument();
+    expect(screen.getByText("31 Mar 2027")).toBeInTheDocument();
+    expect(screen.getByText("1 April 2026 to 31 March 2027")).toBeInTheDocument();
   });
 
   it("keeps Add academic year dialog open, shows validation error, and preserves typed values when saving fails", async () => {

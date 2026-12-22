@@ -291,7 +291,7 @@ export function AcademicSubjectsView() {
         {/* Subject catalog */}
         <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 sm:p-5 space-y-3">
           <h3 className="font-display text-base font-semibold text-[var(--color-text)]">
-            {tSubj("subjectLabel")}
+            {tSubj("subjectsHeading")}
           </h3>
           {subjects.length === 0 ? (
             <p className="text-sm text-[var(--color-text-muted)]">{tSubj("emptySubjects")}</p>
