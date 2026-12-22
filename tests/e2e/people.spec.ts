@@ -270,7 +270,7 @@ test.describe("Phase 15b People E2E", () => {
       buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]),
     });
 
-    await expect(page.getByText(/Processing photo/i)).toBeVisible();
+    await expect(page.getByRole("status").getByText(/Processing photo/i)).toBeVisible();
     await expect(page.getByRole("img", { name: "Kabir Sharma" })).toBeVisible({ timeout: 10000 });
   });
 
