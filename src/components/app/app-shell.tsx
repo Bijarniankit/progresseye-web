@@ -53,6 +53,7 @@ export interface AppShellProps {
   children: React.ReactNode;
   navItems: readonly AppNavItem[];
   pageTitle: string;
+  mobilePageTitle?: string;
   schoolSlug?: string | null;
   user: AppShellUser;
   permissionsError?: string | null;
@@ -83,6 +84,7 @@ export function AppShell({
   children,
   navItems,
   pageTitle,
+  mobilePageTitle,
   schoolSlug,
   user,
   permissionsError,
@@ -322,8 +324,9 @@ export function AppShell({
                 {t("workspaceLabel")}
               </span>
               <ChevronRight className="hidden sm:inline h-3.5 w-3.5 text-[var(--color-text-muted)] shrink-0" />
-              <h1 className="font-medium text-sm sm:text-base text-[var(--color-text)] truncate">
-                {pageTitle}
+              <h1 className="font-medium text-sm sm:text-base text-[var(--color-text)] whitespace-nowrap truncate">
+                <span className="sm:hidden">{mobilePageTitle ?? pageTitle}</span>
+                <span className="hidden sm:inline">{pageTitle}</span>
               </h1>
             </nav>
           </div>

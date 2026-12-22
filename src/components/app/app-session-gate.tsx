@@ -193,6 +193,12 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
             ? t("navSecurity")
             : t("navDashboard");
 
+  const mobilePageTitle = pathname?.startsWith("/academic/years")
+    ? t("navAcademicYearsShort")
+    : pathname?.startsWith("/academic/classes")
+      ? t("navAcademicClassesShort")
+      : pageTitle;
+
   const resolvedUser = {
     email: user?.email ?? "",
     firstName: user?.firstName,
@@ -269,6 +275,7 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
         <AppShellWithYearSwitcher
           navItems={navItems}
           pageTitle={pageTitle}
+          mobilePageTitle={mobilePageTitle}
           schoolSlug={schoolSlug}
           user={resolvedUser}
           permissionsError={hasNonTwoFactorError ? t("permissionsLoadError") : null}
