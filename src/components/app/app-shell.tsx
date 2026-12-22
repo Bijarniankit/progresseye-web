@@ -290,8 +290,8 @@ export function AppShell({
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Top Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-card)]/95 px-3 sm:px-6 backdrop-blur-sm">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-1 sm:gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-card)]/95 px-2 sm:px-6 backdrop-blur-sm">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {/* Drawer Trigger (< 1024px) */}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
@@ -345,7 +345,7 @@ export function AppShell({
                 aria-label={t("academicYearLabel")}
                 value={yearSwitcher.selectedYearId ?? ""}
                 onChange={(e) => yearSwitcher.onSelectYear(e.target.value)}
-                className="min-h-11 max-w-[108px] sm:max-w-[180px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-1.5 sm:px-2 text-xs font-medium text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand)]"
+                className="min-h-11 max-w-[96px] sm:max-w-[180px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-1.5 sm:px-2 text-xs font-medium text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand)]"
               >
                 {yearSwitcher.years.map((y) => (
                   <option
