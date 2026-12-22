@@ -428,7 +428,7 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
             className={cn(
               "min-h-11 shrink-0 rounded-[var(--radius-md)] px-4 text-sm font-medium transition-colors",
               activeTab === tab.id
-                ? "bg-[var(--color-brand-primary)] text-[var(--color-text-inverse)]"
+                ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
             )}
           >
