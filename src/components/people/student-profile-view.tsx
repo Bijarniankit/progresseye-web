@@ -665,11 +665,12 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
           </div>
 
           {student.photoStatus === "pending" && (
-            <div role="status" className="flex items-center gap-3">
+            <div
+              role="status"
+              aria-label={tProf("photoStatusProcessing")}
+              className="flex items-center gap-3"
+            >
               <Skeleton className="h-32 w-32 rounded-[var(--radius-lg)]" />
-              <span className="text-xs text-[var(--color-text-muted)]">
-                {tProf("photoStatusProcessing")}
-              </span>
             </div>
           )}
 

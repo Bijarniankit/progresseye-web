@@ -18,7 +18,7 @@ export function LinkChildView() {
 
   const [admissionNumber, setAdmissionNumber] = React.useState("");
   const [dateOfBirth, setDateOfBirth] = React.useState("");
-  const [relationship, setRelationship] = React.useState("mother");
+  const [relationship, setRelationship] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [submitted, setSubmitted] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
@@ -48,6 +48,7 @@ export function LinkChildView() {
       setSubmitted(true);
       setAdmissionNumber("");
       setDateOfBirth("");
+      setRelationship("");
     } catch (err) {
       setErrorMessage(mapPeopleError(err, t));
     } finally {
@@ -103,13 +104,19 @@ export function LinkChildView() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="link-rel">{tLink("relationship")}</Label>
-          <Input
+          <select
             id="link-rel"
             required
             value={relationship}
             onChange={(e) => setRelationship(e.target.value)}
-            className="min-h-11"
-          />
+            className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
+          >
+            <option value="">{tLink("selectRelationship")}</option>
+            <option value="mother">{tLink("relationshipMother")}</option>
+            <option value="father">{tLink("relationshipFather")}</option>
+            <option value="guardian">{tLink("relationshipGuardian")}</option>
+            <option value="other">{tLink("relationshipOther")}</option>
+          </select>
         </div>
         <Button type="submit" className="min-h-11 w-full sm:w-auto" disabled={submitting}>
           {submitting ? tLink("submitting") : tLink("submit")}

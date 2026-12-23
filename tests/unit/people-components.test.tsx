@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { describe, expect, it, vi } from "vitest";
 import { LinkChildView } from "@/components/people/link-child-view";
+import { ParentRequestsReviewView } from "@/components/people/parent-requests-view";
 import { mapPeopleError } from "@/components/people/people-shared";
 import { StaffDirectoryView } from "@/components/people/staff-directory-view";
 import { StudentProfileView } from "@/components/people/student-profile-view";
@@ -67,6 +68,16 @@ const getPhotoReadUrlMock = vi.fn();
 const submitParentReqMock = vi.fn();
 const listParentReqsMock = vi.fn();
 const reviewParentReqMock = vi.fn();
+
+vi.mock("@/lib/api/generated/endpoints/identity-roles/identity-roles", () => ({
+  useRoleControllerGetUsers: () => ({
+    data: {
+      items: [{ id: "u-parent", firstName: "Anjali", lastName: "Sharma" }],
+      total: 1,
+    },
+    isLoading: false,
+  }),
+}));
 
 vi.mock("@/lib/api/generated/endpoints/academic-structure/academic-structure", () => ({
   useAcademicControllerListSections: () => ({
@@ -164,6 +175,7 @@ describe("Phase 15b People UI Components", () => {
     renderWithProviders(<LinkChildView />);
     fireEvent.change(screen.getByLabelText(/Admission number/i), { target: { value: piiAdm } });
     fireEvent.change(screen.getByLabelText(/Date of birth/i), { target: { value: piiDob } });
+    fireEvent.change(screen.getByLabelText(/Relationship/i), { target: { value: "mother" } });
     fireEvent.click(screen.getByRole("button", { name: /Submit request/i }));
 
     await waitFor(() => {
@@ -436,12 +448,15 @@ describe("Phase 15b People UI Components", () => {
       });
 
     renderWithProviders(<LinkChildView />);
+    const relSelect = screen.getByLabelText(/Relationship/i) as HTMLSelectElement;
+    expect(relSelect.value).toBe("");
     fireEvent.change(screen.getByLabelText(/Admission number/i), {
       target: { value: "2026/0001" },
     });
     fireEvent.change(screen.getByLabelText(/Date of birth/i), {
       target: { value: "2015-03-10" },
     });
+    fireEvent.change(relSelect, { target: { value: "mother" } });
     fireEvent.click(screen.getByRole("button", { name: /Submit request/i }));
 
     await waitFor(() => {
@@ -457,10 +472,125 @@ describe("Phase 15b People UI Components", () => {
     fireEvent.change(screen.getByLabelText(/Date of birth/i), {
       target: { value: "2018-01-01" },
     });
+    fireEvent.change(relSelect, { target: { value: "father" } });
     fireEvent.click(screen.getByRole("button", { name: /Submit request/i }));
 
     await waitFor(() => {
       expect(screen.getByRole("status").textContent).toBe(matchedText);
     });
+  });
+
+  it("hides Edit profile, Change status, Link guardian, and Unlink buttons for parent role on StudentProfileView", () => {
+    mockPermissions = ["people.student.read"];
+    mockRoles = ["parent"];
+    getStudentMock.mockReturnValue({
+      data: {
+        id: "stu-1",
+        admissionNumber: "2026/0001",
+        firstName: "Kabir",
+        lastName: "Sharma",
+        dateOfBirth: "2015-03-10",
+        gender: "male",
+        status: "active",
+        photoStatus: "none",
+        currentEnrollment: { sectionDisplayName: "VIII-A" },
+        guardians: [
+          {
+            id: "sg-1",
+            guardianId: "g-1",
+            firstName: "Rohan",
+            lastName: "Sharma",
+            phone: null,
+            email: null,
+            relationship: "father",
+            isPrimary: true,
+            hasPortalAccess: true,
+          },
+        ],
+        enrollments: [],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+
+    renderWithProviders(<StudentProfileView studentId="stu-1" />);
+    expect(screen.queryByRole("button", { name: /Edit profile/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Change status/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Guardians" }));
+    expect(screen.getByText(/Contact details restricted/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Link guardian/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Unlink/i })).not.toBeInTheDocument();
+  });
+
+  it("shows requester name, matched student/section, and confirm dialogs on ParentRequestsReviewView", async () => {
+    mockPermissions = ["people.student.read", "people.student.write", "identity.user.read"];
+    mockRoles = ["principal"];
+    listStudentsMock.mockReturnValue({
+      data: {
+        items: [
+          {
+            id: "stu-1",
+            firstName: "Kabir",
+            lastName: "Sharma",
+            currentEnrollment: { sectionDisplayName: "VIII-A" },
+          },
+        ],
+        total: 1,
+      },
+      isLoading: false,
+    });
+    listParentReqsMock.mockReturnValue({
+      data: [
+        {
+          id: "req-1",
+          parentUserId: "u-parent",
+          submittedAdmissionNumber: "2026/0001",
+          submittedDateOfBirth: "2015-03-10",
+          relationship: "mother",
+          matchedStudentId: "stu-1",
+          status: "pending",
+          createdAt: "2026-04-01T00:00:00.000Z",
+        },
+        {
+          id: "req-2",
+          parentUserId: "u-parent",
+          submittedAdmissionNumber: "9999/9999",
+          submittedDateOfBirth: "2018-01-01",
+          relationship: "father",
+          matchedStudentId: null,
+          status: "pending",
+          createdAt: "2026-04-01T00:00:00.000Z",
+        },
+      ],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    reviewParentReqMock.mockResolvedValue({ id: "req-1", status: "approved" });
+
+    renderWithProviders(<ParentRequestsReviewView />);
+    expect(screen.getAllByText(/Requested by: Anjali Sharma/i).length).toBe(2);
+    expect(screen.getByText(/Matched student: Kabir Sharma \(VIII-A\)/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^Approve$/i })[0]);
+    expect(
+      screen.getByText(/This parent will be able to see this student's records/i),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Cancel$/i }));
+    expect(reviewParentReqMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^Approve$/i })[0]);
+    const approveBtns = screen.getAllByRole("button", { name: /^Approve$/i });
+    fireEvent.click(approveBtns[approveBtns.length - 1]);
+    await waitFor(() => {
+      expect(reviewParentReqMock).toHaveBeenCalledWith("req-1", { decision: "approve" });
+    });
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^Reject$/i })[1]);
+    expect(
+      screen.getByText(/The parent will not be granted access to this student's records/i),
+    ).toBeInTheDocument();
   });
 });

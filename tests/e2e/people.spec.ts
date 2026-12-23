@@ -63,6 +63,16 @@ async function mockPeopleE2e(page: Page, options?: { permissions?: string[]; rol
         body: JSON.stringify({ permissions, roles }),
       });
     }
+    if (url.includes("/identity/users")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [{ id: "u-parent", firstName: "Anjali", lastName: "Sharma" }],
+          total: 1,
+        }),
+      });
+    }
     if (url.includes("/identity/features/enabled")) {
       return route.fulfill({
         status: 200,
@@ -270,7 +280,7 @@ test.describe("Phase 15b People E2E", () => {
       buffer: Buffer.from([0xff, 0xd8, 0xff, 0xd9]),
     });
 
-    await expect(page.getByRole("status").getByText(/Processing photo/i)).toBeVisible();
+    await expect(page.getByText(/Processing photo/i)).toBeVisible();
     await expect(page.getByRole("img", { name: "Kabir Sharma" })).toBeVisible({ timeout: 10000 });
   });
 
@@ -291,6 +301,9 @@ test.describe("Phase 15b People E2E", () => {
     });
 
     for (const route of [
+      "/academic/years",
+      "/academic/classes",
+      "/academic/subjects",
       "/people/staff",
       "/people/students",
       "/people/students/stu-1",
@@ -309,6 +322,15 @@ test.describe("Phase 15b People E2E", () => {
         return h1.scrollWidth > h1.clientWidth + 1;
       });
       expect(headerTitleClipped, `Header h1 clipped on ${route} at 360px`).toBe(false);
+
+      const yearSelect = page.getByLabel("Academic year");
+      if ((await yearSelect.count()) > 0) {
+        await expect(yearSelect).toHaveValue("11111111-1111-4111-8111-111111111001");
+        const selectedText = await yearSelect.evaluate(
+          (el: HTMLSelectElement) => el.selectedOptions[0]?.textContent ?? "",
+        );
+        expect(selectedText).toBe("26-27");
+      }
     }
 
     await page.goto("/people/students/stu-1", { waitUntil: "networkidle" });

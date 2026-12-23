@@ -65,8 +65,19 @@ async function mockPeopleVisual(
             "people.staff.write",
             "people.student.read",
             "people.student.write",
+            "identity.user.read",
           ],
           roles,
+        }),
+      });
+    }
+    if (url.includes("/identity/users")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          items: [{ id: "u-parent", firstName: "Anjali", lastName: "Sharma" }],
+          total: 1,
         }),
       });
     }
@@ -277,10 +288,7 @@ test.describe("Phase 15b People Visual Baselines", () => {
       await mockPeopleVisual(page, { photoStatus: "pending" });
       await page.goto("/people/students/stu-1", { waitUntil: "networkidle" });
       await page.getByRole("tab", { name: "Photo" }).click();
-      await page
-        .getByRole("status")
-        .getByText(/Processing photo/i)
-        .waitFor();
+      await page.getByText(/Processing photo/i).waitFor();
       await expect(page).toHaveScreenshot(`people-photo-processing-${pair.name}.png`, {
         fullPage: false,
         animations: "disabled",
@@ -307,6 +315,7 @@ test.describe("Phase 15b People Visual Baselines", () => {
       await page.goto("/people/link-child", { waitUntil: "networkidle" });
       await page.getByLabel(/Admission number/i).fill("2026/0001");
       await page.getByLabel(/Date of birth/i).fill("2015-03-10");
+      await page.getByLabel(/Relationship/i).selectOption("mother");
       await page.getByRole("button", { name: /Submit request/i }).click();
       await page.getByRole("status").waitFor();
       await expect(page).toHaveScreenshot(`people-link-child-submitted-${pair.name}.png`, {

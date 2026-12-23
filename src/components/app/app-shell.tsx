@@ -75,6 +75,16 @@ export interface AppShellProps {
   } | null;
 }
 
+function formatMobileYearLabel(name: string): string {
+  const match = name.match(/\b(\d{4})-(\d{2,4})\b/);
+  if (match?.[1] && match?.[2]) {
+    const startShort = match[1].slice(-2);
+    const endShort = match[2].slice(-2);
+    return `${startShort}-${endShort}`;
+  }
+  return name;
+}
+
 const ICON_MAP = {
   dashboard: LayoutDashboard,
   calendar: Calendar,
@@ -345,7 +355,7 @@ export function AppShell({
                 aria-label={t("academicYearLabel")}
                 value={yearSwitcher.selectedYearId ?? ""}
                 onChange={(e) => yearSwitcher.onSelectYear(e.target.value)}
-                className="min-h-11 max-w-[96px] sm:max-w-[180px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-1.5 sm:px-2 text-xs font-medium text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand)]"
+                className="min-h-11 max-w-[84px] sm:max-w-[180px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-1.5 sm:px-2 text-xs font-medium text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand)]"
               >
                 {yearSwitcher.years.map((y) => (
                   <option
@@ -353,9 +363,11 @@ export function AppShell({
                     value={y.id}
                     aria-label={y.isCurrent ? `${y.name} (${t("activeYearShort")})` : y.name}
                   >
-                    {y.isCurrent && !isNarrowMobile
-                      ? `${y.name} (${t("activeYearShort")})`
-                      : y.name}
+                    {isNarrowMobile
+                      ? formatMobileYearLabel(y.name)
+                      : y.isCurrent
+                        ? `${y.name} (${t("activeYearShort")})`
+                        : y.name}
                   </option>
                 ))}
               </select>
