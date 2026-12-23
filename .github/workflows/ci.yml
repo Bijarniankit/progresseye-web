@@ -94,7 +94,7 @@ jobs:
         continue-on-error: true
         run: |
           if [ "${{ inputs.update_visual_baselines }}" = "true" ]; then
-            pnpm test:visual -- --update-snapshots
+            pnpm exec playwright test tests/visual --update-snapshots=all
           else
             pnpm test:visual
           fi
