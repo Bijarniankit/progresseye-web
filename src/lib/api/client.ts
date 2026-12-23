@@ -177,6 +177,15 @@ export const API_ENDPOINT_CLASSIFICATION: readonly EndpointClassificationRule[] 
   rule("POST", "/api/v1/people/students/{id}/photo/confirm", "tenant_bearer"),
   rule("GET", "/api/v1/people/students/{id}/photo-url", "tenant_bearer"),
 
+  // Bulk import endpoints (Phase 15c)
+  rule("GET", "/api/v1/imports/templates/{entity}", "tenant_bearer"),
+  rule("POST", "/api/v1/imports/upload-url", "tenant_bearer"),
+  rule("POST", "/api/v1/imports/jobs", "tenant_bearer"),
+  rule("GET", "/api/v1/imports/jobs", "tenant_bearer"),
+  rule("GET", "/api/v1/imports/jobs/{id}", "tenant_bearer"),
+  rule("POST", "/api/v1/imports/jobs/{id}/commit", "tenant_bearer"),
+  rule("GET", "/api/v1/imports/jobs/{id}/error-report", "tenant_bearer"),
+
   // Platform public auth endpoints
   rule("POST", "/api/v1/platform/auth/login", "platform_public"),
   rule("POST", "/api/v1/platform/auth/first-login-password", "platform_public"),

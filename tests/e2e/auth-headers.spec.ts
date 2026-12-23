@@ -26,6 +26,7 @@ const PEOPLE_ROUTES = [
   "/people/students",
   "/people/students/11111111-1111-4111-8111-111111111001",
   "/people/parent-requests",
+  "/people/import",
   "/people/link-child",
 ] as const;
 

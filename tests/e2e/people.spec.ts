@@ -308,6 +308,7 @@ test.describe("Phase 15b People E2E", () => {
       "/people/students",
       "/people/students/stu-1",
       "/people/parent-requests",
+      "/people/import",
       "/people/link-child",
     ]) {
       await page.goto(route, { waitUntil: "networkidle" });
@@ -339,5 +340,18 @@ test.describe("Phase 15b People E2E", () => {
       expect(box, `Tab ${tabName} missing`).not.toBeNull();
       expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
     }
+  });
+
+  test("hides Bulk Import from read-only teacher sidebar and shows access restricted on /people/import", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockPeopleE2e(page, {
+      permissions: ["people.student.read", "academic.class.read"],
+      roles: ["teacher"],
+    });
+    await page.goto("/people/import", { waitUntil: "networkidle" });
+    await expect(page.getByText("Access restricted")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Bulk Import/i })).toHaveCount(0);
   });
 });
