@@ -187,17 +187,29 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
       ? t("navAcademicClasses")
       : pathname?.startsWith("/academic/subjects")
         ? t("navAcademicSubjects")
-        : pathname?.startsWith("/roles")
-          ? t("navRoles")
-          : pathname?.startsWith("/settings/security")
-            ? t("navSecurity")
-            : t("navDashboard");
+        : pathname?.startsWith("/people/staff")
+          ? t("navPeopleStaff")
+          : pathname?.startsWith("/people/students")
+            ? t("navPeopleStudents")
+            : pathname?.startsWith("/people/parent-requests")
+              ? t("navPeopleParentRequests")
+              : pathname?.startsWith("/people/link-child")
+                ? t("navPeopleLinkChild")
+                : pathname?.startsWith("/roles")
+                  ? t("navRoles")
+                  : pathname?.startsWith("/settings/security")
+                    ? t("navSecurity")
+                    : t("navDashboard");
 
   const mobilePageTitle = pathname?.startsWith("/academic/years")
     ? t("navAcademicYearsShort")
     : pathname?.startsWith("/academic/classes")
       ? t("navAcademicClassesShort")
-      : pageTitle;
+      : pathname?.startsWith("/people/parent-requests")
+        ? t("navPeopleParentRequestsShort")
+        : pathname?.startsWith("/people/link-child")
+          ? t("navPeopleLinkChildShort")
+          : pageTitle;
 
   const resolvedUser = {
     email: user?.email ?? "",
@@ -255,7 +267,8 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
   const hasNonTwoFactorError =
     (permissionsQuery.isError && !isTwoFactorRequired) || featuresQuery.isError;
 
-  const navItems = filterNavItems(APP_NAV_ITEMS, effectivePermissions, enabledFeatures);
+  const actorRoles = permissionsQuery.data?.roles ?? user?.roles ?? [];
+  const navItems = filterNavItems(APP_NAV_ITEMS, effectivePermissions, enabledFeatures, actorRoles);
 
   const workspaceValue: AppWorkspaceContextValue = {
     effectivePermissions: effectivePermissions ?? [],

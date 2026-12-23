@@ -7,9 +7,11 @@ import {
   Calendar,
   ChevronRight,
   Globe,
+  GraduationCap,
   KeyRound,
   Layers,
   LayoutDashboard,
+  Link2,
   LogOut,
   Menu,
   Moon,
@@ -17,6 +19,8 @@ import {
   PanelLeftOpen,
   ShieldCheck,
   Sun,
+  UserPlus,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -71,11 +75,25 @@ export interface AppShellProps {
   } | null;
 }
 
+function formatMobileYearLabel(name: string): string {
+  const match = name.match(/\b(\d{4})-(\d{2,4})\b/);
+  if (match?.[1] && match?.[2]) {
+    const startShort = match[1].slice(-2);
+    const endShort = match[2].slice(-2);
+    return `${startShort}-${endShort}`;
+  }
+  return name;
+}
+
 const ICON_MAP = {
   dashboard: LayoutDashboard,
   calendar: Calendar,
   classes: Layers,
   subjects: BookOpen,
+  staff: Users,
+  students: GraduationCap,
+  requests: UserPlus,
+  linkChild: Link2,
   roles: KeyRound,
   security: ShieldCheck,
 } as const;
@@ -282,8 +300,8 @@ export function AppShell({
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Top Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-card)]/95 px-3 sm:px-6 backdrop-blur-sm">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-1 sm:gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-card)]/95 px-2 sm:px-6 backdrop-blur-sm">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {/* Drawer Trigger (< 1024px) */}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
               <SheetTrigger asChild>
@@ -337,7 +355,7 @@ export function AppShell({
                 aria-label={t("academicYearLabel")}
                 value={yearSwitcher.selectedYearId ?? ""}
                 onChange={(e) => yearSwitcher.onSelectYear(e.target.value)}
-                className="min-h-11 max-w-[132px] sm:max-w-[180px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-2 text-xs font-medium text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand)]"
+                className="min-h-11 max-w-[84px] sm:max-w-[180px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-1.5 sm:px-2 text-xs font-medium text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand)]"
               >
                 {yearSwitcher.years.map((y) => (
                   <option
@@ -345,9 +363,11 @@ export function AppShell({
                     value={y.id}
                     aria-label={y.isCurrent ? `${y.name} (${t("activeYearShort")})` : y.name}
                   >
-                    {y.isCurrent && !isNarrowMobile
-                      ? `${y.name} (${t("activeYearShort")})`
-                      : y.name}
+                    {isNarrowMobile
+                      ? formatMobileYearLabel(y.name)
+                      : y.isCurrent
+                        ? `${y.name} (${t("activeYearShort")})`
+                        : y.name}
                   </option>
                 ))}
               </select>

@@ -5,6 +5,10 @@ export interface AppNavItem {
     | "/academic/years"
     | "/academic/classes"
     | "/academic/subjects"
+    | "/people/staff"
+    | "/people/students"
+    | "/people/parent-requests"
+    | "/people/link-child"
     | "/roles"
     | "/settings/security";
   labelKey:
@@ -12,17 +16,32 @@ export interface AppNavItem {
     | "navAcademicYears"
     | "navAcademicClasses"
     | "navAcademicSubjects"
+    | "navPeopleStaff"
+    | "navPeopleStudents"
+    | "navPeopleParentRequests"
+    | "navPeopleLinkChild"
     | "navRoles"
     | "navSecurity";
-  icon: "dashboard" | "calendar" | "classes" | "subjects" | "roles" | "security";
+  icon:
+    | "dashboard"
+    | "calendar"
+    | "classes"
+    | "subjects"
+    | "staff"
+    | "students"
+    | "requests"
+    | "linkChild"
+    | "roles"
+    | "security";
   requiredPermissions?: readonly string[];
+  requiredRoles?: readonly string[];
   requiredFeature?: string;
 }
 
 /**
- * Navigation registry for Phase 15a.
- * Lists ONLY routes that exist in progresseye-web after 15a (zero dead links).
- * Gated by permission codes and enabled feature keys — never role names.
+ * Navigation registry for Phase 15b.
+ * Lists ONLY routes that exist in progresseye-web after 15b (zero dead links).
+ * Gated by permission codes, role requirements (when endpoint is role-scoped), and enabled feature keys.
  */
 export const APP_NAV_ITEMS: readonly AppNavItem[] = [
   {
@@ -53,6 +72,34 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
     requiredPermissions: ["academic.class.read"],
   },
   {
+    id: "people-staff",
+    href: "/people/staff",
+    labelKey: "navPeopleStaff",
+    icon: "staff",
+    requiredPermissions: ["people.staff.read"],
+  },
+  {
+    id: "people-students",
+    href: "/people/students",
+    labelKey: "navPeopleStudents",
+    icon: "students",
+    requiredPermissions: ["people.student.read"],
+  },
+  {
+    id: "people-parent-requests",
+    href: "/people/parent-requests",
+    labelKey: "navPeopleParentRequests",
+    icon: "requests",
+    requiredPermissions: ["people.student.write"],
+  },
+  {
+    id: "people-link-child",
+    href: "/people/link-child",
+    labelKey: "navPeopleLinkChild",
+    icon: "linkChild",
+    requiredRoles: ["parent"],
+  },
+  {
     id: "roles",
     href: "/roles",
     labelKey: "navRoles",
@@ -71,15 +118,22 @@ export function filterNavItems(
   items: readonly AppNavItem[],
   effectivePermissions: readonly string[] | null,
   enabledFeatures: readonly string[] | null,
+  actorRoles: readonly string[] | null = null,
 ): AppNavItem[] {
   const permSet = effectivePermissions ? new Set(effectivePermissions) : null;
   const featureSet = enabledFeatures ? new Set(enabledFeatures) : null;
+  const roleSet = actorRoles ? new Set(actorRoles) : null;
 
   return items.filter((item) => {
     if (item.requiredPermissions && item.requiredPermissions.length > 0) {
       if (!permSet) return false;
       const hasAny = item.requiredPermissions.some((p) => permSet.has(p));
       if (!hasAny) return false;
+    }
+    if (item.requiredRoles && item.requiredRoles.length > 0) {
+      if (!roleSet) return false;
+      const hasRole = item.requiredRoles.some((r) => roleSet.has(r));
+      if (!hasRole) return false;
     }
     if (item.requiredFeature) {
       if (!featureSet || !featureSet.has(item.requiredFeature)) return false;
