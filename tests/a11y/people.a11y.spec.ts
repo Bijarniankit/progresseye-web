@@ -258,7 +258,7 @@ test.describe("Phase 15b People Routes — Accessibility (Light & Dark)", () => 
         }),
       );
       await page.goto("/people/import", { waitUntil: "networkidle" });
-      await page.getByRole("heading", { name: "Bulk Import" }).waitFor();
+      await page.getByRole("button", { name: /Continue to column mapping/i }).waitFor();
       await assertNoAxeViolations(page);
     });
   }

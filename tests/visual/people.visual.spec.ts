@@ -427,7 +427,7 @@ test.describe("Phase 15b People Visual Baselines", () => {
       await setTheme(page, pair.theme);
       await mockPeopleVisual(page, { importState: "upload" });
       await page.goto("/people/import", { waitUntil: "networkidle" });
-      await page.getByRole("heading", { name: "Bulk Import" }).waitFor();
+      await page.getByRole("button", { name: /Continue to column mapping/i }).waitFor();
       await expect(page).toHaveScreenshot(`people-import-upload-${pair.name}.png`, {
         fullPage: false,
         animations: "disabled",
