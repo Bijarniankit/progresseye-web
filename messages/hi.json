@@ -1064,7 +1064,21 @@
         "noAccessTitle": "[HI STUB] Access restricted",
         "noAccessBody": "[HI STUB] You do not have permission to import students, staff, or subjects.",
         "uploadError": "[HI STUB] Could not upload or start the import job. Check the file format and try again.",
-        "reportError": "[HI STUB] Could not download the error report. Try again in a moment."
+        "reportError": "[HI STUB] Could not download the error report. Try again in a moment.",
+        "statusPendingDryRun": "[HI STUB] Pending validation",
+        "statusValidating": "[HI STUB] Validating",
+        "statusDryRunReady": "[HI STUB] Ready to import",
+        "statusDryRunFailed": "[HI STUB] Validation failed",
+        "statusCommitting": "[HI STUB] Committing",
+        "statusCompleted": "[HI STUB] Completed",
+        "statusCompletedWithErrors": "[HI STUB] Completed with errors",
+        "statusFailed": "[HI STUB] Failed",
+        "rowStatusReady": "[HI STUB] Ready",
+        "rowStatusDuplicateSkip": "[HI STUB] Duplicate (skipped)",
+        "recentCountsSummary": "[HI STUB] {created} created · {errors} errors",
+        "expectedDateHintDmy": "[HI STUB] Expected DD/MM/YYYY",
+        "expectedDateHintYmd": "[HI STUB] Expected YYYY-MM-DD",
+        "expectedDateHintAuto": "[HI STUB] Expected YYYY-MM-DD (no ambiguous slashes)"
       }
     }
   }

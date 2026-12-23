@@ -59,19 +59,23 @@ async function mockPeopleVisual(
       });
     }
     if (url.includes("/identity/users/me/effective-permissions")) {
+      const isParentOnly = roles.length === 1 && roles[0] === "parent";
       return route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          permissions: [
-            "academic.year.manage",
-            "academic.class.read",
-            "people.staff.read",
-            "people.staff.write",
-            "people.student.read",
-            "people.student.write",
-            "identity.user.read",
-          ],
+          permissions: isParentOnly
+            ? []
+            : [
+                "academic.year.manage",
+                "academic.class.read",
+                "academic.class.write",
+                "people.staff.read",
+                "people.staff.write",
+                "people.student.read",
+                "people.student.write",
+                "identity.user.read",
+              ],
           roles,
         }),
       });

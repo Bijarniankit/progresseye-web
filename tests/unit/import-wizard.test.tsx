@@ -134,7 +134,7 @@ describe("ImportWizardView (Phase 15c)", () => {
 
     expect(screen.getByText("Aarav Sharma")).toBeInTheDocument();
     expect(screen.getByText(/R\*\*\* S\*\*\*/)).toBeInTheDocument();
-    expect(screen.getByText("Invalid date format")).toBeInTheDocument();
+    expect(screen.getByText("Expected DD/MM/YYYY")).toBeInTheDocument();
     // No inline editing inputs in preview
     expect(screen.queryByDisplayValue("Aarav Sharma")).not.toBeInTheDocument();
 

@@ -373,6 +373,43 @@ export function ImportWizardView({
       ? Math.min(100, Math.round((job.processedRows / job.totalRows) * 100))
       : 0;
 
+  const formatJobStatus = (status: string): string => {
+    switch (status) {
+      case "pending_dry_run":
+        return t("statusPendingDryRun");
+      case "validating":
+        return t("statusValidating");
+      case "dry_run_ready":
+        return t("statusDryRunReady");
+      case "dry_run_failed":
+        return t("statusDryRunFailed");
+      case "committing":
+        return t("statusCommitting");
+      case "completed":
+        return t("statusCompleted");
+      case "completed_with_errors":
+        return t("statusCompletedWithErrors");
+      case "failed":
+        return t("statusFailed");
+      default:
+        return t("statusFailed");
+    }
+  };
+
+  const formatRowStatus = (status: unknown): string => {
+    if (status === "duplicate_skip") return t("rowStatusDuplicateSkip");
+    return t("rowStatusReady");
+  };
+
+  const formatErrorMessage = (err: { code: string; message: string }): string => {
+    if (err.code === "INVALID_DATE") {
+      if (job?.dateFormat === "YYYY-MM-DD") return t("expectedDateHintYmd");
+      if (job?.dateFormat === "AUTO") return t("expectedDateHintAuto");
+      return t("expectedDateHintDmy");
+    }
+    return err.message;
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -453,13 +490,13 @@ export function ImportWizardView({
             </div>
 
             {entityType === "students" ? (
-              <div className="space-y-1.5">
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="import-academic-year">{t("academicYearLabel")}</Label>
                 <select
                   id="import-academic-year"
                   value={academicYearId}
                   onChange={(e) => setAcademicYearId(e.target.value)}
-                  className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground sm:max-w-xs"
+                  className="block h-11 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground sm:max-w-xs"
                 >
                   {years.map((y) => (
                     <option key={y.id} value={y.id}>
@@ -650,7 +687,7 @@ export function ImportWizardView({
                         </td>
                         <td className="py-2">
                           <span className="inline-flex items-center rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
-                            {String(row.status ?? "ready")}
+                            {formatRowStatus(row.status)}
                           </span>
                         </td>
                       </tr>
@@ -678,7 +715,7 @@ export function ImportWizardView({
                       >
                         <td className="py-2 pr-3">{err.rowNumber}</td>
                         <td className="py-2 pr-3 font-mono text-xs">{err.field}</td>
-                        <td className="py-2 text-destructive">{err.message}</td>
+                        <td className="py-2 text-destructive">{formatErrorMessage(err)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -728,7 +765,14 @@ export function ImportWizardView({
             <p className="text-sm text-muted-foreground">{t("progressHelp")}</p>
           </div>
           <div className="space-y-3">
-            <div className="h-3 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              role="progressbar"
+              aria-label={t("progressTitle")}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progressPct}
+              className="h-3 w-full overflow-hidden rounded-full bg-muted"
+            >
               <div
                 className="h-full bg-primary transition-all"
                 style={{ width: `${progressPct}%` }}
@@ -808,7 +852,13 @@ export function ImportWizardView({
                   <div className="space-y-0.5">
                     <div className="font-medium capitalize">{item.entityType}</div>
                     <div className="text-xs text-muted-foreground">
-                      {item.status} · {item.createdCount} created · {item.errorCount} errors
+                      {formatJobStatus(item.status)}
+                      {item.status === "completed" || item.status === "completed_with_errors"
+                        ? ` · ${t("recentCountsSummary", {
+                            created: item.createdCount,
+                            errors: item.errorCount,
+                          })}`
+                        : null}
                     </div>
                   </div>
                   <Button

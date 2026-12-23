@@ -1064,7 +1064,21 @@
         "noAccessTitle": "Access restricted",
         "noAccessBody": "You do not have permission to import students, staff, or subjects.",
         "uploadError": "Could not upload or start the import job. Check the file format and try again.",
-        "reportError": "Could not download the error report. Try again in a moment."
+        "reportError": "Could not download the error report. Try again in a moment.",
+        "statusPendingDryRun": "Pending validation",
+        "statusValidating": "Validating",
+        "statusDryRunReady": "Ready to import",
+        "statusDryRunFailed": "Validation failed",
+        "statusCommitting": "Committing",
+        "statusCompleted": "Completed",
+        "statusCompletedWithErrors": "Completed with errors",
+        "statusFailed": "Failed",
+        "rowStatusReady": "Ready",
+        "rowStatusDuplicateSkip": "Duplicate (skipped)",
+        "recentCountsSummary": "{created} created · {errors} errors",
+        "expectedDateHintDmy": "Expected DD/MM/YYYY",
+        "expectedDateHintYmd": "Expected YYYY-MM-DD",
+        "expectedDateHintAuto": "Expected YYYY-MM-DD (no ambiguous slashes)"
       }
     }
   }

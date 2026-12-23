@@ -45,10 +45,11 @@ describe("nav-registry", () => {
     expect(principalNav).not.toContain("people-link-child");
     expect(principalNav).toContain("people-import");
 
-    const parentNav = filterNavItems(APP_NAV_ITEMS, ["people.student.read"], [], ["parent"]).map(
-      (i) => i.id,
-    );
+    const parentNav = filterNavItems(APP_NAV_ITEMS, [], [], ["parent"]).map((i) => i.id);
     expect(parentNav).toContain("people-link-child");
+    expect(parentNav).not.toContain("people-staff");
+    expect(parentNav).not.toContain("people-students");
+    expect(parentNav).not.toContain("people-parent-requests");
     expect(parentNav).not.toContain("people-import");
   });
 
