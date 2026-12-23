@@ -323,7 +323,7 @@ test.describe("Phase 15b People E2E", () => {
       });
       expect(headerTitleClipped, `Header h1 clipped on ${route} at 360px`).toBe(false);
 
-      const yearSelect = page.getByLabel("Academic year");
+      const yearSelect = page.getByLabel("Academic year", { exact: true });
       if ((await yearSelect.count()) > 0) {
         await expect(yearSelect).toHaveValue("11111111-1111-4111-8111-111111111001");
         const selectedText = await yearSelect.evaluate(
