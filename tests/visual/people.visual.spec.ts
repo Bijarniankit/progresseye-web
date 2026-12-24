@@ -21,10 +21,15 @@ async function setTheme(page: Page, theme: "light" | "dark") {
 
 async function mockPeopleVisual(
   page: Page,
-  options?: { photoStatus?: "none" | "pending" | "ready"; roles?: string[] },
+  options?: {
+    photoStatus?: "none" | "pending" | "ready";
+    roles?: string[];
+    importState?: "upload" | "preview" | "progress" | "done";
+  },
 ) {
   const photoStatus = options?.photoStatus ?? "none";
-  const roles = options?.roles ?? ["principal", "parent"];
+  const roles = options?.roles ?? ["principal"];
+  const importState = options?.importState ?? "upload";
 
   await page.addInitScript(() => {
     document.cookie = "pe_last_school_slug=heritage-academy; Path=/";
@@ -54,19 +59,23 @@ async function mockPeopleVisual(
       });
     }
     if (url.includes("/identity/users/me/effective-permissions")) {
+      const isParentOnly = roles.length === 1 && roles[0] === "parent";
       return route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          permissions: [
-            "academic.year.manage",
-            "academic.class.read",
-            "people.staff.read",
-            "people.staff.write",
-            "people.student.read",
-            "people.student.write",
-            "identity.user.read",
-          ],
+          permissions: isParentOnly
+            ? []
+            : [
+                "academic.year.manage",
+                "academic.class.read",
+                "academic.class.write",
+                "people.staff.read",
+                "people.staff.write",
+                "people.student.read",
+                "people.student.write",
+                "identity.user.read",
+              ],
           roles,
         }),
       });
@@ -229,6 +238,87 @@ async function mockPeopleVisual(
         ]),
       });
     }
+    if (url.includes("/imports/jobs/") && method === "GET") {
+      const baseJob = {
+        id: "imp-job-1",
+        entityType: "students",
+        academicYearId: SAMPLE_YEARS[0].id,
+        format: "csv",
+        dateFormat: "DD/MM/YYYY",
+        totalRows: 3,
+        processedRows: importState === "progress" ? 2 : 3,
+        validRows: 2,
+        createdCount: importState === "done" ? 2 : 0,
+        skippedCount: 0,
+        errorCount: 1,
+        matchedGuardians: [{ maskedName: "R*** S***", phoneLast4: "0001", rowNumbers: [2] }],
+        previewRows: [
+          { rowNumber: 2, name: "Aarav Sharma", section: "VIII-A", status: "ready" },
+          { rowNumber: 3, name: "Ananya Verma", section: "VIII-A", status: "ready" },
+        ],
+        errorSummary: [
+          {
+            rowNumber: 4,
+            field: "date_of_birth",
+            code: "INVALID_DATE",
+            message: "Invalid date format",
+          },
+        ],
+        hasErrorReport: true,
+        errorMessage: null,
+        createdAt: "2026-12-23T00:00:00.000Z",
+        completedAt: importState === "done" ? "2026-12-23T00:01:00.000Z" : null,
+      };
+      const status =
+        importState === "preview"
+          ? "dry_run_ready"
+          : importState === "progress"
+            ? "committing"
+            : "completed_with_errors";
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ...baseJob, status }),
+      });
+    }
+    if (url.includes("/imports/jobs")) {
+      const items =
+        importState === "upload"
+          ? []
+          : [
+              {
+                id: "imp-job-1",
+                entityType: "students",
+                academicYearId: SAMPLE_YEARS[0].id,
+                format: "csv",
+                dateFormat: "DD/MM/YYYY",
+                status:
+                  importState === "preview"
+                    ? "dry_run_ready"
+                    : importState === "progress"
+                      ? "committing"
+                      : "completed_with_errors",
+                totalRows: 3,
+                processedRows: importState === "progress" ? 2 : 3,
+                validRows: 2,
+                createdCount: importState === "done" ? 2 : 0,
+                skippedCount: 0,
+                errorCount: 1,
+                matchedGuardians: [],
+                previewRows: [],
+                errorSummary: [],
+                hasErrorReport: true,
+                errorMessage: null,
+                createdAt: "2026-12-23T00:00:00.000Z",
+                completedAt: importState === "done" ? "2026-12-23T00:01:00.000Z" : null,
+              },
+            ];
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items, total: items.length }),
+      });
+    }
     return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
   });
 }
@@ -331,6 +421,75 @@ test.describe("Phase 15b People Visual Baselines", () => {
       await page.goto("/people/parent-requests", { waitUntil: "networkidle" });
       await page.getByRole("button", { name: "Approve" }).waitFor();
       await expect(page).toHaveScreenshot(`people-parent-requests-${pair.name}.png`, {
+        fullPage: false,
+        animations: "disabled",
+      });
+    });
+
+    test(`people-import-upload ${pair.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: pair.width, height: pair.height });
+      await setTheme(page, pair.theme);
+      await mockPeopleVisual(page, { importState: "upload" });
+      await page.goto("/people/import", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: /Continue to column mapping/i }).waitFor();
+      await expect(page).toHaveScreenshot(`people-import-upload-${pair.name}.png`, {
+        fullPage: false,
+        animations: "disabled",
+      });
+    });
+
+    test(`people-import-mapping ${pair.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: pair.width, height: pair.height });
+      await setTheme(page, pair.theme);
+      await mockPeopleVisual(page, { importState: "upload" });
+      await page.goto("/people/import", { waitUntil: "networkidle" });
+      await page.locator("#import-file-input").setInputFiles({
+        name: "students.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from("first_name,last_name,date_of_birth\nAarav,Sharma,15/08/2014\n"),
+      });
+      await page.getByRole("button", { name: /Continue to column mapping/i }).click();
+      await page.getByRole("heading", { name: "Column mapping" }).waitFor();
+      await expect(page).toHaveScreenshot(`people-import-mapping-${pair.name}.png`, {
+        fullPage: false,
+        animations: "disabled",
+      });
+    });
+
+    test(`people-import-preview-errors ${pair.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: pair.width, height: pair.height });
+      await setTheme(page, pair.theme);
+      await mockPeopleVisual(page, { importState: "preview" });
+      await page.goto("/people/import", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Resume" }).click();
+      await page.getByRole("heading", { name: "Dry-run preview" }).waitFor();
+      await expect(page).toHaveScreenshot(`people-import-preview-errors-${pair.name}.png`, {
+        fullPage: false,
+        animations: "disabled",
+      });
+    });
+
+    test(`people-import-progress ${pair.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: pair.width, height: pair.height });
+      await setTheme(page, pair.theme);
+      await mockPeopleVisual(page, { importState: "progress" });
+      await page.goto("/people/import", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Resume" }).click();
+      await page.getByRole("heading", { name: "Import in progress" }).waitFor();
+      await expect(page).toHaveScreenshot(`people-import-progress-${pair.name}.png`, {
+        fullPage: false,
+        animations: "disabled",
+      });
+    });
+
+    test(`people-import-done ${pair.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: pair.width, height: pair.height });
+      await setTheme(page, pair.theme);
+      await mockPeopleVisual(page, { importState: "done" });
+      await page.goto("/people/import", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Resume" }).click();
+      await page.getByRole("heading", { name: "Import summary" }).waitFor();
+      await expect(page).toHaveScreenshot(`people-import-done-${pair.name}.png`, {
         fullPage: false,
         animations: "disabled",
       });

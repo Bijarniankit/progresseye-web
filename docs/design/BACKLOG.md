@@ -204,5 +204,9 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 - **Context**: In `progresseye-api/test/e2e/academic-structure.e2e-spec.ts`, the concurrent year-activation race test uses a deterministic `FOR UPDATE` barrier so both requests reliably collide, whereas the `deleteClass` vs `createSection` concurrency check dispatches both requests via `Promise.all` without an explicit barrier.
 - **Target**: Follow-up API test hardening pass — add a deterministic `FOR UPDATE` barrier on the parent `classes` row (matching the year-activation test) so CI exercises both serializations reliably.
 
+### 29. Runbook Note on Rotating `IMPORT_FINGERPRINT_SECRET`
+- **Context**: In Phase 15c, student bulk import computes `students.import_hmac` using `IMPORT_FINGERPRINT_SECRET` to detect idempotent reruns when `admission_number` is omitted.
+- **Target**: Add a staging/production operations runbook note stating that rotating `IMPORT_FINGERPRINT_SECRET` invalidates prior `import_hmac` matches: reruns of files without `admission_number` will not match old rows unless `import_hmac` is backfilled or `admission_number` is supplied.
+
 
 

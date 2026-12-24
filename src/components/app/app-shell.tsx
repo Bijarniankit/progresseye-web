@@ -19,6 +19,7 @@ import {
   PanelLeftOpen,
   ShieldCheck,
   Sun,
+  Upload,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -93,6 +94,7 @@ const ICON_MAP = {
   staff: Users,
   students: GraduationCap,
   requests: UserPlus,
+  import: Upload,
   linkChild: Link2,
   roles: KeyRound,
   security: ShieldCheck,

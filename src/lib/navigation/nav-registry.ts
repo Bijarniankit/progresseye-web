@@ -8,6 +8,7 @@ export interface AppNavItem {
     | "/people/staff"
     | "/people/students"
     | "/people/parent-requests"
+    | "/people/import"
     | "/people/link-child"
     | "/roles"
     | "/settings/security";
@@ -19,6 +20,7 @@ export interface AppNavItem {
     | "navPeopleStaff"
     | "navPeopleStudents"
     | "navPeopleParentRequests"
+    | "navPeopleImport"
     | "navPeopleLinkChild"
     | "navRoles"
     | "navSecurity";
@@ -30,6 +32,7 @@ export interface AppNavItem {
     | "staff"
     | "students"
     | "requests"
+    | "import"
     | "linkChild"
     | "roles"
     | "security";
@@ -91,6 +94,13 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
     labelKey: "navPeopleParentRequests",
     icon: "requests",
     requiredPermissions: ["people.student.write"],
+  },
+  {
+    id: "people-import",
+    href: "/people/import",
+    labelKey: "navPeopleImport",
+    icon: "import",
+    requiredPermissions: ["people.student.write", "people.staff.write", "academic.class.write"],
   },
   {
     id: "people-link-child",

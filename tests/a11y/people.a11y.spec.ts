@@ -246,5 +246,20 @@ test.describe("Phase 15b People Routes — Accessibility (Light & Dark)", () => 
       await page.getByRole("button", { name: "Submit request" }).waitFor();
       await assertNoAxeViolations(page);
     });
+
+    test(`/people/import passes axe in ${theme} mode`, async ({ page }) => {
+      await setTheme(page, theme);
+      await mockPeopleRoutes(page);
+      await page.route("**/api/v1/imports/**", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ items: [], total: 0 }),
+        }),
+      );
+      await page.goto("/people/import", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: /Continue to column mapping/i }).waitFor();
+      await assertNoAxeViolations(page);
+    });
   }
 });
