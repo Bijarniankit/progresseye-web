@@ -1,4 +1,188 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
+function buildFortyStudents() {
+  return Array.from({ length: 40 }, (_, i) => ({
+    id: `77777777-7777-4777-8777-${String(i + 1).padStart(12, "0")}`,
+    admissionNumber: `2026/${String(i + 1).padStart(4, "0")}`,
+    firstName: `Student${i + 1}`,
+    lastName: "Test",
+    status: "active",
+  }));
+}
+
+async function mockPhase16E2ERoutes(
+  page: Page,
+  options: { roles?: string[]; permissions?: string[]; fortyStudents?: boolean } = {},
+) {
+  const roles = options.roles ?? ["principal"];
+  const permissions = options.permissions ?? [
+    "academic.year.manage",
+    "academic.class.read",
+    "people.staff.read",
+    "people.student.read",
+    "timetable.slot.read",
+    "timetable.slot.write",
+    "timetable.leave.request",
+    "timetable.leave.approve",
+    "attendance.record.read",
+    "attendance.record.write",
+    "attendance.override.manage",
+  ];
+  const students = options.fortyStudents
+    ? buildFortyStudents()
+    : [
+        {
+          id: "77777777-7777-4777-8777-000000000001",
+          admissionNumber: "2026/0001",
+          firstName: "Aarav",
+          lastName: "Sharma",
+          status: "active",
+        },
+      ];
+
+  await page.addInitScript(() => {
+    document.cookie = "pe_last_school_slug=heritage-academy; Path=/";
+  });
+
+  await page.route("**/api/v1/**", async (route) => {
+    const url = route.request().url();
+    const method = route.request().method();
+
+    if (url.includes("/auth/refresh")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          accessToken: "mock-access-token",
+          expiresIn: 900,
+          user: {
+            id: "u-actor",
+            email: "actor@heritage.edu",
+            firstName: "Priya",
+            lastName: "Verma",
+            roles,
+            isTwoFactorEnabled: true,
+          },
+        }),
+      });
+    }
+    if (url.includes("/identity/users/me/effective-permissions")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ permissions, roles }),
+      });
+    }
+    if (url.includes("/identity/features/enabled")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ enabledFeatures: [] }),
+      });
+    }
+    if (url.includes("/academic/years")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "11111111-1111-4111-8111-111111111001",
+            name: "AY 2026-27",
+            startDate: "2026-04-01",
+            endDate: "2027-03-31",
+            isCurrent: true,
+          },
+        ]),
+      });
+    }
+    if (url.includes("/academic/sections")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "44444444-4444-4444-8444-444444444001",
+            academicYearId: "11111111-1111-4111-8111-111111111001",
+            academicYearName: "AY 2026-27",
+            classId: "33333333-3333-4333-8333-333333333001",
+            className: "VIII",
+            name: "A",
+            displayName: "VIII-A",
+            capacity: 40,
+            classTeacher: {
+              id: "u-actor",
+              firstName: "Priya",
+              lastName: "Verma",
+              isAvailable: true,
+            },
+          },
+        ]),
+      });
+    }
+    if (url.includes("/people/students")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ items: students, total: students.length, page: 1, limit: 100 }),
+      });
+    }
+    if (url.includes("/attendance/settings")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ attendanceMode: "daily" }),
+      });
+    }
+    if (url.includes("/attendance/records/bulk") && method === "POST") {
+      const postBody = JSON.parse(route.request().postData() ?? "{}");
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          records: (postBody.entries ?? []).map((e: { studentId: string; status: string }) => ({
+            studentId: e.studentId,
+            status: e.status,
+            version: 1,
+          })),
+        }),
+      });
+    }
+    if (url.includes("/timetable/periods")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "88888888-8888-4888-8888-888888888001",
+            name: "Period 1",
+            startMinute: 540,
+            endMinute: 585,
+            sortOrder: 1,
+          },
+        ]),
+      });
+    }
+    if (url.includes("/attendance/reports/student")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          studentId: students[0]?.id,
+          admissionNumber: students[0]?.admissionNumber,
+          firstName: students[0]?.firstName,
+          lastName: students[0]?.lastName,
+          attendanceMode: "daily",
+          entries: [{ attendanceDate: "2026-12-05", status: "present", periodId: null }],
+        }),
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([]),
+    });
+  });
+}
 
 test.describe("Phase 16 timetable and attendance routes", () => {
   test("serve Cache-Control no-store and Referrer-Policy no-referrer headers", async ({
@@ -9,6 +193,92 @@ test.describe("Phase 16 timetable and attendance routes", () => {
       expect(res.status()).toBe(200);
       expect(res.headers()["cache-control"]).toContain("no-store");
       expect(res.headers()["referrer-policy"]).toBe("no-referrer");
+    }
+  });
+
+  test("at 360x800 from dashboard: mark 40 students with absent & late and save in under 30s", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await mockPhase16E2ERoutes(page, { fortyStudents: true });
+
+    let savedEntries: Array<{ status: string }> = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/attendance/records/bulk") && req.method() === "POST") {
+        const parsed = JSON.parse(req.postData() ?? "{}") as {
+          entries?: Array<{ status: string }>;
+        };
+        savedEntries = parsed.entries ?? [];
+      }
+    });
+
+    await page.goto("/dashboard");
+    await expect(page.getByRole("main")).toBeVisible();
+
+    const startedAt = Date.now();
+    let taps = 0;
+
+    // Mobile drawer -> Attendance
+    await page.getByRole("button", { name: /open navigation/i }).click();
+    taps += 1;
+    await page.getByRole("link", { name: "Attendance" }).click();
+    taps += 1;
+
+    await expect(page.getByRole("main").getByRole("heading", { name: "Attendance" })).toBeVisible();
+    await expect(page.getByText("Student40 Test")).toBeVisible();
+
+    // Mark all 40 present (1 tap), then 2 absent (2 taps), 1 late (1 tap), save (1 tap)
+    await page.getByRole("button", { name: "Mark all present" }).click();
+    taps += 1;
+    await page.getByRole("button", { name: "Student1 Test Absent" }).click();
+    taps += 1;
+    await page.getByRole("button", { name: "Student2 Test Absent" }).click();
+    taps += 1;
+    await page.getByRole("button", { name: "Student3 Test Late" }).click();
+    taps += 1;
+    await page.getByRole("button", { name: "Save attendance" }).click();
+    taps += 1;
+
+    await expect(page.getByText("Attendance saved.")).toBeVisible();
+    const elapsedMs = Date.now() - startedAt;
+
+    console.log(`360x800 40-student attendance benchmark: elapsedMs=${elapsedMs}, taps=${taps}`);
+    expect(elapsedMs).toBeLessThan(30_000);
+    expect(savedEntries).toHaveLength(40);
+    expect(savedEntries.filter((e) => e.status === "absent")).toHaveLength(2);
+    expect(savedEntries.filter((e) => e.status === "late")).toHaveLength(1);
+    expect(savedEntries.filter((e) => e.status === "present")).toHaveLength(37);
+  });
+
+  test("has zero horizontal page overflow/clipping at 360px on every tab of /timetable and /attendance", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await mockPhase16E2ERoutes(page);
+
+    await page.goto("/timetable");
+    await expect(page.getByRole("main").getByRole("heading", { name: "Timetable" })).toBeVisible();
+    for (const tabName of ["Schedule", "Leave & Substitutions", "Periods & Rooms"]) {
+      await page.getByRole("tab", { name: tabName }).click();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(overflow, `Overflow detected on /timetable tab ${tabName}`).toBe(false);
+    }
+
+    await page.goto("/attendance");
+    await expect(page.getByRole("main").getByRole("heading", { name: "Attendance" })).toBeVisible();
+    for (const tabName of [
+      "Mark Attendance",
+      "Student History",
+      "Monthly Reports",
+      "Devices & Settings",
+    ]) {
+      await page.getByRole("tab", { name: tabName }).click();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(overflow, `Overflow detected on /attendance tab ${tabName}`).toBe(false);
     }
   });
 });

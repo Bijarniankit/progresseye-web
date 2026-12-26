@@ -170,6 +170,34 @@ async function mockPhase16Routes(page: Page) {
         ]),
       });
     }
+    if (url.includes("/timetable/slots")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "99999999-9999-4999-8999-999999999001",
+            sectionId: "44444444-4444-4444-8444-444444444001",
+            sectionName: "A",
+            className: "VIII",
+            subjectId: "66666666-6666-4666-8666-666666666001",
+            subjectName: "Mathematics",
+            subjectCode: "MATH",
+            teacherStaffId: "55555555-5555-4555-8555-555555555001",
+            teacher: { firstName: "Asha", lastName: "Rao" },
+            roomId: null,
+            roomName: [],
+            periodId: "88888888-8888-4888-8888-888888888001",
+            periodName: "Period 1",
+            startMinute: 540,
+            endMinute: 585,
+            dayOfWeek: 1,
+            effectiveFrom: "2026-04-01",
+            effectiveTo: "2027-03-31",
+          },
+        ]),
+      });
+    }
     if (url.includes("/attendance/settings")) {
       return route.fulfill({
         status: 200,
@@ -200,21 +228,59 @@ async function mockPhase16Routes(page: Page) {
 }
 
 for (const theme of ["light", "dark"] as const) {
-  test(`timetable page passes axe in ${theme} mode`, async ({ page }) => {
+  test(`timetable all tabs and dialogs pass axe in ${theme} mode`, async ({ page }) => {
     await setTheme(page, theme);
     await mockPhase16Routes(page);
     await page.goto("/timetable");
     await expect(page.getByRole("main").getByRole("heading", { name: "Timetable" })).toBeVisible();
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations).toEqual([]);
+
+    // Schedule tab
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    // Add Slot dialog
+    await page.getByRole("button", { name: "Add slot" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    // Leave & Substitutions tab + Request Leave dialog
+    await page.getByRole("tab", { name: "Leave & Substitutions" }).click();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.getByRole("button", { name: "Request leave" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    // Periods & Rooms tab + Add Period dialog
+    await page.getByRole("tab", { name: "Periods & Rooms" }).click();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.getByRole("button", { name: "Add period" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 
-  test(`attendance page passes axe in ${theme} mode`, async ({ page }) => {
+  test(`attendance all tabs and dialogs pass axe in ${theme} mode`, async ({ page }) => {
     await setTheme(page, theme);
     await mockPhase16Routes(page);
     await page.goto("/attendance");
     await expect(page.getByRole("main").getByRole("heading", { name: "Attendance" })).toBeVisible();
-    const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations).toEqual([]);
+
+    // Mark Attendance tab
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    // Student History tab
+    await page.getByRole("tab", { name: "Student History" }).click();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    // Monthly Reports tab
+    await page.getByRole("tab", { name: "Monthly Reports" }).click();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+    // Devices & Settings tab + Register Device dialog
+    await page.getByRole("tab", { name: "Devices & Settings" }).click();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.getByRole("button", { name: "Register device" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
 }

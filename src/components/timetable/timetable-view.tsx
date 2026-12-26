@@ -1,7 +1,18 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CalendarClock, Check, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowUpDown,
+  CalendarClock,
+  Check,
+  GripVertical,
+  Pencil,
+  Plus,
+  Printer,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useAppWorkspace } from "@/components/app/app-session-gate";
@@ -58,6 +69,7 @@ import type {
   TimetableRoomResponseDto,
   TimetableSlotResponseDto,
 } from "@/lib/api/generated/model";
+import { useAuth } from "@/lib/auth/auth-context";
 import { cn } from "@/lib/utils";
 
 type TimetableTab = "schedule" | "leaves" | "setup";
@@ -103,7 +115,8 @@ function getRoomLabel(roomName: string[] | string | null | undefined): string {
 export function TimetableView() {
   const t = useTranslations("app.timetable");
   const queryClient = useQueryClient();
-  const { effectivePermissions } = useAppWorkspace();
+  const { user } = useAuth();
+  const { effectivePermissions, actorRoles } = useAppWorkspace();
   const { years, selectedYearId } = useAcademicYear();
 
   const permSet = React.useMemo(() => new Set(effectivePermissions), [effectivePermissions]);
@@ -121,8 +134,16 @@ export function TimetableView() {
   const effectiveYearId = selectedYearId ?? activeYear?.id ?? "";
 
   const [tab, setTab] = React.useState<TimetableTab>(canReadSlots ? "schedule" : "leaves");
+  const [scheduleView, setScheduleView] = React.useState<"all" | "teacher">(
+    !canWriteSlots && actorRoles.includes("teacher") ? "teacher" : "all",
+  );
   const [selectedSectionId, setSelectedSectionId] = React.useState<string>("");
   const [bannerError, setBannerError] = React.useState<string | null>(null);
+  const [draggingSlot, setDraggingSlot] = React.useState<TimetableSlotResponseDto | null>(null);
+  const [dragTargetCell, setDragTargetCell] = React.useState<string | null>(null);
+  const [moveSlotTarget, setMoveSlotTarget] = React.useState<TimetableSlotResponseDto | null>(null);
+  const [movePeriodId, setMovePeriodId] = React.useState("");
+  const [moveDay, setMoveDay] = React.useState<number>(1);
   const [bannerSuccess, setBannerSuccess] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
 
@@ -171,6 +192,46 @@ export function TimetableView() {
   const slots = slotsQuery.data ?? [];
   const leaves = leavesQuery.data ?? [];
   const substitutions = subsQuery.data ?? [];
+
+  const ownStaffId = React.useMemo(
+    () => staffList.find((s) => s.userId === user?.id)?.id ?? null,
+    [staffList, user?.id],
+  );
+
+  const displayedSlots = React.useMemo(() => {
+    if (scheduleView === "teacher" && ownStaffId) {
+      return slots.filter((s) => s.teacherStaffId === ownStaffId);
+    }
+    return slots;
+  }, [scheduleView, ownStaffId, slots]);
+
+  const handleMoveSlot = async (
+    slot: TimetableSlotResponseDto,
+    targetPeriodId: string,
+    targetDay: number,
+  ) => {
+    if (slot.periodId === targetPeriodId && slot.dayOfWeek === targetDay) return;
+    setBannerError(null);
+    setBannerSuccess(null);
+    setBusy(true);
+    try {
+      await timetableControllerUpdateSlot(slot.id, {
+        subjectId: slot.subjectId,
+        teacherStaffId: slot.teacherStaffId,
+        roomId: typeof slot.roomId === "string" ? slot.roomId : null,
+        periodId: targetPeriodId,
+        dayOfWeek: targetDay,
+        effectiveFrom: slot.effectiveFrom.slice(0, 10),
+        effectiveTo: slot.effectiveTo.slice(0, 10),
+      });
+      await invalidateTimetable();
+      setBannerSuccess(t("slotSaved"));
+    } catch (err) {
+      setBannerError(mapTimetableError(err, t));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   React.useEffect(() => {
     if (!selectedSectionId && sections.length > 0 && canWriteSlots) {
@@ -639,26 +700,67 @@ export function TimetableView() {
 
       {tab === "schedule" && canReadSlots && (
         <div role="tabpanel" className="space-y-4">
-          {canReadAcademic && sections.length > 0 && (
-            <div className="flex flex-wrap items-center gap-3 print:hidden">
-              <Label htmlFor="tt-section-filter">{t("sectionLabel")}</Label>
-              <select
-                id="tt-section-filter"
-                value={selectedSectionId}
-                onChange={(e) => setSelectedSectionId(e.target.value)}
-                className="min-h-11 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
+          <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+            {canReadAcademic && sections.length > 0 && scheduleView === "all" ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <Label htmlFor="tt-section-filter">{t("sectionLabel")}</Label>
+                <select
+                  id="tt-section-filter"
+                  value={selectedSectionId}
+                  onChange={(e) => setSelectedSectionId(e.target.value)}
+                  className="min-h-11 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
+                >
+                  <option value="">{t("allSections")}</option>
+                  {sections.map((sec) => (
+                    <option key={sec.id} value={sec.id}>
+                      {sec.displayName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <div />
+            )}
+            <fieldset className="flex gap-1.5 border-0 p-0 m-0" aria-label={t("scheduleViewLabel")}>
+              <Button
+                type="button"
+                size="sm"
+                variant={scheduleView === "all" ? "default" : "outline"}
+                className="min-h-11"
+                onClick={() => setScheduleView("all")}
               >
-                <option value="">{t("allSections")}</option>
-                {sections.map((sec) => (
-                  <option key={sec.id} value={sec.id}>
-                    {sec.displayName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+                {t("viewAllSchedules")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={scheduleView === "teacher" ? "default" : "outline"}
+                className="min-h-11"
+                onClick={() => setScheduleView("teacher")}
+              >
+                {t("viewTeacherSchedule")}
+              </Button>
+            </fieldset>
+          </div>
 
-          {periods.length === 0 ? (
+          {periodsQuery.isError || slotsQuery.isError ? (
+            <div
+              role="alert"
+              className="rounded-[var(--radius-xl)] border border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] p-5 flex items-center justify-between gap-3"
+            >
+              <span className="text-sm text-[var(--color-danger-text)]">{t("errorGeneric")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void periodsQuery.refetch();
+                  void slotsQuery.refetch();
+                }}
+              >
+                {t("retryLoad")}
+              </Button>
+            </div>
+          ) : periods.length === 0 ? (
             <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-6 text-sm text-[var(--color-text-muted)]">
               {t("noPeriods")}
             </div>
@@ -688,21 +790,79 @@ export function TimetableView() {
                         </div>
                       </td>
                       {WEEK_DAYS.map((day) => {
-                        const cellSlots = slots.filter(
+                        const cellKey = `${period.id}:${day}`;
+                        const cellSlots = displayedSlots.filter(
                           (s) => s.periodId === period.id && s.dayOfWeek === day,
                         );
                         return (
-                          <td key={day} className="p-2 min-w-[130px]">
+                          <td
+                            key={day}
+                            data-tt-cell={cellKey}
+                            data-period-id={period.id}
+                            data-day={String(day)}
+                            className={cn(
+                              "p-2 min-w-[130px] transition-colors",
+                              dragTargetCell === cellKey && "bg-[var(--color-surface-subtle)]",
+                            )}
+                          >
                             <div className="space-y-1.5">
                               {cellSlots.map((slot) => {
                                 const roomLbl = getRoomLabel(slot.roomName);
                                 return (
                                   <div
                                     key={slot.id}
+                                    data-slot-id={slot.id}
                                     className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-2 space-y-1"
                                   >
-                                    <div className="font-semibold text-[var(--color-text)]">
-                                      {slot.subjectName}
+                                    <div className="flex items-start justify-between gap-1">
+                                      <div className="font-semibold text-[var(--color-text)]">
+                                        {slot.subjectName}
+                                      </div>
+                                      {canWriteSlots && (
+                                        <span
+                                          role="presentation"
+                                          aria-label={t("dragSlotHandle")}
+                                          className="touch-none cursor-grab select-none text-[var(--color-text-muted)] p-1 print:hidden"
+                                          onPointerDown={(e) => {
+                                            e.currentTarget.setPointerCapture?.(e.pointerId);
+                                            setDraggingSlot(slot);
+                                            setDragTargetCell(cellKey);
+                                          }}
+                                          onPointerMove={(e) => {
+                                            if (!draggingSlot) return;
+                                            const el = document.elementFromPoint(
+                                              e.clientX,
+                                              e.clientY,
+                                            );
+                                            const cell = el?.closest?.("[data-tt-cell]");
+                                            const nextKey = cell?.getAttribute("data-tt-cell");
+                                            if (nextKey) setDragTargetCell(nextKey);
+                                          }}
+                                          onPointerUp={(e) => {
+                                            if (!draggingSlot) return;
+                                            const el = document.elementFromPoint(
+                                              e.clientX,
+                                              e.clientY,
+                                            );
+                                            const cell = el?.closest?.("[data-tt-cell]");
+                                            const pId = cell?.getAttribute("data-period-id");
+                                            const dStr = cell?.getAttribute("data-day");
+                                            const targetDay = dStr ? Number.parseInt(dStr, 10) : 0;
+                                            const activeSlot = draggingSlot;
+                                            setDraggingSlot(null);
+                                            setDragTargetCell(null);
+                                            if (pId && targetDay >= 1 && targetDay <= 7) {
+                                              void handleMoveSlot(activeSlot, pId, targetDay);
+                                            }
+                                          }}
+                                          onPointerCancel={() => {
+                                            setDraggingSlot(null);
+                                            setDragTargetCell(null);
+                                          }}
+                                        >
+                                          <GripVertical className="h-3.5 w-3.5" />
+                                        </span>
+                                      )}
                                     </div>
                                     <div className="text-xs text-[var(--color-text-muted)]">
                                       {slot.className}-{slot.sectionName}
@@ -713,6 +873,18 @@ export function TimetableView() {
                                     </div>
                                     {canWriteSlots && (
                                       <div className="flex gap-1 pt-1 print:hidden">
+                                        <button
+                                          type="button"
+                                          aria-label={t("moveSlot")}
+                                          onClick={() => {
+                                            setMoveSlotTarget(slot);
+                                            setMovePeriodId(slot.periodId);
+                                            setMoveDay(slot.dayOfWeek);
+                                          }}
+                                          className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                                        >
+                                          <ArrowUpDown className="h-3.5 w-3.5" />
+                                        </button>
                                         <button
                                           type="button"
                                           aria-label={t("editSlot")}
@@ -1519,6 +1691,73 @@ export function TimetableView() {
               </Button>
               <Button type="submit" className="min-h-11" disabled={busy}>
                 {t("save")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Keyboard Move Slot Dialog */}
+      <Dialog
+        open={Boolean(moveSlotTarget)}
+        onOpenChange={(open) => !open && setMoveSlotTarget(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("moveSlot")}</DialogTitle>
+            <DialogDescription>{t("moveSlotDesc")}</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!moveSlotTarget) return;
+              const target = moveSlotTarget;
+              setMoveSlotTarget(null);
+              await handleMoveSlot(target, movePeriodId, moveDay);
+            }}
+            className="space-y-3"
+          >
+            <div className="space-y-1">
+              <Label htmlFor="move-slot-period">{t("periodCol")}</Label>
+              <select
+                id="move-slot-period"
+                value={movePeriodId}
+                onChange={(e) => setMovePeriodId(e.target.value)}
+                className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
+              >
+                {periods.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="move-slot-day">{t("dayLabel")}</Label>
+              <select
+                id="move-slot-day"
+                value={moveDay}
+                onChange={(e) => setMoveDay(Number(e.target.value))}
+                className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
+              >
+                {WEEK_DAYS.map((d) => (
+                  <option key={d} value={d}>
+                    {t(`day${d}`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => setMoveSlotTarget(null)}
+              >
+                {t("cancel")}
+              </Button>
+              <Button type="submit" className="min-h-11" disabled={busy}>
+                {t("confirm")}
               </Button>
             </DialogFooter>
           </form>

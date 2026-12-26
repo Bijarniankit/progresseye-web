@@ -10,6 +10,7 @@ import {
   Plus,
   RefreshCw,
   Trash2,
+  WifiOff,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -17,6 +18,7 @@ import { useAppWorkspace } from "@/components/app/app-session-gate";
 import {
   type AttendanceMarkStatus,
   buildAttendanceConflictDiff,
+  buildMonthCalendarDays,
   type ConflictDiffRow,
   computeBulkPayloadSignature,
   createClientRequestId,
@@ -58,8 +60,13 @@ import {
   useAttendanceControllerListRecords,
 } from "@/lib/api/generated/endpoints/attendance/attendance";
 import { usePeopleControllerListStudents } from "@/lib/api/generated/endpoints/people-directory/people-directory";
-import { useTimetableControllerListPeriods } from "@/lib/api/generated/endpoints/timetable/timetable";
+import {
+  useTimetableControllerListPeriods,
+  useTimetableControllerListSlots,
+  useTimetableControllerListSubstitutions,
+} from "@/lib/api/generated/endpoints/timetable/timetable";
 import type { BulkMarkAttendanceDto } from "@/lib/api/generated/model";
+import { useAuth } from "@/lib/auth/auth-context";
 import { cn } from "@/lib/utils";
 
 type AttendanceTab = "mark" | "history" | "reports" | "devices";
@@ -73,12 +80,16 @@ const STATUS_OPTIONS: readonly AttendanceMarkStatus[] = [
 const EMPTY_SECTIONS: never[] = [];
 const EMPTY_STUDENTS: never[] = [];
 const EMPTY_RECORDS: never[] = [];
+const EMPTY_SLOTS: never[] = [];
+const EMPTY_SUBS: never[] = [];
 
 interface PendingQueueState {
   clientRequestId: string;
   signature: string;
   payload: BulkMarkAttendanceDto;
   status: "submitting" | "failed";
+  retryable: boolean;
+  sessionExpired?: boolean;
 }
 
 function mapAttendanceError(
@@ -87,6 +98,7 @@ function mapAttendanceError(
 ): string {
   if (err instanceof ApiProblemError) {
     const code = err.problem.code;
+    if (err.status === 401) return t("errorSessionExpired");
     if (code === "CONFLICT") return t("errorConflict");
     if (code === "VALIDATION_ERROR" || code === "BAD_REQUEST") return t("errorValidation");
     if (code === "FORBIDDEN_INSUFFICIENT_PERMISSIONS" || code === "FORBIDDEN") {
@@ -98,10 +110,28 @@ function mapAttendanceError(
   return t("errorGeneric");
 }
 
+function isRetryableFailure(err: unknown): { retryable: boolean; sessionExpired: boolean } {
+  if (err instanceof ApiProblemError) {
+    if (
+      err.status === 401 ||
+      err.problem.code === "TWO_FACTOR_PENDING" ||
+      err.problem.code === "TWO_FACTOR_REQUIRED" ||
+      err.problem.code === "PASSWORD_CHANGE_REQUIRED"
+    ) {
+      return { retryable: false, sessionExpired: true };
+    }
+    if (err.status === 400 || err.status === 403 || err.status === 404 || err.status === 409) {
+      return { retryable: false, sessionExpired: false };
+    }
+  }
+  return { retryable: true, sessionExpired: false };
+}
+
 export function AttendanceView() {
   const t = useTranslations("app.attendance");
   const queryClient = useQueryClient();
-  const { effectivePermissions } = useAppWorkspace();
+  const { user } = useAuth();
+  const { effectivePermissions, actorRoles } = useAppWorkspace();
   const { years, selectedYearId } = useAcademicYear();
 
   const permSet = React.useMemo(() => new Set(effectivePermissions), [effectivePermissions]);
@@ -111,6 +141,9 @@ export function AttendanceView() {
   const canReadStudents = permSet.has("people.student.read");
   const canReadAcademic = permSet.has("academic.class.read") || permSet.has("academic.year.manage");
   const canReadPeriods = permSet.has("timetable.slot.read");
+
+  const isParentOrStudentOnly =
+    !canWrite && !canOverride && (actorRoles.includes("parent") || actorRoles.includes("student"));
 
   const activeYear = React.useMemo(
     () => years.find((y) => y.id === selectedYearId) ?? years.find((y) => y.isCurrent) ?? years[0],
@@ -125,16 +158,21 @@ export function AttendanceView() {
   const [periodId, setPeriodId] = React.useState("");
   const [overrideReason, setOverrideReason] = React.useState("");
 
-  // Draft state per student + expected server version
+  // Draft state per student + expected server version + dirty tracking
   const [draftMarks, setDraftMarks] = React.useState<Record<string, AttendanceMarkStatus>>({});
   const [expectedVersions, setExpectedVersions] = React.useState<Record<string, number | null>>({});
+  const [dirtyStudents, setDirtyStudents] = React.useState<Record<string, true>>({});
+  const isDirty = Object.keys(dirtyStudents).length > 0;
+
+  // Monotonic edit epochs per student so edits during an in-flight save are never overwritten
+  const studentEditEpochRef = React.useRef<Record<string, number>>({});
+  const inFlightRef = React.useRef(false);
+  const queuedFollowUpRef = React.useRef(false);
 
   // React-state-only pending/retry queue (zero storage/cookies/URL/console)
   const [pendingQueue, setPendingQueue] = React.useState<PendingQueueState | null>(null);
-  const activeRequestIdRef = React.useRef<string | null>(null);
-
-  // 409 conflict diff resolution state
   const [conflictRows, setConflictRows] = React.useState<ConflictDiffRow[] | null>(null);
+  const [pendingLeaveAction, setPendingLeaveAction] = React.useState<(() => void) | null>(null);
 
   const [bannerError, setBannerError] = React.useState<string | null>(null);
   const [bannerSuccess, setBannerSuccess] = React.useState<string | null>(null);
@@ -159,43 +197,103 @@ export function AttendanceView() {
   });
   const sectionsQuery = useAcademicControllerListSections(
     effectiveYearId ? { academicYearId: effectiveYearId } : undefined,
-    { query: { enabled: canReadAcademic && Boolean(effectiveYearId), retry: false } },
+    {
+      query: {
+        enabled: canReadAcademic && Boolean(effectiveYearId) && !isParentOrStudentOnly,
+        retry: false,
+      },
+    },
   );
   const periodsQuery = useTimetableControllerListPeriods(
     effectiveYearId ? { academicYearId: effectiveYearId } : undefined,
-    { query: { enabled: canReadPeriods, retry: false } },
+    { query: { enabled: canReadPeriods && !isParentOrStudentOnly, retry: false } },
   );
+  const slotsQuery = useTimetableControllerListSlots(
+    effectiveYearId ? { academicYearId: effectiveYearId } : undefined,
+    { query: { enabled: canReadPeriods && !canOverride && !isParentOrStudentOnly, retry: false } },
+  );
+  const subsQuery = useTimetableControllerListSubstitutions(
+    attendanceDate ? { date: attendanceDate } : undefined,
+    { query: { enabled: canReadPeriods && !canOverride && !isParentOrStudentOnly, retry: false } },
+  );
+
+  // For parent/student read-only view: never filter by sectionId so students outside first section are returned
   const studentsQuery = usePeopleControllerListStudents(
-    {
-      limit: 100,
-      ...(effectiveYearId ? { academicYearId: effectiveYearId } : {}),
-      ...(sectionId ? { sectionId } : {}),
-    },
+    isParentOrStudentOnly
+      ? { limit: 100 }
+      : {
+          limit: 100,
+          ...(effectiveYearId ? { academicYearId: effectiveYearId } : {}),
+          ...(sectionId ? { sectionId } : {}),
+        },
     { query: { enabled: canReadStudents, retry: false } },
   );
 
   const attendanceMode = settingsQuery.data?.attendanceMode ?? "daily";
-  const sections = sectionsQuery.data ?? EMPTY_SECTIONS;
-  const periods = React.useMemo(
+  const allSections = sectionsQuery.data ?? EMPTY_SECTIONS;
+  const allPeriods = React.useMemo(
     () => [...(periodsQuery.data ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
     [periodsQuery.data],
   );
+  const teacherSlots = slotsQuery.data ?? EMPTY_SLOTS;
+  const activeSubs = (subsQuery.data ?? EMPTY_SUBS).filter(
+    (s) => s.status === "assigned" && s.substituteDate.slice(0, 10) === attendanceDate,
+  );
+
+  // Item 5: Teachers without override permission see only sections (and periods) they can mark
+  const markableSections = React.useMemo(() => {
+    if (canOverride || isParentOrStudentOnly) return allSections;
+    const subSectionIds = new Set(activeSubs.map((s) => s.sectionId));
+    if (attendanceMode === "period") {
+      const slotSectionIds = new Set(teacherSlots.map((s) => s.sectionId));
+      return allSections.filter((sec) => slotSectionIds.has(sec.id) || subSectionIds.has(sec.id));
+    }
+    return allSections.filter(
+      (sec) => sec.classTeacher?.id === user?.id || subSectionIds.has(sec.id),
+    );
+  }, [
+    canOverride,
+    isParentOrStudentOnly,
+    allSections,
+    attendanceMode,
+    teacherSlots,
+    activeSubs,
+    user?.id,
+  ]);
+
+  const markablePeriods = React.useMemo(() => {
+    if (canOverride || attendanceMode !== "period") return allPeriods;
+    const allowedPeriodIds = new Set<string>();
+    for (const s of teacherSlots) {
+      if (!sectionId || s.sectionId === sectionId) allowedPeriodIds.add(s.periodId);
+    }
+    for (const sub of activeSubs) {
+      if (!sectionId || sub.sectionId === sectionId) allowedPeriodIds.add(sub.periodId);
+    }
+    return allPeriods.filter((p) => allowedPeriodIds.has(p.id));
+  }, [canOverride, attendanceMode, allPeriods, teacherSlots, activeSubs, sectionId]);
+
   const students = studentsQuery.data?.items ?? EMPTY_STUDENTS;
 
   React.useEffect(() => {
-    if (!sectionId && sections.length > 0) {
-      setSectionId(sections[0]?.id ?? "");
+    if (markableSections.length === 0) return;
+    if (!sectionId || !markableSections.some((s) => s.id === sectionId)) {
+      setSectionId(markableSections[0]?.id ?? "");
     }
-  }, [sections, sectionId]);
+  }, [markableSections, sectionId]);
 
   React.useEffect(() => {
-    if (attendanceMode === "period" && !periodId && periods.length > 0) {
-      setPeriodId(periods[0]?.id ?? "");
+    if (attendanceMode !== "period" || markablePeriods.length === 0) return;
+    if (!periodId || !markablePeriods.some((p) => p.id === periodId)) {
+      setPeriodId(markablePeriods[0]?.id ?? "");
     }
-  }, [attendanceMode, periods, periodId]);
+  }, [attendanceMode, markablePeriods, periodId]);
 
   React.useEffect(() => {
-    if (!historyStudentId && students.length > 0) {
+    if (
+      students.length > 0 &&
+      (!historyStudentId || !students.some((s) => s.id === historyStudentId))
+    ) {
       setHistoryStudentId(students[0]?.id ?? "");
     }
   }, [students, historyStudentId]);
@@ -211,6 +309,7 @@ export function AttendanceView() {
       query: {
         enabled:
           canRead &&
+          !isParentOrStudentOnly &&
           Boolean(effectiveYearId) &&
           Boolean(sectionId) &&
           Boolean(attendanceDate) &&
@@ -228,7 +327,12 @@ export function AttendanceView() {
     },
     {
       query: {
-        enabled: canRead && tab === "reports" && Boolean(reportMonth) && Boolean(effectiveYearId),
+        enabled:
+          canRead &&
+          !isParentOrStudentOnly &&
+          tab === "reports" &&
+          Boolean(reportMonth) &&
+          Boolean(effectiveYearId),
         retry: false,
       },
     },
@@ -242,7 +346,11 @@ export function AttendanceView() {
     },
     {
       query: {
-        enabled: canRead && tab === "history" && Boolean(historyStudentId) && Boolean(historyMonth),
+        enabled:
+          canRead &&
+          (isParentOrStudentOnly || tab === "history") &&
+          Boolean(historyStudentId) &&
+          Boolean(historyMonth),
         retry: false,
       },
     },
@@ -252,83 +360,212 @@ export function AttendanceView() {
     query: { enabled: canOverride && tab === "devices", retry: false },
   });
 
-  // Sync draft marks & expected versions whenever server records or student list updates
-  // (unless teacher currently has an unresolved conflict or failed pending submission)
+  // Item 1: Sync server records ONLY for non-dirty students; never silently overwrite unsaved marks!
   const serverRecords = recordsQuery.data ?? EMPTY_RECORDS;
+  const dirtyRef = React.useRef(dirtyStudents);
+  dirtyRef.current = dirtyStudents;
   const conflictRowsRef = React.useRef(conflictRows);
   conflictRowsRef.current = conflictRows;
-  const pendingStatusRef = React.useRef(pendingQueue?.status);
-  pendingStatusRef.current = pendingQueue?.status;
   const lastSyncKeyRef = React.useRef<string>("");
 
   const syncKey = React.useMemo(() => {
     const recPart = serverRecords.map((r) => `${r.studentId}:${r.status}:${r.version}`).join(",");
     const stuPart = students.map((s) => s.id).join(",");
-    return `${recPart}|${stuPart}`;
-  }, [serverRecords, students]);
+    return `${sectionId}|${attendanceDate}|${periodId}|${recPart}|${stuPart}`;
+  }, [sectionId, attendanceDate, periodId, serverRecords, students]);
 
   React.useEffect(() => {
     if (lastSyncKeyRef.current === syncKey) return;
-    if (conflictRowsRef.current || pendingStatusRef.current === "failed") return;
+    if (conflictRowsRef.current) return;
     lastSyncKeyRef.current = syncKey;
+
     const byStudent = new Map(serverRecords.map((r) => [r.studentId, r]));
-    const nextMarks: Record<string, AttendanceMarkStatus> = {};
-    const nextVersions: Record<string, number | null> = {};
-    for (const stu of students) {
-      const rec = byStudent.get(stu.id);
-      if (rec) {
-        nextMarks[stu.id] = rec.status as AttendanceMarkStatus;
-        nextVersions[stu.id] = rec.version;
-      } else {
-        nextVersions[stu.id] = null;
+    const dirtyMap = dirtyRef.current;
+
+    setDraftMarks((prev) => {
+      const next: Record<string, AttendanceMarkStatus> = {};
+      for (const stu of students) {
+        if (dirtyMap[stu.id] && prev[stu.id]) {
+          next[stu.id] = prev[stu.id];
+        } else {
+          const rec = byStudent.get(stu.id);
+          if (rec) next[stu.id] = rec.status as AttendanceMarkStatus;
+        }
       }
-    }
-    setDraftMarks(nextMarks);
-    setExpectedVersions(nextVersions);
+      return next;
+    });
+
+    setExpectedVersions((prev) => {
+      const next: Record<string, number | null> = {};
+      for (const stu of students) {
+        if (dirtyMap[stu.id] && stu.id in prev) {
+          next[stu.id] = prev[stu.id] ?? null;
+        } else {
+          const rec = byStudent.get(stu.id);
+          next[stu.id] = rec ? rec.version : null;
+        }
+      }
+      return next;
+    });
   }, [syncKey, serverRecords, students]);
 
-  // Supersede pending/failed submission whenever marks or override reason are edited
-  const supersedePendingIfNeeded = React.useCallback(() => {
-    if (pendingQueue) {
-      activeRequestIdRef.current = null;
-      setPendingQueue(null);
+  // Warn before closing/reloading tab if unsaved marks or pending retry exist
+  React.useEffect(() => {
+    if (!isDirty && !pendingQueue) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty, pendingQueue]);
+
+  // Guard context switches (section, date, period, tab) when dirty
+  const guardUnsavedChange = (action: () => void) => {
+    if (isDirty) {
+      setPendingLeaveAction(() => action);
+      return;
     }
-  }, [pendingQueue]);
+    action();
+  };
 
   const handleToggleStudentMark = (studentId: string, status: AttendanceMarkStatus) => {
-    supersedePendingIfNeeded();
+    studentEditEpochRef.current[studentId] = (studentEditEpochRef.current[studentId] ?? 0) + 1;
+    if (inFlightRef.current) {
+      queuedFollowUpRef.current = true;
+    } else if (pendingQueue) {
+      setPendingQueue(null);
+    }
     setBannerSuccess(null);
+    setDirtyStudents((prev) => ({ ...prev, [studentId]: true }));
     setDraftMarks((prev) => ({ ...prev, [studentId]: status }));
   };
 
   const handleMarkAllPresent = () => {
-    supersedePendingIfNeeded();
+    if (inFlightRef.current) {
+      queuedFollowUpRef.current = true;
+    } else if (pendingQueue) {
+      setPendingQueue(null);
+    }
     setBannerSuccess(null);
     const all: Record<string, AttendanceMarkStatus> = {};
+    const dirty: Record<string, true> = {};
     for (const stu of students) {
+      studentEditEpochRef.current[stu.id] = (studentEditEpochRef.current[stu.id] ?? 0) + 1;
       all[stu.id] = "present";
+      dirty[stu.id] = true;
     }
     setDraftMarks(all);
+    setDirtyStudents(dirty);
   };
 
-  const executeBulkSubmit = async (payload: BulkMarkAttendanceDto, signature: string) => {
-    setBannerError(null);
-    setBannerSuccess(null);
-    setConflictRows(null);
-    activeRequestIdRef.current = payload.clientRequestId;
-    setPendingQueue({
-      clientRequestId: payload.clientRequestId,
-      signature,
-      payload,
-      status: "submitting",
-    });
+  // Ref-accessible state for follow-up save after in-flight edit
+  const latestStateRef = React.useRef({
+    effectiveYearId,
+    sectionId,
+    attendanceDate,
+    attendanceMode,
+    periodId,
+    overrideReason,
+    students,
+    draftMarks,
+    expectedVersions,
+  });
+  latestStateRef.current = {
+    effectiveYearId,
+    sectionId,
+    attendanceDate,
+    attendanceMode,
+    periodId,
+    overrideReason,
+    students,
+    draftMarks,
+    expectedVersions,
+  };
 
-    try {
-      await attendanceControllerBulkMark(payload);
-      // Only clear queue & show success if this submission was not superseded by a newer edit
-      if (activeRequestIdRef.current === payload.clientRequestId) {
-        activeRequestIdRef.current = null;
+  const executeBulkSubmit = React.useCallback(
+    async (payload: BulkMarkAttendanceDto, signature: string) => {
+      if (inFlightRef.current) return;
+      inFlightRef.current = true;
+      queuedFollowUpRef.current = false;
+
+      const epochSnapshot: Record<string, number> = {};
+      for (const entry of payload.entries) {
+        epochSnapshot[entry.studentId] = studentEditEpochRef.current[entry.studentId] ?? 0;
+      }
+
+      setBannerError(null);
+      setBannerSuccess(null);
+      setConflictRows(null);
+      setPendingQueue({
+        clientRequestId: payload.clientRequestId,
+        signature,
+        payload,
+        status: "submitting",
+        retryable: false,
+      });
+
+      try {
+        const res = await attendanceControllerBulkMark(payload);
+        const returnedRecords = res?.records ?? [];
+        const returnedByStudent = new Map(returnedRecords.map((r) => [r.studentId, r]));
+
+        // Item 2: Apply returned versions before any next save; preserve any edits made while in-flight
+        const nextVersions = { ...latestStateRef.current.expectedVersions };
+        let hasPostSubmitEdit = false;
+
+        for (const entry of payload.entries) {
+          const ret = returnedByStudent.get(entry.studentId);
+          if (ret) {
+            nextVersions[entry.studentId] = ret.version;
+          }
+        }
+        setExpectedVersions(nextVersions);
+
+        setDirtyStudents((prev) => {
+          const next = { ...prev };
+          for (const entry of payload.entries) {
+            const currentEpoch = studentEditEpochRef.current[entry.studentId] ?? 0;
+            if (currentEpoch === epochSnapshot[entry.studentId]) {
+              delete next[entry.studentId];
+            } else {
+              hasPostSubmitEdit = true;
+            }
+          }
+          return next;
+        });
+
+        inFlightRef.current = false;
         setPendingQueue(null);
+
+        if (queuedFollowUpRef.current || hasPostSubmitEdit) {
+          queuedFollowUpRef.current = false;
+          const snap = latestStateRef.current;
+          const followEntries = snap.students
+            .filter((s) => Boolean(snap.draftMarks[s.id]))
+            .map((s) => ({
+              studentId: s.id,
+              status: snap.draftMarks[s.id] as AttendanceMarkStatus,
+              expectedVersion: nextVersions[s.id] ?? null,
+            }));
+          if (followEntries.length > 0) {
+            const followBase: Omit<BulkMarkAttendanceDto, "clientRequestId"> = {
+              academicYearId: snap.effectiveYearId,
+              sectionId: snap.sectionId,
+              attendanceDate: snap.attendanceDate,
+              periodId: snap.attendanceMode === "period" ? snap.periodId || null : null,
+              overrideReason: snap.overrideReason.trim() || null,
+              entries: followEntries,
+            };
+            const followId = createClientRequestId();
+            void executeBulkSubmit(
+              { ...followBase, clientRequestId: followId },
+              computeBulkPayloadSignature(followBase),
+            );
+            return;
+          }
+        }
+
         setBannerSuccess(t("saveSuccess"));
         await queryClient.invalidateQueries({
           queryKey: getAttendanceControllerListRecordsQueryKey(),
@@ -336,44 +573,58 @@ export function AttendanceView() {
         await queryClient.invalidateQueries({
           queryKey: getAttendanceControllerGetMonthlyReportQueryKey(),
         });
-      }
-    } catch (err) {
-      // If superseded while in-flight by a mark edit, ignore stale error
-      if (activeRequestIdRef.current !== payload.clientRequestId) {
-        return;
-      }
-      if (err instanceof ApiProblemError && err.status === 409) {
-        activeRequestIdRef.current = null;
-        setPendingQueue(null);
-        const latestRecords = await attendanceControllerListRecords({
-          academicYearId: effectiveYearId,
-          sectionId,
-          attendanceDate,
-          ...(attendanceMode === "period" && periodId ? { periodId } : {}),
-        });
-        const diffs = buildAttendanceConflictDiff(
-          draftMarks,
-          expectedVersions,
-          latestRecords,
-          students,
-        );
-        setConflictRows(diffs);
-        setBannerError(t("errorConflict"));
-        return;
-      }
+      } catch (err) {
+        inFlightRef.current = false;
+        if (err instanceof ApiProblemError && err.status === 409) {
+          setPendingQueue(null);
+          const snap = latestStateRef.current;
+          const latestRecords = await attendanceControllerListRecords({
+            academicYearId: snap.effectiveYearId,
+            sectionId: snap.sectionId,
+            attendanceDate: snap.attendanceDate,
+            ...(snap.attendanceMode === "period" && snap.periodId
+              ? { periodId: snap.periodId }
+              : {}),
+          });
+          const diffs = buildAttendanceConflictDiff(
+            snap.draftMarks,
+            snap.expectedVersions,
+            latestRecords,
+            snap.students,
+          );
+          setConflictRows(diffs);
+          setBannerError(t("errorConflict"));
+          return;
+        }
 
-      setPendingQueue({
-        clientRequestId: payload.clientRequestId,
-        signature,
-        payload,
-        status: "failed",
-      });
-      setBannerError(mapAttendanceError(err, t));
-    }
-  };
+        const failureInfo = isRetryableFailure(err);
+        setPendingQueue({
+          clientRequestId: payload.clientRequestId,
+          signature,
+          payload,
+          status: "failed",
+          retryable: failureInfo.retryable,
+          sessionExpired: failureInfo.sessionExpired,
+        });
+        setBannerError(mapAttendanceError(err, t));
+      }
+    },
+    [queryClient, t],
+  );
+
+  // Item 3: Automatically retry on reconnect with the exact same clientRequestId and payload
+  React.useEffect(() => {
+    if (pendingQueue?.status !== "failed" || !pendingQueue.retryable) return;
+    const handleOnline = () => {
+      if (inFlightRef.current) return;
+      void executeBulkSubmit(pendingQueue.payload, pendingQueue.signature);
+    };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [pendingQueue, executeBulkSubmit]);
 
   const handleSaveAttendance = async () => {
-    if (!effectiveYearId || !sectionId) return;
+    if (inFlightRef.current || !effectiveYearId || !sectionId) return;
     const entries = students
       .filter((s) => Boolean(draftMarks[s.id]))
       .map((s) => ({
@@ -397,7 +648,6 @@ export function AttendanceView() {
     };
     const nextSignature = computeBulkPayloadSignature(basePayload);
 
-    // Reuse existing clientRequestId ONLY if payload signature is identical
     const clientRequestId =
       pendingQueue && pendingQueue.signature === nextSignature
         ? pendingQueue.clientRequestId
@@ -407,7 +657,7 @@ export function AttendanceView() {
   };
 
   const handleRetryPending = async () => {
-    if (!pendingQueue || pendingQueue.status !== "failed") return;
+    if (pendingQueue?.status !== "failed" || inFlightRef.current) return;
     await executeBulkSubmit(pendingQueue.payload, pendingQueue.signature);
   };
 
@@ -444,6 +694,8 @@ export function AttendanceView() {
   const handleConflictAcceptServer = async () => {
     setConflictRows(null);
     setBannerError(null);
+    setDirtyStudents({});
+    lastSyncKeyRef.current = "";
     await queryClient.invalidateQueries({
       queryKey: getAttendanceControllerListRecordsQueryKey(),
     });
@@ -520,11 +772,153 @@ export function AttendanceView() {
     }
   };
 
+  // Item 8: Explicit Loading & Error states
   if (canRead && settingsQuery.isLoading) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-10 w-64" />
         <Skeleton className="h-72 w-full rounded-[var(--radius-xl)]" />
+      </div>
+    );
+  }
+
+  if (canRead && settingsQuery.isError) {
+    return (
+      <div
+        role="alert"
+        className="rounded-[var(--radius-xl)] border border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] p-5 flex flex-wrap items-center justify-between gap-3"
+      >
+        <span className="text-sm text-[var(--color-danger-text)]">{t("errorGeneric")}</span>
+        <Button type="button" variant="outline" onClick={() => void settingsQuery.refetch()}>
+          {t("retryLoad")}
+        </Button>
+      </div>
+    );
+  }
+
+  // Item 6: Dedicated read-only Month Calendar view for Parents and Students
+  if (isParentOrStudentOnly) {
+    const calendarDays = buildMonthCalendarDays(
+      historyMonth,
+      studentHistoryQuery.data?.entries ?? [],
+    );
+    const presentTotal = calendarDays.filter((d) => d.status === "present").length;
+    const absentTotal = calendarDays.filter((d) => d.status === "absent").length;
+    const lateTotal = calendarDays.filter((d) => d.status === "late").length;
+    const leaveTotal = calendarDays.filter((d) => d.status === "leave").length;
+
+    return (
+      <div className="space-y-6">
+        <div className="space-y-1">
+          <h1 className="font-display text-xl font-semibold tracking-tight text-[var(--color-text)]">
+            {t("title")}
+          </h1>
+          <p className="text-sm text-[var(--color-text-muted)]">{t("familySubtitle")}</p>
+        </div>
+
+        {actorRoles.includes("parent") && students.length > 1 && (
+          <fieldset
+            className="flex flex-wrap gap-2 border-0 p-0 m-0"
+            aria-label={t("selectChildLabel")}
+          >
+            {students.map((child) => (
+              <Button
+                key={child.id}
+                type="button"
+                variant={historyStudentId === child.id ? "default" : "outline"}
+                className="min-h-11"
+                onClick={() => setHistoryStudentId(child.id)}
+              >
+                {child.firstName} {child.lastName}
+              </Button>
+            ))}
+          </fieldset>
+        )}
+
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1">
+            <Label htmlFor="family-month">{t("monthLabel")}</Label>
+            <Input
+              id="family-month"
+              type="month"
+              value={historyMonth}
+              onChange={(e) => setHistoryMonth(e.target.value)}
+            />
+          </div>
+        </div>
+
+        {studentsQuery.isLoading || studentHistoryQuery.isLoading ? (
+          <Skeleton className="h-64 w-full rounded-[var(--radius-xl)]" />
+        ) : studentsQuery.isError || studentHistoryQuery.isError ? (
+          <div
+            role="alert"
+            className="rounded-[var(--radius-xl)] border border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] p-5 flex items-center justify-between gap-3"
+          >
+            <span className="text-sm text-[var(--color-danger-text)]">{t("errorGeneric")}</span>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                void studentsQuery.refetch();
+                void studentHistoryQuery.refetch();
+              }}
+            >
+              {t("retryLoad")}
+            </Button>
+          </div>
+        ) : students.length === 0 ? (
+          <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-6 text-sm text-[var(--color-text-muted)]">
+            {t("noLinkedStudents")}
+          </div>
+        ) : (
+          <section
+            aria-label={t("monthCalendarLabel")}
+            className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 sm:p-5 space-y-4"
+          >
+            {studentHistoryQuery.data?.firstName && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-base font-semibold text-[var(--color-text)]">
+                  {studentHistoryQuery.data.firstName} {studentHistoryQuery.data.lastName}
+                </h2>
+                <div className="flex flex-wrap gap-2 text-xs text-[var(--color-text-muted)]">
+                  <span>
+                    {t("status_present")}: {presentTotal}
+                  </span>
+                  <span>
+                    {t("status_absent")}: {absentTotal}
+                  </span>
+                  <span>
+                    {t("status_late")}: {lateTotal}
+                  </span>
+                  <span>
+                    {t("status_leave")}: {leaveTotal}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+              {calendarDays.map((day) => (
+                <div
+                  key={day.dateStr}
+                  className={cn(
+                    "rounded-[var(--radius-md)] border p-2 text-center text-xs",
+                    day.status === "present"
+                      ? "border-[var(--color-badge-success-border)] bg-[var(--color-badge-success-bg)] text-[var(--color-badge-success-text)]"
+                      : day.status === "absent"
+                        ? "border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] text-[var(--color-danger-text)]"
+                        : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]",
+                  )}
+                >
+                  <div className="font-semibold">{day.day}</div>
+                  <div className="truncate text-[11px]">
+                    {day.status ? t(`status_${day.status}`) : "—"}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     );
   }
@@ -538,6 +932,24 @@ export function AttendanceView() {
         <p className="text-sm text-[var(--color-text-muted)]">{t("subtitle")}</p>
       </div>
 
+      {(isDirty || pendingQueue) && (
+        <div
+          role="status"
+          className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-4 py-3 text-xs sm:text-sm text-[var(--color-text)] flex flex-wrap items-center justify-between gap-2"
+        >
+          <span className="font-medium">
+            {pendingQueue?.status === "failed" ? (
+              <span className="inline-flex items-center gap-1.5">
+                <WifiOff className="h-4 w-4" />
+                {t("unsavedOfflineNotice")}
+              </span>
+            ) : (
+              t("unsavedInMemoryNotice")
+            )}
+          </span>
+        </div>
+      )}
+
       {bannerError && (
         <div
           role="alert"
@@ -548,7 +960,7 @@ export function AttendanceView() {
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{bannerError}</span>
           </div>
-          {pendingQueue?.status === "failed" && (
+          {pendingQueue?.status === "failed" && pendingQueue.retryable && (
             <Button
               type="button"
               size="sm"
@@ -634,9 +1046,9 @@ export function AttendanceView() {
             type="button"
             role="tab"
             aria-selected={tab === "mark"}
-            onClick={() => setTab("mark")}
+            onClick={() => guardUnsavedChange(() => setTab("mark"))}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
+              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium transition-colors",
               tab === "mark"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -650,9 +1062,9 @@ export function AttendanceView() {
             type="button"
             role="tab"
             aria-selected={tab === "history"}
-            onClick={() => setTab("history")}
+            onClick={() => guardUnsavedChange(() => setTab("history"))}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
+              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium transition-colors",
               tab === "history"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -666,9 +1078,9 @@ export function AttendanceView() {
             type="button"
             role="tab"
             aria-selected={tab === "reports"}
-            onClick={() => setTab("reports")}
+            onClick={() => guardUnsavedChange(() => setTab("reports"))}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
+              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium transition-colors",
               tab === "reports"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -682,9 +1094,9 @@ export function AttendanceView() {
             type="button"
             role="tab"
             aria-selected={tab === "devices"}
-            onClick={() => setTab("devices")}
+            onClick={() => guardUnsavedChange(() => setTab("devices"))}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
+              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium transition-colors",
               tab === "devices"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -704,12 +1116,15 @@ export function AttendanceView() {
                 id="att-section"
                 value={sectionId}
                 onChange={(e) => {
-                  supersedePendingIfNeeded();
-                  setSectionId(e.target.value);
+                  const nextVal = e.target.value;
+                  guardUnsavedChange(() => {
+                    setPendingQueue(null);
+                    setSectionId(nextVal);
+                  });
                 }}
                 className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
               >
-                {sections.map((sec) => (
+                {markableSections.map((sec) => (
                   <option key={sec.id} value={sec.id}>
                     {sec.displayName}
                   </option>
@@ -724,8 +1139,11 @@ export function AttendanceView() {
                 max={todayIst}
                 value={attendanceDate}
                 onChange={(e) => {
-                  supersedePendingIfNeeded();
-                  setAttendanceDate(e.target.value);
+                  const nextDate = e.target.value;
+                  guardUnsavedChange(() => {
+                    setPendingQueue(null);
+                    setAttendanceDate(nextDate);
+                  });
                 }}
               />
             </div>
@@ -736,12 +1154,15 @@ export function AttendanceView() {
                   id="att-period"
                   value={periodId}
                   onChange={(e) => {
-                    supersedePendingIfNeeded();
-                    setPeriodId(e.target.value);
+                    const nextPeriod = e.target.value;
+                    guardUnsavedChange(() => {
+                      setPendingQueue(null);
+                      setPeriodId(nextPeriod);
+                    });
                   }}
                   className="min-h-11 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
                 >
-                  {periods.map((p) => (
+                  {markablePeriods.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
@@ -757,10 +1178,7 @@ export function AttendanceView() {
               <Input
                 id="att-override-reason"
                 value={overrideReason}
-                onChange={(e) => {
-                  supersedePendingIfNeeded();
-                  setOverrideReason(e.target.value);
-                }}
+                onChange={(e) => setOverrideReason(e.target.value)}
                 placeholder={t("overrideReasonPlaceholder")}
               />
             </div>
@@ -771,6 +1189,7 @@ export function AttendanceView() {
               type="button"
               variant="outline"
               className="min-h-11"
+              disabled={students.length === 0}
               onClick={handleMarkAllPresent}
             >
               {t("markAllPresent")}
@@ -785,7 +1204,31 @@ export function AttendanceView() {
             </Button>
           </div>
 
-          {students.length === 0 ? (
+          {sectionsQuery.isLoading || studentsQuery.isLoading || recordsQuery.isLoading ? (
+            <Skeleton className="h-48 w-full rounded-[var(--radius-xl)]" />
+          ) : sectionsQuery.isError || studentsQuery.isError || recordsQuery.isError ? (
+            <div
+              role="alert"
+              className="rounded-[var(--radius-xl)] border border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] p-5 flex items-center justify-between gap-3"
+            >
+              <span className="text-sm text-[var(--color-danger-text)]">{t("errorGeneric")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  void sectionsQuery.refetch();
+                  void studentsQuery.refetch();
+                  void recordsQuery.refetch();
+                }}
+              >
+                {t("retryLoad")}
+              </Button>
+            </div>
+          ) : markableSections.length === 0 ? (
+            <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-6 text-sm text-[var(--color-text-muted)]">
+              {t("noMarkableSections")}
+            </div>
+          ) : students.length === 0 ? (
             <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-6 text-sm text-[var(--color-text-muted)]">
               {t("noStudentsInSection")}
             </div>
@@ -793,14 +1236,22 @@ export function AttendanceView() {
             <div className="space-y-2.5">
               {students.map((stu) => {
                 const current = draftMarks[stu.id];
+                const stuDirty = Boolean(dirtyStudents[stu.id]);
                 return (
                   <div
                     key={stu.id}
                     className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[var(--color-text)]">
-                        {stu.firstName} {stu.lastName}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-[var(--color-text)]">
+                          {stu.firstName} {stu.lastName}
+                        </span>
+                        {stuDirty && (
+                          <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-0.5 text-[11px] text-[var(--color-text-muted)]">
+                            {t("notSavedBadge")}
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-[var(--color-text-muted)]">
                         {stu.admissionNumber}
@@ -812,9 +1263,10 @@ export function AttendanceView() {
                           key={st}
                           type="button"
                           aria-pressed={current === st}
+                          aria-label={`${stu.firstName} ${stu.lastName} ${t(`status_${st}`)}`}
                           onClick={() => handleToggleStudentMark(stu.id, st)}
                           className={cn(
-                            "min-h-11 rounded-[var(--radius-md)] border px-2.5 text-xs font-medium transition-colors",
+                            "min-h-11 rounded-[var(--radius-md)] border px-2 text-xs font-medium transition-colors",
                             current === st
                               ? "border-[var(--color-brand)] bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                               : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -861,7 +1313,23 @@ export function AttendanceView() {
             </div>
           </div>
 
-          {studentHistoryQuery.data && (
+          {studentHistoryQuery.isLoading ? (
+            <Skeleton className="h-40 w-full rounded-[var(--radius-xl)]" />
+          ) : studentHistoryQuery.isError ? (
+            <div
+              role="alert"
+              className="rounded-[var(--radius-xl)] border border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] p-5 flex items-center justify-between gap-3"
+            >
+              <span className="text-sm text-[var(--color-danger-text)]">{t("errorGeneric")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void studentHistoryQuery.refetch()}
+              >
+                {t("retryLoad")}
+              </Button>
+            </div>
+          ) : studentHistoryQuery.data ? (
             <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 space-y-3">
               <h2 className="font-display text-base font-semibold text-[var(--color-text)]">
                 {studentHistoryQuery.data.firstName
@@ -888,6 +1356,10 @@ export function AttendanceView() {
                 </div>
               )}
             </div>
+          ) : (
+            <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-6 text-sm text-[var(--color-text-muted)]">
+              {t("historyEmpty")}
+            </div>
           )}
         </div>
       )}
@@ -904,7 +1376,7 @@ export function AttendanceView() {
                 onChange={(e) => setReportMonth(e.target.value)}
               />
             </div>
-            {sections.length > 0 && (
+            {allSections.length > 0 && (
               <div className="space-y-1">
                 <Label htmlFor="rep-section">{t("sectionLabel")}</Label>
                 <select
@@ -914,7 +1386,7 @@ export function AttendanceView() {
                   className="min-h-11 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm"
                 >
                   <option value="">{t("allSections")}</option>
-                  {sections.map((s) => (
+                  {allSections.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.displayName}
                     </option>
@@ -944,40 +1416,62 @@ export function AttendanceView() {
             </Button>
           </div>
 
-          <div className="overflow-x-auto rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)]">
-            <table className="w-full text-left text-xs sm:text-sm">
-              <thead>
-                <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface)]">
-                  <th className="p-3 font-semibold">{t("studentLabel")}</th>
-                  <th className="p-3 font-semibold">{t("status_present")}</th>
-                  <th className="p-3 font-semibold">{t("status_absent")}</th>
-                  <th className="p-3 font-semibold">{t("status_late")}</th>
-                  <th className="p-3 font-semibold">{t("status_leave")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(monthlyReportQuery.data ?? []).map((row) => (
-                  <tr
-                    key={row.studentId}
-                    className="border-b border-[var(--color-border)] last:border-b-0"
-                  >
-                    <td className="p-3">
-                      <div className="font-medium text-[var(--color-text)]">
-                        {row.firstName} {row.lastName}
-                      </div>
-                      <div className="text-xs text-[var(--color-text-muted)]">
-                        {row.admissionNumber}
-                      </div>
-                    </td>
-                    <td className="p-3">{row.presentCount}</td>
-                    <td className="p-3">{row.absentCount}</td>
-                    <td className="p-3">{row.lateCount}</td>
-                    <td className="p-3">{row.leaveCount}</td>
+          {monthlyReportQuery.isLoading ? (
+            <Skeleton className="h-40 w-full rounded-[var(--radius-xl)]" />
+          ) : monthlyReportQuery.isError ? (
+            <div
+              role="alert"
+              className="rounded-[var(--radius-xl)] border border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] p-5 flex items-center justify-between gap-3"
+            >
+              <span className="text-sm text-[var(--color-danger-text)]">{t("errorGeneric")}</span>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void monthlyReportQuery.refetch()}
+              >
+                {t("retryLoad")}
+              </Button>
+            </div>
+          ) : (monthlyReportQuery.data ?? []).length === 0 ? (
+            <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-6 text-sm text-[var(--color-text-muted)]">
+              {t("reportsEmpty")}
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)]">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+                    <th className="p-3 font-semibold">{t("studentLabel")}</th>
+                    <th className="p-3 font-semibold">{t("status_present")}</th>
+                    <th className="p-3 font-semibold">{t("status_absent")}</th>
+                    <th className="p-3 font-semibold">{t("status_late")}</th>
+                    <th className="p-3 font-semibold">{t("status_leave")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {(monthlyReportQuery.data ?? []).map((row) => (
+                    <tr
+                      key={row.studentId}
+                      className="border-b border-[var(--color-border)] last:border-b-0"
+                    >
+                      <td className="p-3">
+                        <div className="font-medium text-[var(--color-text)]">
+                          {row.firstName} {row.lastName}
+                        </div>
+                        <div className="text-xs text-[var(--color-text-muted)]">
+                          {row.admissionNumber}
+                        </div>
+                      </td>
+                      <td className="p-3">{row.presentCount}</td>
+                      <td className="p-3">{row.absentCount}</td>
+                      <td className="p-3">{row.lateCount}</td>
+                      <td className="p-3">{row.leaveCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
@@ -1041,7 +1535,7 @@ export function AttendanceView() {
           )}
 
           <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-base font-semibold text-[var(--color-text)]">
                 {t("devicesTitle")}
               </h2>
@@ -1054,54 +1548,47 @@ export function AttendanceView() {
                 {t("registerDevice")}
               </Button>
             </div>
-            <div className="space-y-2.5">
-              {(devicesQuery.data ?? []).map((dev) => (
-                <div
-                  key={dev.id}
-                  className="rounded-[var(--radius-lg)] border border-[var(--color-border)] p-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div>
-                    <div className="text-sm font-semibold text-[var(--color-text)]">{dev.name}</div>
-                    <div className="text-xs text-[var(--color-text-muted)]">
-                      {dev.id} · {dev.hasSecondaryKey ? t("rotationActive") : t("singleKey")}
+            {devicesQuery.isLoading ? (
+              <Skeleton className="h-24 w-full rounded-[var(--radius-lg)]" />
+            ) : devicesQuery.isError ? (
+              <div
+                role="alert"
+                className="rounded-[var(--radius-lg)] border border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] p-4 flex items-center justify-between gap-2"
+              >
+                <span className="text-sm text-[var(--color-danger-text)]">{t("errorGeneric")}</span>
+                <Button type="button" variant="outline" onClick={() => void devicesQuery.refetch()}>
+                  {t("retryLoad")}
+                </Button>
+              </div>
+            ) : (devicesQuery.data ?? []).length === 0 ? (
+              <p className="text-sm text-[var(--color-text-muted)]">{t("devicesEmpty")}</p>
+            ) : (
+              <div className="space-y-2.5">
+                {(devicesQuery.data ?? []).map((dev) => (
+                  <div
+                    key={dev.id}
+                    className="rounded-[var(--radius-lg)] border border-[var(--color-border)] p-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div>
+                      <div className="text-sm font-semibold text-[var(--color-text)]">
+                        {dev.name}
+                      </div>
+                      <div className="text-xs text-[var(--color-text-muted)]">
+                        {dev.id} · {dev.hasSecondaryKey ? t("rotationActive") : t("singleKey")}
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="min-h-11 gap-1"
-                      disabled={deviceBusy}
-                      onClick={async () => {
-                        setDeviceBusy(true);
-                        try {
-                          const res = await attendanceControllerRotateDeviceKey(dev.id);
-                          setRevealedSecret(res.primarySecret);
-                          await queryClient.invalidateQueries({
-                            queryKey: getAttendanceControllerListDevicesQueryKey(),
-                          });
-                        } catch (err) {
-                          setBannerError(mapAttendanceError(err, t));
-                        } finally {
-                          setDeviceBusy(false);
-                        }
-                      }}
-                    >
-                      <KeyRound className="h-3.5 w-3.5" />
-                      {t("rotateKey")}
-                    </Button>
-                    {dev.hasSecondaryKey && (
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="min-h-11"
+                        className="min-h-11 gap-1"
                         disabled={deviceBusy}
                         onClick={async () => {
                           setDeviceBusy(true);
                           try {
-                            await attendanceControllerRevokeSecondaryKey(dev.id);
+                            const res = await attendanceControllerRotateDeviceKey(dev.id);
+                            setRevealedSecret(res.primarySecret);
                             await queryClient.invalidateQueries({
                               queryKey: getAttendanceControllerListDevicesQueryKey(),
                             });
@@ -1112,38 +1599,101 @@ export function AttendanceView() {
                           }
                         }}
                       >
-                        {t("revokeSecondary")}
+                        <KeyRound className="h-3.5 w-3.5" />
+                        {t("rotateKey")}
                       </Button>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="min-h-11 text-[var(--color-danger-text)]"
-                      disabled={deviceBusy}
-                      onClick={async () => {
-                        setDeviceBusy(true);
-                        try {
-                          await attendanceControllerDeleteDevice(dev.id);
-                          await queryClient.invalidateQueries({
-                            queryKey: getAttendanceControllerListDevicesQueryKey(),
-                          });
-                        } catch (err) {
-                          setBannerError(mapAttendanceError(err, t));
-                        } finally {
-                          setDeviceBusy(false);
-                        }
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                      {dev.hasSecondaryKey && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="min-h-11"
+                          disabled={deviceBusy}
+                          onClick={async () => {
+                            setDeviceBusy(true);
+                            try {
+                              await attendanceControllerRevokeSecondaryKey(dev.id);
+                              await queryClient.invalidateQueries({
+                                queryKey: getAttendanceControllerListDevicesQueryKey(),
+                              });
+                            } catch (err) {
+                              setBannerError(mapAttendanceError(err, t));
+                            } finally {
+                              setDeviceBusy(false);
+                            }
+                          }}
+                        >
+                          {t("revokeSecondary")}
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        aria-label={t("deleteDevice")}
+                        className="min-h-11 text-[var(--color-danger-text)]"
+                        disabled={deviceBusy}
+                        onClick={async () => {
+                          setDeviceBusy(true);
+                          try {
+                            await attendanceControllerDeleteDevice(dev.id);
+                            await queryClient.invalidateQueries({
+                              queryKey: getAttendanceControllerListDevicesQueryKey(),
+                            });
+                          } catch (err) {
+                            setBannerError(mapAttendanceError(err, t));
+                          } finally {
+                            setDeviceBusy(false);
+                          }
+                        }}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
         </div>
       )}
+
+      {/* Confirm Discard Unsaved Marks Dialog */}
+      <Dialog
+        open={Boolean(pendingLeaveAction)}
+        onOpenChange={(open) => !open && setPendingLeaveAction(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("unsavedDialogTitle")}</DialogTitle>
+            <DialogDescription>{t("unsavedDialogBody")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setPendingLeaveAction(null)}
+            >
+              {t("stayOnPage")}
+            </Button>
+            <Button
+              type="button"
+              className="min-h-11"
+              onClick={() => {
+                const act = pendingLeaveAction;
+                setPendingLeaveAction(null);
+                setDirtyStudents({});
+                setPendingQueue(null);
+                lastSyncKeyRef.current = "";
+                act?.();
+              }}
+            >
+              {t("discardMarks")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Register Device Dialog */}
       <Dialog open={deviceDialogOpen} onOpenChange={setDeviceDialogOpen}>
