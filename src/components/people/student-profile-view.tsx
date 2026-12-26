@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAcademicYear } from "@/lib/academic/academic-year-context";
 import { useAcademicControllerListSections } from "@/lib/api/generated/endpoints/academic-structure/academic-structure";
+import { attendanceControllerSetStudentDeviceCard } from "@/lib/api/generated/endpoints/attendance/attendance";
 import {
   getPeopleControllerGetStudentQueryKey,
   peopleControllerConfirmPhotoUpload,
@@ -87,6 +88,12 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
 
   const [statusOpen, setStatusOpen] = React.useState(false);
   const [nextStatus, setNextStatus] = React.useState<StudentStatusTransitionDtoStatus>("active");
+
+  const [deviceCardOpen, setDeviceCardOpen] = React.useState(false);
+  const [deviceCardInput, setDeviceCardInput] = React.useState("");
+  const [savedDeviceCardId, setSavedDeviceCardId] = React.useState<string | null | undefined>(
+    undefined,
+  );
 
   const [linkOpen, setLinkOpen] = React.useState(false);
   const [linkMode, setLinkMode] = React.useState<"existing" | "new">("existing");
@@ -481,6 +488,56 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
               {student.currentEnrollment?.sectionDisplayName ?? "—"}
             </p>
           </div>
+          {canWrite && (
+            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] pt-4">
+              <div>
+                <p className="text-xs text-[var(--color-text-muted)]">{tProf("deviceCardId")}</p>
+                <p className="text-sm font-medium text-[var(--color-text)] font-mono">
+                  {savedDeviceCardId === undefined
+                    ? tProf("deviceCardUnassigned")
+                    : savedDeviceCardId || tProf("deviceCardUnassigned")}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() => {
+                    setDeviceCardInput(savedDeviceCardId ?? "");
+                    setDeviceCardOpen(true);
+                  }}
+                >
+                  {tProf("setDeviceCard")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11"
+                  disabled={submitting}
+                  onClick={async () => {
+                    setBannerError(null);
+                    setSubmitting(true);
+                    try {
+                      const res = await attendanceControllerSetStudentDeviceCard(student.id, {
+                        deviceCardId: null,
+                      });
+                      const nextCardId = Array.isArray(res.deviceCardId)
+                        ? (res.deviceCardId[0] ?? null)
+                        : (res.deviceCardId ?? null);
+                      setSavedDeviceCardId(nextCardId);
+                    } catch (err) {
+                      setBannerError(mapPeopleError(err, t));
+                    } finally {
+                      setSubmitting(false);
+                    }
+                  }}
+                >
+                  {tProf("clearDeviceCard")}
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1033,6 +1090,62 @@ export function StudentProfileView({ studentId }: { studentId: string }) {
                 variant="outline"
                 className="min-h-11"
                 onClick={() => setEnrollMode(null)}
+              >
+                {t("cancel")}
+              </Button>
+              <Button type="submit" className="min-h-11" disabled={submitting}>
+                {submitting ? t("saving") : t("save")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deviceCardOpen} onOpenChange={setDeviceCardOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{tProf("deviceCardDialogTitle")}</DialogTitle>
+            <DialogDescription>{tProf("deviceCardDialogBody")}</DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setBannerError(null);
+              setSubmitting(true);
+              try {
+                const trimmed = deviceCardInput.trim();
+                const res = await attendanceControllerSetStudentDeviceCard(student.id, {
+                  deviceCardId: trimmed ? trimmed : null,
+                });
+                const nextCardId = Array.isArray(res.deviceCardId)
+                  ? (res.deviceCardId[0] ?? null)
+                  : (res.deviceCardId ?? null);
+                setSavedDeviceCardId(nextCardId);
+                setDeviceCardOpen(false);
+              } catch (err) {
+                setBannerError(mapPeopleError(err, t));
+              } finally {
+                setSubmitting(false);
+              }
+            }}
+            className="space-y-4"
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="student-device-card-input">{tProf("deviceCardId")}</Label>
+              <Input
+                id="student-device-card-input"
+                value={deviceCardInput}
+                onChange={(e) => setDeviceCardInput(e.target.value)}
+                placeholder="CARD-1001"
+                maxLength={64}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => setDeviceCardOpen(false)}
               >
                 {t("cancel")}
               </Button>

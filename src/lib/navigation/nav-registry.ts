@@ -5,6 +5,8 @@ export interface AppNavItem {
     | "/academic/years"
     | "/academic/classes"
     | "/academic/subjects"
+    | "/timetable"
+    | "/attendance"
     | "/people/staff"
     | "/people/students"
     | "/people/parent-requests"
@@ -17,6 +19,8 @@ export interface AppNavItem {
     | "navAcademicYears"
     | "navAcademicClasses"
     | "navAcademicSubjects"
+    | "navTimetable"
+    | "navAttendance"
     | "navPeopleStaff"
     | "navPeopleStudents"
     | "navPeopleParentRequests"
@@ -29,6 +33,8 @@ export interface AppNavItem {
     | "calendar"
     | "classes"
     | "subjects"
+    | "timetable"
+    | "attendance"
     | "staff"
     | "students"
     | "requests"
@@ -73,6 +79,28 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
     labelKey: "navAcademicSubjects",
     icon: "subjects",
     requiredPermissions: ["academic.class.read"],
+  },
+  {
+    id: "timetable",
+    href: "/timetable",
+    labelKey: "navTimetable",
+    icon: "timetable",
+    requiredPermissions: [
+      "timetable.slot.read",
+      "timetable.leave.request",
+      "timetable.leave.approve",
+    ],
+  },
+  {
+    id: "attendance",
+    href: "/attendance",
+    labelKey: "navAttendance",
+    icon: "attendance",
+    requiredPermissions: [
+      "attendance.record.read",
+      "attendance.record.write",
+      "attendance.override.manage",
+    ],
   },
   {
     id: "people-staff",

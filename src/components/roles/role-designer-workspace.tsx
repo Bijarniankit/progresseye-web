@@ -27,13 +27,14 @@ import {
   type RolesTab,
   type StaffInviteResult,
 } from "./roles-types";
-import { StaffInvitePanel } from "./staff-invite-panel";
+import { StaffInvitePanel, type StaffProfileOption } from "./staff-invite-panel";
 
 export interface RoleDesignerWorkspaceProps {
   effectivePermissions: readonly string[];
   actorRoles: readonly string[];
   actorUserId: string | null;
   roles: readonly RoleItem[];
+  staffProfiles?: readonly StaffProfileOption[];
   selectedRoleDetail: RoleDetail | null;
   roleNotFound?: boolean;
   permissionsCatalog: readonly PermissionCatalogItem[];
@@ -89,6 +90,7 @@ export interface RoleDesignerWorkspaceProps {
     roleId: string;
     firstName?: string;
     lastName?: string;
+    staffProfileId?: string;
   }) => void | Promise<void>;
 }
 
@@ -97,6 +99,7 @@ export function RoleDesignerWorkspace({
   actorRoles,
   actorUserId,
   roles,
+  staffProfiles = [],
   selectedRoleDetail,
   roleNotFound = false,
   permissionsCatalog,
@@ -415,6 +418,7 @@ export function RoleDesignerWorkspace({
           <StaffInvitePanel
             canInvite={canInvite}
             roles={roles}
+            staffProfiles={staffProfiles}
             submitting={submittingInvite}
             result={inviteResult}
             actionError={inviteError}
