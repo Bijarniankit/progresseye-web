@@ -26,10 +26,11 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import * as React from "react";
+import { useUnsavedChanges } from "@/components/app/unsaved-changes-context";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -123,6 +124,8 @@ export function AppShell({
 }: AppShellProps) {
   const t = useTranslations("app.shell");
   const pathname = usePathname();
+  const router = useRouter();
+  const { hasUnsavedChanges, requestLeave } = useUnsavedChanges();
   const activePath = activeHref ?? pathname;
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -198,7 +201,18 @@ export function AppShell({
               key={item.id}
               href={disableNavigation ? "#" : item.href}
               onClick={(e) => {
-                if (disableNavigation) e.preventDefault();
+                if (disableNavigation) {
+                  e.preventDefault();
+                  return;
+                }
+                if (hasUnsavedChanges) {
+                  e.preventDefault();
+                  requestLeave(() => {
+                    if (inDrawer) setMobileOpen(false);
+                    router.push(item.href);
+                  });
+                  return;
+                }
                 if (inDrawer) setMobileOpen(false);
               }}
               aria-label={label}
@@ -360,7 +374,10 @@ export function AppShell({
               <select
                 aria-label={t("academicYearLabel")}
                 value={yearSwitcher.selectedYearId ?? ""}
-                onChange={(e) => yearSwitcher.onSelectYear(e.target.value)}
+                onChange={(e) => {
+                  const nextYearId = e.target.value;
+                  requestLeave(() => yearSwitcher.onSelectYear(nextYearId));
+                }}
                 className="min-h-11 max-w-[84px] sm:max-w-[180px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-1.5 sm:px-2 text-xs font-medium text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand)]"
               >
                 {yearSwitcher.years.map((y) => (

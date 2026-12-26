@@ -9,6 +9,7 @@ import { APP_NAV_ITEMS, SIDEBAR_COLLAPSED_COOKIE } from "@/lib/navigation/nav-re
 let mockedPathname = "/dashboard";
 vi.mock("next/navigation", () => ({
   usePathname: () => mockedPathname,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
 }));
 
 function renderShell(overrides?: Partial<React.ComponentProps<typeof AppShell>>) {

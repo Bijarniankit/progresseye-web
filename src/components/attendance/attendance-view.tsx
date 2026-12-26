@@ -15,6 +15,7 @@ import {
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useAppWorkspace } from "@/components/app/app-session-gate";
+import { useUnsavedChanges } from "@/components/app/unsaved-changes-context";
 import {
   type AttendanceMarkStatus,
   buildAttendanceConflictDiff,
@@ -131,6 +132,7 @@ export function AttendanceView() {
   const t = useTranslations("app.attendance");
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const { setUnsavedState } = useUnsavedChanges();
   const { effectivePermissions, actorRoles } = useAppWorkspace();
   const { years, selectedYearId } = useAcademicYear();
 
@@ -409,16 +411,26 @@ export function AttendanceView() {
     });
   }, [syncKey, serverRecords, students]);
 
-  // Warn before closing/reloading tab if unsaved marks or pending retry exist
+  // Warn before closing/reloading tab AND guard in-app navigation / Back / year switch
   React.useEffect(() => {
-    if (!isDirty && !pendingQueue) return;
+    const dirty = isDirty || pendingQueue !== null;
+    setUnsavedState(dirty, () => {
+      setDirtyStudents({});
+      setPendingQueue(null);
+      lastSyncKeyRef.current = "";
+    });
+    if (!dirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
-  }, [isDirty, pendingQueue]);
+  }, [isDirty, pendingQueue, setUnsavedState]);
+
+  React.useEffect(() => {
+    return () => setUnsavedState(false);
+  }, [setUnsavedState]);
 
   // Guard context switches (section, date, period, tab) when dirty
   const guardUnsavedChange = (action: () => void) => {

@@ -281,4 +281,46 @@ test.describe("Phase 16 timetable and attendance routes", () => {
       expect(overflow, `Overflow detected on /attendance tab ${tabName}`).toBe(false);
     }
   });
+
+  test("prompts before leaving on sidebar link click and browser Back when marks are unsaved", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockPhase16E2ERoutes(page);
+
+    await page.goto("/dashboard");
+    await expect(page.getByRole("main")).toBeVisible();
+    await page.getByRole("link", { name: "Attendance" }).click();
+    await expect(page.getByRole("main").getByRole("heading", { name: "Attendance" })).toBeVisible();
+
+    // Mark Aarav Sharma Absent (unsaved)
+    await page.getByRole("button", { name: "Aarav Sharma Absent" }).click();
+    await expect(page.getByText("Not saved")).toBeVisible();
+
+    // 1. Clicking sidebar link prompts before leaving; Stay keeps marks
+    await page.getByRole("link", { name: "Timetable" }).click();
+    await expect(page.getByRole("dialog")).toContainText("Unsaved attendance marks");
+    await page.getByRole("button", { name: "Stay" }).click();
+    await expect(page).toHaveURL(/\/attendance/);
+    await expect(page.getByRole("button", { name: "Aarav Sharma Absent" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // 2. Pressing browser Back prompts before leaving; Stay keeps marks, Discard navigates back
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toContainText("Unsaved attendance marks");
+    await page.getByRole("button", { name: "Stay" }).click();
+    await expect(page).toHaveURL(/\/attendance/);
+    await expect(page.getByRole("button", { name: "Aarav Sharma Absent" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // 3. Clicking sidebar link and confirming Discard navigates away
+    await page.getByRole("link", { name: "Timetable" }).click();
+    await expect(page.getByRole("dialog")).toContainText("Unsaved attendance marks");
+    await page.getByRole("button", { name: "Discard unsaved marks" }).click();
+    await expect(page).toHaveURL(/\/timetable/);
+  });
 });

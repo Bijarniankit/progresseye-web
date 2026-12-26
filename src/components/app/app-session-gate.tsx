@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { AppShell } from "@/components/app/app-shell";
+import { UnsavedChangesProvider } from "@/components/app/unsaved-changes-context";
 import { TwoFactorSetupForm } from "@/components/auth/two-factor-setup-form";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -293,26 +294,28 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
         effectivePermissions={workspaceValue.effectivePermissions}
         isTwoFactorRequired={false}
       >
-        <AppShellWithYearSwitcher
-          navItems={navItems}
-          pageTitle={pageTitle}
-          mobilePageTitle={mobilePageTitle}
-          schoolSlug={schoolSlug}
-          user={resolvedUser}
-          permissionsError={hasNonTwoFactorError ? t("permissionsLoadError") : null}
-          onRetryPermissions={
-            hasNonTwoFactorError
-              ? () => {
-                  void permissionsQuery.refetch();
-                  void featuresQuery.refetch();
-                }
-              : undefined
-          }
-          onLogout={logout}
-          onLogoutAll={logoutAll}
-        >
-          {children}
-        </AppShellWithYearSwitcher>
+        <UnsavedChangesProvider>
+          <AppShellWithYearSwitcher
+            navItems={navItems}
+            pageTitle={pageTitle}
+            mobilePageTitle={mobilePageTitle}
+            schoolSlug={schoolSlug}
+            user={resolvedUser}
+            permissionsError={hasNonTwoFactorError ? t("permissionsLoadError") : null}
+            onRetryPermissions={
+              hasNonTwoFactorError
+                ? () => {
+                    void permissionsQuery.refetch();
+                    void featuresQuery.refetch();
+                  }
+                : undefined
+            }
+            onLogout={logout}
+            onLogoutAll={logoutAll}
+          >
+            {children}
+          </AppShellWithYearSwitcher>
+        </UnsavedChangesProvider>
       </AcademicYearProvider>
     </AppWorkspaceContext.Provider>
   );
