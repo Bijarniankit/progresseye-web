@@ -1165,11 +1165,14 @@ async function flowJ_TimetableAndAttendance(
     await page.getByLabel("Authentication code").fill(pCode);
     await page.getByRole("button", { name: "Verify code" }).click();
     await page.waitForURL("**/login", { timeout: 15000 });
+    await page.goto(`${WEB_URL}/dashboard`, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "Timetable" }).waitFor({ timeout: 15000 });
 
     // 1. Set student device card ID
     await page.goto(`${WEB_URL}/people/students/${student.id}`, {
       waitUntil: "networkidle",
     });
+    await page.getByRole("heading", { name: "Karan Mehta" }).waitFor({ timeout: 15000 });
     await page.getByRole("button", { name: "Set card ID" }).click();
     await page.getByLabel("Device Card ID").fill("CARD-9001");
     await page.getByRole("button", { name: "Save" }).click();

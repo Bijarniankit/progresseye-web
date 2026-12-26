@@ -75,31 +75,30 @@ vi.mock("@/lib/api/generated/endpoints/people-directory/people-directory", () =>
   }),
 }));
 
-vi.mock("@/lib/api/generated/endpoints/attendance/attendance", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/lib/api/generated/endpoints/attendance/attendance")>();
-  return {
-    ...actual,
-    useAttendanceControllerGetSettings: () => ({
-      isLoading: false,
-      data: { attendanceMode: "daily" },
-    }),
-    useAttendanceControllerListRecords: () => ({
-      data: mockServerRecords,
-    }),
-    useAttendanceControllerGetMonthlyReport: () => ({
-      data: { students: [] },
-    }),
-    useAttendanceControllerGetStudentHistory: () => ({
-      data: null,
-    }),
-    useAttendanceControllerListDevices: () => ({
-      data: [],
-    }),
-    attendanceControllerBulkMark: (...args: unknown[]) => bulkMarkMock(...args),
-    attendanceControllerListRecords: (...args: unknown[]) => listRecordsMock(...args),
-  };
-});
+vi.mock("@/lib/api/generated/endpoints/attendance/attendance", () => ({
+  getAttendanceControllerGetMonthlyReportQueryKey: () => ["attendance", "monthly-report"],
+  getAttendanceControllerGetSettingsQueryKey: () => ["attendance", "settings"],
+  getAttendanceControllerListDevicesQueryKey: () => ["attendance", "devices"],
+  getAttendanceControllerListRecordsQueryKey: () => ["attendance", "records"],
+  useAttendanceControllerGetSettings: () => ({
+    isLoading: false,
+    data: { attendanceMode: "daily" },
+  }),
+  useAttendanceControllerListRecords: () => ({
+    data: mockServerRecords,
+  }),
+  useAttendanceControllerGetMonthlyReport: () => ({
+    data: [],
+  }),
+  useAttendanceControllerGetStudentHistory: () => ({
+    data: null,
+  }),
+  useAttendanceControllerListDevices: () => ({
+    data: [],
+  }),
+  attendanceControllerBulkMark: (...args: unknown[]) => bulkMarkMock(...args),
+  attendanceControllerListRecords: (...args: unknown[]) => listRecordsMock(...args),
+}));
 
 function renderAttendance() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -115,6 +114,8 @@ function renderAttendance() {
 describe("AttendanceView & Phase 16 controls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    bulkMarkMock.mockReset();
+    listRecordsMock.mockReset();
     mockServerRecords = [];
   });
 
@@ -213,7 +214,7 @@ describe("AttendanceView & Phase 16 controls", () => {
     await waitFor(() => {
       expect(screen.getByText(messages.app.attendance.conflictTitle)).toBeInTheDocument();
     });
-    expect(screen.getByText("Aarav Sharma")).toBeInTheDocument();
+    expect(screen.getAllByText("Aarav Sharma").length).toBeGreaterThanOrEqual(2);
 
     fireEvent.click(screen.getByRole("button", { name: /keep my marks/i }));
 

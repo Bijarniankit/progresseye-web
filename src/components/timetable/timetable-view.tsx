@@ -1076,6 +1076,14 @@ export function TimetableView() {
           <DialogHeader>
             <DialogTitle>{editingSlot ? t("editSlot") : t("addSlot")}</DialogTitle>
           </DialogHeader>
+          {bannerError && (
+            <div
+              role="alert"
+              className="rounded-[var(--radius-md)] border border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] p-3 text-xs text-[var(--color-danger-text)]"
+            >
+              {bannerError}
+            </div>
+          )}
           <form onSubmit={handleSaveSlot} className="space-y-3">
             {!editingSlot && (
               <div className="space-y-1">

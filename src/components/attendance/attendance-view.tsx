@@ -70,6 +70,9 @@ const STATUS_OPTIONS: readonly AttendanceMarkStatus[] = [
   "late",
   "leave",
 ] as const;
+const EMPTY_SECTIONS: never[] = [];
+const EMPTY_STUDENTS: never[] = [];
+const EMPTY_RECORDS: never[] = [];
 
 interface PendingQueueState {
   clientRequestId: string;
@@ -172,12 +175,12 @@ export function AttendanceView() {
   );
 
   const attendanceMode = settingsQuery.data?.attendanceMode ?? "daily";
-  const sections = sectionsQuery.data ?? [];
+  const sections = sectionsQuery.data ?? EMPTY_SECTIONS;
   const periods = React.useMemo(
     () => [...(periodsQuery.data ?? [])].sort((a, b) => a.sortOrder - b.sortOrder),
     [periodsQuery.data],
   );
-  const students = studentsQuery.data?.items ?? [];
+  const students = studentsQuery.data?.items ?? EMPTY_STUDENTS;
 
   React.useEffect(() => {
     if (!sectionId && sections.length > 0) {
@@ -251,9 +254,20 @@ export function AttendanceView() {
 
   // Sync draft marks & expected versions whenever server records or student list updates
   // (unless teacher currently has an unresolved conflict or failed pending submission)
+  const serverRecords = recordsQuery.data ?? EMPTY_RECORDS;
+  const conflictRowsRef = React.useRef(conflictRows);
+  conflictRowsRef.current = conflictRows;
+  const pendingStatusRef = React.useRef(pendingQueue?.status);
+  pendingStatusRef.current = pendingQueue?.status;
+
+  const syncKey = React.useMemo(() => {
+    const recPart = serverRecords.map((r) => `${r.studentId}:${r.status}:${r.version}`).join(",");
+    const stuPart = students.map((s) => s.id).join(",");
+    return `${recPart}|${stuPart}`;
+  }, [serverRecords, students]);
+
   React.useEffect(() => {
-    if (conflictRows || pendingQueue?.status === "failed") return;
-    const serverRecords = recordsQuery.data ?? [];
+    if (conflictRowsRef.current || pendingStatusRef.current === "failed") return;
     const byStudent = new Map(serverRecords.map((r) => [r.studentId, r]));
     const nextMarks: Record<string, AttendanceMarkStatus> = {};
     const nextVersions: Record<string, number | null> = {};
@@ -268,7 +282,8 @@ export function AttendanceView() {
     }
     setDraftMarks(nextMarks);
     setExpectedVersions(nextVersions);
-  }, [recordsQuery.data, students, conflictRows, pendingQueue?.status]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [syncKey]);
 
   // Supersede pending/failed submission whenever marks or override reason are edited
   const supersedePendingIfNeeded = React.useCallback(() => {

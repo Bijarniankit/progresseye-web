@@ -61,60 +61,60 @@ vi.mock("@/lib/api/generated/endpoints/people-directory/people-directory", () =>
   }),
 }));
 
-vi.mock("@/lib/api/generated/endpoints/timetable/timetable", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/lib/api/generated/endpoints/timetable/timetable")>();
-  return {
-    ...actual,
-    useTimetableControllerListPeriods: () => ({
-      isLoading: false,
-      data: [{ id: "per-1", name: "Period 1", startMinute: 540, endMinute: 585, sortOrder: 1 }],
-    }),
-    useTimetableControllerListRooms: () => ({
-      data: [{ id: "room-1", name: "Room 101", code: "R101" }],
-    }),
-    useTimetableControllerListSlots: () => ({
-      data: [
-        {
-          id: "slot-1",
-          sectionId: "sec-1",
-          sectionName: "A",
-          className: "VIII",
-          subjectId: "sub-1",
-          subjectName: "Mathematics",
-          subjectCode: "MATH",
-          teacherStaffId: "staff-1",
-          teacher: { firstName: "Asha", lastName: "Rao" },
-          roomId: "room-1",
-          roomName: ["Room 101"],
-          periodId: "per-1",
-          periodName: "Period 1",
-          startMinute: 540,
-          endMinute: 585,
-          dayOfWeek: 1,
-          effectiveFrom: "2026-04-01",
-          effectiveTo: "2027-03-31",
-        },
-      ],
-    }),
-    useTimetableControllerListLeaves: () => ({
-      data: [
-        {
-          id: "leave-1",
-          staffName: "Asha Rao",
-          status: "pending",
-          startDate: "2026-05-01",
-          endDate: "2026-05-02",
-        },
-      ],
-    }),
-    useTimetableControllerListSubstitutions: () => ({
-      data: [],
-    }),
-    timetableControllerCreateSlot: (...args: unknown[]) => createSlotMock(...args),
-    timetableControllerApproveLeave: (...args: unknown[]) => approveLeaveMock(...args),
-  };
-});
+vi.mock("@/lib/api/generated/endpoints/timetable/timetable", () => ({
+  getTimetableControllerListPeriodsQueryKey: () => ["timetable", "periods"],
+  getTimetableControllerListRoomsQueryKey: () => ["timetable", "rooms"],
+  getTimetableControllerListSlotsQueryKey: () => ["timetable", "slots"],
+  getTimetableControllerListLeavesQueryKey: () => ["timetable", "leaves"],
+  getTimetableControllerListSubstitutionsQueryKey: () => ["timetable", "substitutions"],
+  useTimetableControllerListPeriods: () => ({
+    isLoading: false,
+    data: [{ id: "per-1", name: "Period 1", startMinute: 540, endMinute: 585, sortOrder: 1 }],
+  }),
+  useTimetableControllerListRooms: () => ({
+    data: [{ id: "room-1", name: "Room 101", building: [], capacity: 40, isActive: true }],
+  }),
+  useTimetableControllerListSlots: () => ({
+    data: [
+      {
+        id: "slot-1",
+        sectionId: "sec-1",
+        sectionName: "A",
+        className: "VIII",
+        subjectId: "sub-1",
+        subjectName: "Mathematics",
+        subjectCode: "MATH",
+        teacherStaffId: "staff-1",
+        teacher: { firstName: "Asha", lastName: "Rao" },
+        roomId: "room-1",
+        roomName: ["Room 101"],
+        periodId: "per-1",
+        periodName: "Period 1",
+        startMinute: 540,
+        endMinute: 585,
+        dayOfWeek: 1,
+        effectiveFrom: "2026-04-01",
+        effectiveTo: "2027-03-31",
+      },
+    ],
+  }),
+  useTimetableControllerListLeaves: () => ({
+    data: [
+      {
+        id: "leave-1",
+        staffName: "Asha Rao",
+        status: "pending",
+        startDate: "2026-05-01",
+        endDate: "2026-05-02",
+      },
+    ],
+  }),
+  useTimetableControllerListSubstitutions: () => ({
+    data: [],
+  }),
+  timetableControllerCreateSlot: (...args: unknown[]) => createSlotMock(...args),
+  timetableControllerApproveLeave: (...args: unknown[]) => approveLeaveMock(...args),
+}));
 
 function renderTimetable() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
