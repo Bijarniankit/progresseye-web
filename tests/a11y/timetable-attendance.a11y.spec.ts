@@ -177,6 +177,20 @@ async function mockPhase16Routes(page: Page) {
         body: JSON.stringify({ attendanceMode: "daily" }),
       });
     }
+    if (url.includes("/attendance/reports/student")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          studentId: "77777777-7777-4777-8777-777777777001",
+          admissionNumber: "2026/0001",
+          firstName: "Aarav",
+          lastName: "Sharma",
+          attendanceMode: "daily",
+          entries: [],
+        }),
+      });
+    }
     return route.fulfill({
       status: 200,
       contentType: "application/json",

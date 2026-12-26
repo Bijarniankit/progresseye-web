@@ -864,9 +864,11 @@ export function AttendanceView() {
           {studentHistoryQuery.data && (
             <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 space-y-3">
               <h2 className="font-display text-base font-semibold text-[var(--color-text)]">
-                {studentHistoryQuery.data.firstName} {studentHistoryQuery.data.lastName}
+                {studentHistoryQuery.data.firstName
+                  ? `${studentHistoryQuery.data.firstName} ${studentHistoryQuery.data.lastName}`
+                  : t("tabHistory")}
               </h2>
-              {studentHistoryQuery.data.entries.length === 0 ? (
+              {(studentHistoryQuery.data.entries ?? []).length === 0 ? (
                 <p className="text-sm text-[var(--color-text-muted)]">{t("historyEmpty")}</p>
               ) : (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6">
