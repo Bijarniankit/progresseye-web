@@ -1168,18 +1168,20 @@ async function flowJ_TimetableAndAttendance(
     await page.goto(`${WEB_URL}/dashboard`, { waitUntil: "networkidle" });
     await page.getByRole("link", { name: "Timetable" }).waitFor({ timeout: 15000 });
 
-    // 1. Set student device card ID
-    await page.goto(`${WEB_URL}/people/students/${student.id}`, {
-      waitUntil: "networkidle",
-    });
+    // 1. Set student device card ID via Students sidebar -> student profile
+    await page.getByRole("link", { name: "Students" }).click();
+    await page.waitForURL("**/people/students**", { timeout: 15000 });
+    await page.getByRole("link", { name: /Karan Mehta/i }).click();
+    await page.waitForURL(`**/people/students/${student.id}**`, { timeout: 15000 });
     await page.getByRole("heading", { name: "Karan Mehta" }).waitFor({ timeout: 15000 });
     await page.getByRole("button", { name: "Set card ID" }).click();
     await page.getByLabel("Device Card ID").fill("CARD-9001");
     await page.getByRole("button", { name: "Save" }).click();
     await page.getByText("CARD-9001").waitFor({ timeout: 10000 });
 
-    // 2. Timetable: create Period, Room, and Slot
-    await page.goto(`${WEB_URL}/timetable`, { waitUntil: "networkidle" });
+    // 2. Timetable: create Period, Room, and Slot via sidebar link
+    await page.getByRole("link", { name: "Timetable" }).click();
+    await page.waitForURL("**/timetable**", { timeout: 15000 });
     await page.getByRole("tab", { name: "Periods & Rooms" }).click();
     await page.getByRole("button", { name: "Add period" }).click();
     await page.getByLabel("Period name").fill("Period 1");
@@ -1198,8 +1200,9 @@ async function flowJ_TimetableAndAttendance(
     await page.getByText("Timetable slot saved.").waitFor({ timeout: 10000 });
     await page.getByText("Mathematics").waitFor({ timeout: 10000 });
 
-    // 3. Attendance: mark present and verify in Monthly Reports
-    await page.goto(`${WEB_URL}/attendance`, { waitUntil: "networkidle" });
+    // 3. Attendance: mark present and verify in Monthly Reports via sidebar link
+    await page.getByRole("link", { name: "Attendance" }).click();
+    await page.waitForURL("**/attendance**", { timeout: 15000 });
     await page.getByRole("button", { name: "Mark all present" }).click();
     await page.getByRole("button", { name: "Save attendance" }).click();
     await page.getByText("Attendance saved.").waitFor({ timeout: 10000 });

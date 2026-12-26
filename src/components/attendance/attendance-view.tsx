@@ -259,6 +259,7 @@ export function AttendanceView() {
   conflictRowsRef.current = conflictRows;
   const pendingStatusRef = React.useRef(pendingQueue?.status);
   pendingStatusRef.current = pendingQueue?.status;
+  const lastSyncKeyRef = React.useRef<string>("");
 
   const syncKey = React.useMemo(() => {
     const recPart = serverRecords.map((r) => `${r.studentId}:${r.status}:${r.version}`).join(",");
@@ -267,7 +268,9 @@ export function AttendanceView() {
   }, [serverRecords, students]);
 
   React.useEffect(() => {
+    if (lastSyncKeyRef.current === syncKey) return;
     if (conflictRowsRef.current || pendingStatusRef.current === "failed") return;
+    lastSyncKeyRef.current = syncKey;
     const byStudent = new Map(serverRecords.map((r) => [r.studentId, r]));
     const nextMarks: Record<string, AttendanceMarkStatus> = {};
     const nextVersions: Record<string, number | null> = {};
@@ -282,8 +285,7 @@ export function AttendanceView() {
     }
     setDraftMarks(nextMarks);
     setExpectedVersions(nextVersions);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [syncKey]);
+  }, [syncKey, serverRecords, students]);
 
   // Supersede pending/failed submission whenever marks or override reason are edited
   const supersedePendingIfNeeded = React.useCallback(() => {
