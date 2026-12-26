@@ -1086,6 +1086,128 @@ async function flowI_PlatformUiAndFeaturePropagation(browser, { adminEmail, admi
   return { rotatedAdminPassword, platSecret, platTotp };
 }
 
+async function flowJ_TimetableAndAttendance(
+  browser,
+  {
+    schoolSlug,
+    principalEmail,
+    principalPassword,
+    principalTotpSecret,
+    principalNextTotp,
+    principalToken,
+  },
+) {
+  const authHeaders = { Authorization: `Bearer ${principalToken}` };
+  const year = await apiJson("/academic/years", {
+    method: "POST",
+    headers: authHeaders,
+    body: JSON.stringify({
+      name: "AY 2026-27",
+      startDate: "2026-04-01",
+      endDate: "2027-03-31",
+      isCurrent: true,
+    }),
+  });
+  const cls = await apiJson("/academic/classes", {
+    method: "POST",
+    headers: authHeaders,
+    body: JSON.stringify({ name: "VIII", code: "8", sortOrder: 8 }),
+  });
+  const section = await apiJson("/academic/sections", {
+    method: "POST",
+    headers: authHeaders,
+    body: JSON.stringify({ academicYearId: year.id, classId: cls.id, name: "A", capacity: 40 }),
+  });
+  await apiJson("/academic/subjects", {
+    method: "POST",
+    headers: authHeaders,
+    body: JSON.stringify({ name: "Mathematics", code: "MATH", isElective: false }),
+  });
+  await apiJson("/people/staff", {
+    method: "POST",
+    headers: authHeaders,
+    body: JSON.stringify({
+      firstName: "Riya",
+      lastName: "Sen",
+      designation: "Teacher",
+      department: "Math",
+    }),
+  });
+  const student = await apiJson("/people/students", {
+    method: "POST",
+    headers: authHeaders,
+    body: JSON.stringify({
+      firstName: "Karan",
+      lastName: "Mehta",
+      dateOfBirth: "2012-05-14",
+      gender: "male",
+      academicYearId: year.id,
+      sectionId: section.id,
+      guardian: {
+        firstName: "Raj",
+        lastName: "Mehta",
+        phone: "+919876543210",
+        relationship: "father",
+      },
+    }),
+  });
+
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    await page.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
+    await page.getByLabel("School Identifier").fill(schoolSlug);
+    await page.getByLabel("Email Address").fill(principalEmail);
+    await page.getByLabel("Password").fill(principalPassword);
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await page.waitForURL("**/2fa/verify", { timeout: 15000 });
+    const { code: pCode } = await principalNextTotp(principalTotpSecret);
+    await page.getByLabel("Authentication code").fill(pCode);
+    await page.getByRole("button", { name: "Verify code" }).click();
+    await page.waitForURL("**/login", { timeout: 15000 });
+
+    // 1. Set student device card ID
+    await page.goto(`${WEB_URL}/people/students/${student.id}`, {
+      waitUntil: "networkidle",
+    });
+    await page.getByRole("button", { name: "Set card ID" }).click();
+    await page.getByLabel("Device Card ID").fill("CARD-9001");
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByText("CARD-9001").waitFor({ timeout: 10000 });
+
+    // 2. Timetable: create Period, Room, and Slot
+    await page.goto(`${WEB_URL}/timetable`, { waitUntil: "networkidle" });
+    await page.getByRole("tab", { name: "Periods & Rooms" }).click();
+    await page.getByRole("button", { name: "Add period" }).click();
+    await page.getByLabel("Period name").fill("Period 1");
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByText("Period saved.").waitFor({ timeout: 10000 });
+
+    await page.getByRole("button", { name: "Add room" }).click();
+    await page.getByLabel("Room name").fill("Room 101");
+    await page.getByLabel("Room code").fill("R101");
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByText("Room saved.").waitFor({ timeout: 10000 });
+
+    await page.getByRole("tab", { name: "Schedule" }).click();
+    await page.getByRole("button", { name: "Add slot" }).click();
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByText("Timetable slot saved.").waitFor({ timeout: 10000 });
+    await page.getByText("Mathematics").waitFor({ timeout: 10000 });
+
+    // 3. Attendance: mark present and verify in Monthly Reports
+    await page.goto(`${WEB_URL}/attendance`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Mark all present" }).click();
+    await page.getByRole("button", { name: "Save attendance" }).click();
+    await page.getByText("Attendance saved.").waitFor({ timeout: 10000 });
+
+    await page.getByRole("tab", { name: "Monthly Reports" }).click();
+    await page.getByText("Karan Mehta").waitFor({ timeout: 10000 });
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   const adminEmail = process.env.PLATFORM_ADMIN_EMAIL;
   const adminPassword = process.env.PLATFORM_ADMIN_PASSWORD;
@@ -1236,13 +1358,26 @@ async function main() {
         }),
     );
 
+    await runFlow(
+      "j: student device card ID, /timetable period/room/slot, and /attendance tap-grid + monthly report",
+      () =>
+        flowJ_TimetableAndAttendance(browser, {
+          schoolSlug,
+          principalEmail: principalCtx.principalEmail,
+          principalPassword: principalCtx.principalPassword,
+          principalTotpSecret: principalCtx.totpSecret,
+          principalNextTotp: principalCtx.nextTotp,
+          principalToken,
+        }),
+    );
+
     assert.strictEqual(
       cspViolations.length,
       0,
-      `Expected 0 Report-Only CSP violations across flows (a)-(i), got ${cspViolations.length}: ${cspViolations.join(" | ")}`,
+      `Expected 0 Report-Only CSP violations across flows (a)-(j), got ${cspViolations.length}: ${cspViolations.join(" | ")}`,
     );
     console.log(`CSP REPORT-ONLY VIOLATIONS: ${cspViolations.length}`);
-    console.log("SUCCESS: All Phase 14a-2, 14b, 14c & 14d Compose E2E flows (a)-(i) passed.");
+    console.log("SUCCESS: All Phase 14-16 Compose E2E flows (a)-(j) passed.");
   } finally {
     await browser.close();
   }

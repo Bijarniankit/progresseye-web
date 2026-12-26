@@ -5,7 +5,9 @@ import {
   Bell,
   BookOpen,
   Calendar,
+  CalendarDays,
   ChevronRight,
+  ClipboardCheck,
   Globe,
   GraduationCap,
   KeyRound,
@@ -91,6 +93,8 @@ const ICON_MAP = {
   calendar: Calendar,
   classes: Layers,
   subjects: BookOpen,
+  timetable: CalendarDays,
+  attendance: ClipboardCheck,
   staff: Users,
   students: GraduationCap,
   requests: UserPlus,
@@ -246,7 +250,7 @@ export function AppShell({
       <aside
         aria-label={t("sidebarLabel")}
         className={cn(
-          "hidden lg:flex flex-col shrink-0 border-r border-[var(--color-border)] bg-[var(--color-surface-card)] transition-[width] duration-200",
+          "hidden lg:flex flex-col shrink-0 border-r border-[var(--color-border)] bg-[var(--color-surface-card)] transition-[width] duration-200 print:hidden",
           sidebarWidthClass,
         )}
       >
@@ -302,7 +306,7 @@ export function AppShell({
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Top Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-1 sm:gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-card)]/95 px-2 sm:px-6 backdrop-blur-sm">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-1 sm:gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-card)]/95 px-2 sm:px-6 backdrop-blur-sm print:hidden">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {/* Drawer Trigger (< 1024px) */}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>

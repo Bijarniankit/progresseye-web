@@ -4,8 +4,8 @@ This directory holds the pinned, committed OpenAPI contract exported from `progr
 
 ## Provenance
 - **Source Repository**: `progresseye-api`
-- **Source Git Commit**: `52c6412` (`52c6412033d25da73f50f0f7d790226687a1d2de`)
-- **Export Phase**: Phase 14c-0 (`51` operations, `45` component schemas, `GET /api/v1/identity/users`, typed role/permission/invite DTOs, `ErrorCode` + `ProblemDetailsDto` + `ProblemInvalidParamDto`)
+- **Source Git Commit**: `9616924` (`9616924adb921e16c0d3176e3533885ec40c5d00`)
+- **Export Phase**: Phase 16 (`timetable` & `attendance` modules, `staffProfileId` on staff invites, `deviceCardId` on students)
 - **Error Code Contract**: Mirrored in `docs/api/error-codes.md` (source API SHA `b9ddfd112897ad4bfebdd80f11748568a3a6b8ec`, unchanged error codes in 14c-0)
 
 ## Contract Drift Policy
