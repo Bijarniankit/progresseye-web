@@ -655,7 +655,7 @@ export function TimetableView() {
             aria-selected={tab === "schedule"}
             onClick={() => setTab("schedule")}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
+              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium",
               tab === "schedule"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -671,7 +671,7 @@ export function TimetableView() {
             aria-selected={tab === "leaves"}
             onClick={() => setTab("leaves")}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
+              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium",
               tab === "leaves"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -687,7 +687,7 @@ export function TimetableView() {
             aria-selected={tab === "setup"}
             onClick={() => setTab("setup")}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium transition-colors",
+              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium",
               tab === "setup"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
