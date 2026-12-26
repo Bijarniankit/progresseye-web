@@ -346,7 +346,7 @@ for (const vp of VISUAL_PAIRS) {
     await mockPhase16Visual(page);
 
     await page.goto("/attendance");
-    await expect(page.getByText("Aarav Sharma")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Aarav Sharma Present" })).toBeVisible();
     await expect(page).toHaveScreenshot(`attendance-mark-${vp.name}.png`, {
       animations: "disabled",
       fullPage: true,
@@ -360,7 +360,7 @@ for (const vp of VISUAL_PAIRS) {
     });
 
     await page.getByRole("tab", { name: "Monthly Reports" }).click();
-    await expect(page.getByText("Aarav Sharma")).toBeVisible();
+    await expect(page.getByText("Aarav Sharma").first()).toBeVisible();
     await expect(page).toHaveScreenshot(`attendance-reports-${vp.name}.png`, {
       animations: "disabled",
       fullPage: true,

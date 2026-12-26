@@ -155,6 +155,13 @@ export function AttendanceView() {
   const todayIst = React.useMemo(() => getAsiaKolkataToday(), []);
 
   const [tab, setTab] = React.useState<AttendanceTab>(canWrite ? "mark" : "history");
+  const hasAutoSelectedTabRef = React.useRef(false);
+  React.useEffect(() => {
+    if (canWrite && !hasAutoSelectedTabRef.current) {
+      hasAutoSelectedTabRef.current = true;
+      setTab("mark");
+    }
+  }, [canWrite]);
   const [sectionId, setSectionId] = React.useState("");
   const [attendanceDate, setAttendanceDate] = React.useState(todayIst);
   const [periodId, setPeriodId] = React.useState("");

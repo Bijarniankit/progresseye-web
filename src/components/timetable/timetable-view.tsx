@@ -137,6 +137,18 @@ export function TimetableView() {
   const [scheduleView, setScheduleView] = React.useState<"all" | "teacher">(
     !canWriteSlots && actorRoles.includes("teacher") ? "teacher" : "all",
   );
+  const hasAutoSelectedTabRef = React.useRef(false);
+  React.useEffect(() => {
+    if (canReadSlots && !hasAutoSelectedTabRef.current) {
+      hasAutoSelectedTabRef.current = true;
+      setTab("schedule");
+    }
+  }, [canReadSlots]);
+  React.useEffect(() => {
+    if (!canWriteSlots && actorRoles.includes("teacher")) {
+      setScheduleView("teacher");
+    }
+  }, [canWriteSlots, actorRoles]);
   const [selectedSectionId, setSelectedSectionId] = React.useState<string>("");
   const [bannerError, setBannerError] = React.useState<string | null>(null);
   const [draggingSlot, setDraggingSlot] = React.useState<TimetableSlotResponseDto | null>(null);
