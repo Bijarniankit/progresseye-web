@@ -1048,7 +1048,7 @@ export function AttendanceView() {
             aria-selected={tab === "mark"}
             onClick={() => guardUnsavedChange(() => setTab("mark"))}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium transition-colors",
+              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium",
               tab === "mark"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -1064,7 +1064,7 @@ export function AttendanceView() {
             aria-selected={tab === "history"}
             onClick={() => guardUnsavedChange(() => setTab("history"))}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium transition-colors",
+              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium",
               tab === "history"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -1080,7 +1080,7 @@ export function AttendanceView() {
             aria-selected={tab === "reports"}
             onClick={() => guardUnsavedChange(() => setTab("reports"))}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium transition-colors",
+              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium",
               tab === "reports"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -1096,7 +1096,7 @@ export function AttendanceView() {
             aria-selected={tab === "devices"}
             onClick={() => guardUnsavedChange(() => setTab("devices"))}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium transition-colors",
+              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium",
               tab === "devices"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
