@@ -1171,7 +1171,7 @@ async function flowJ_TimetableAndAttendance(
     // 1. Set student device card ID via Students sidebar -> student profile
     await page.getByRole("link", { name: "Students" }).click();
     await page.waitForURL("**/people/students**", { timeout: 15000 });
-    await page.getByRole("link", { name: /Karan Mehta/i }).click();
+    await page.locator(`a[href="/people/students/${student.id}"]`).click();
     await page.waitForURL(`**/people/students/${student.id}**`, { timeout: 15000 });
     await page.getByRole("heading", { name: "Karan Mehta" }).waitFor({ timeout: 15000 });
     await page.getByRole("button", { name: "Set card ID" }).click();

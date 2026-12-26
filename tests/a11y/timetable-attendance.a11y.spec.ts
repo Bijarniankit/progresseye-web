@@ -190,7 +190,7 @@ for (const theme of ["light", "dark"] as const) {
     await setTheme(page, theme);
     await mockPhase16Routes(page);
     await page.goto("/timetable");
-    await expect(page.getByRole("heading", { name: "Timetable" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("heading", { name: "Timetable" })).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });
@@ -199,7 +199,7 @@ for (const theme of ["light", "dark"] as const) {
     await setTheme(page, theme);
     await mockPhase16Routes(page);
     await page.goto("/attendance");
-    await expect(page.getByRole("heading", { name: "Attendance" })).toBeVisible();
+    await expect(page.getByRole("main").getByRole("heading", { name: "Attendance" })).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });
