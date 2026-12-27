@@ -1344,12 +1344,12 @@ export function AttendanceView() {
                     className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-[var(--color-text)]">
+                      <div className="flex min-h-6 flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold leading-5 text-[var(--color-text)]">
                           {stu.firstName} {stu.lastName}
                         </span>
                         {stuDirty && (
-                          <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-0.5 text-[11px] text-[var(--color-text-muted)]">
+                          <span className="inline-flex h-5 items-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2 text-[11px] leading-none text-[var(--color-text-muted)]">
                             {t("notSavedBadge")}
                           </span>
                         )}
