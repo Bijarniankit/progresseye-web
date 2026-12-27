@@ -5,7 +5,9 @@ import {
   Bell,
   BookOpen,
   Calendar,
+  CalendarDays,
   ChevronRight,
+  ClipboardCheck,
   Globe,
   GraduationCap,
   KeyRound,
@@ -24,10 +26,11 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
 import * as React from "react";
+import { useUnsavedChanges } from "@/components/app/unsaved-changes-context";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -91,6 +94,8 @@ const ICON_MAP = {
   calendar: Calendar,
   classes: Layers,
   subjects: BookOpen,
+  timetable: CalendarDays,
+  attendance: ClipboardCheck,
   staff: Users,
   students: GraduationCap,
   requests: UserPlus,
@@ -119,6 +124,8 @@ export function AppShell({
 }: AppShellProps) {
   const t = useTranslations("app.shell");
   const pathname = usePathname();
+  const router = useRouter();
+  const { hasUnsavedChanges, requestLeave } = useUnsavedChanges();
   const activePath = activeHref ?? pathname;
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -194,7 +201,18 @@ export function AppShell({
               key={item.id}
               href={disableNavigation ? "#" : item.href}
               onClick={(e) => {
-                if (disableNavigation) e.preventDefault();
+                if (disableNavigation) {
+                  e.preventDefault();
+                  return;
+                }
+                if (hasUnsavedChanges) {
+                  e.preventDefault();
+                  requestLeave(() => {
+                    if (inDrawer) setMobileOpen(false);
+                    router.push(item.href);
+                  });
+                  return;
+                }
                 if (inDrawer) setMobileOpen(false);
               }}
               aria-label={label}
@@ -246,7 +264,7 @@ export function AppShell({
       <aside
         aria-label={t("sidebarLabel")}
         className={cn(
-          "hidden lg:flex flex-col shrink-0 border-r border-[var(--color-border)] bg-[var(--color-surface-card)] transition-[width] duration-200",
+          "hidden lg:flex flex-col shrink-0 border-r border-[var(--color-border)] bg-[var(--color-surface-card)] transition-[width] duration-200 print:hidden",
           sidebarWidthClass,
         )}
       >
@@ -302,7 +320,7 @@ export function AppShell({
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Top Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-1 sm:gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-card)]/95 px-2 sm:px-6 backdrop-blur-sm">
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-1 sm:gap-2 border-b border-[var(--color-border)] bg-[var(--color-surface-card)]/95 px-2 sm:px-6 backdrop-blur-sm print:hidden">
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {/* Drawer Trigger (< 1024px) */}
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -356,7 +374,10 @@ export function AppShell({
               <select
                 aria-label={t("academicYearLabel")}
                 value={yearSwitcher.selectedYearId ?? ""}
-                onChange={(e) => yearSwitcher.onSelectYear(e.target.value)}
+                onChange={(e) => {
+                  const nextYearId = e.target.value;
+                  requestLeave(() => yearSwitcher.onSelectYear(nextYearId));
+                }}
                 className="min-h-11 max-w-[84px] sm:max-w-[180px] rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface-raised)] px-1.5 sm:px-2 text-xs font-medium text-[var(--color-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand)]"
               >
                 {yearSwitcher.years.map((y) => (

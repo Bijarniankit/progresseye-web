@@ -15,9 +15,18 @@ import {
 } from "@/components/ui/select";
 import type { RoleActionError, RoleItem, StaffInviteResult } from "./roles-types";
 
+export interface StaffProfileOption {
+  id: string;
+  firstName: string;
+  lastName: string;
+  designation?: string | null;
+  userId?: string | null;
+}
+
 export interface StaffInvitePanelProps {
   canInvite: boolean;
   roles: readonly RoleItem[];
+  staffProfiles?: readonly StaffProfileOption[];
   submitting: boolean;
   result: StaffInviteResult | null;
   actionError: RoleActionError | null;
@@ -26,14 +35,17 @@ export interface StaffInvitePanelProps {
     roleId: string;
     firstName?: string;
     lastName?: string;
+    staffProfileId?: string;
   }) => void | Promise<void>;
 }
 
 const INVITABLE_EXCLUDED_SLUGS = new Set(["principal", "student", "parent"]);
+const NO_STAFF_PROFILE = "__none__";
 
 export function StaffInvitePanel({
   canInvite,
   roles,
+  staffProfiles = [],
   submitting,
   result,
   actionError,
@@ -44,11 +56,16 @@ export function StaffInvitePanel({
     () => roles.filter((r) => !INVITABLE_EXCLUDED_SLUGS.has(r.slug)),
     [roles],
   );
+  const unlinkedStaff = React.useMemo(
+    () => staffProfiles.filter((s) => !s.userId),
+    [staffProfiles],
+  );
 
   const [email, setEmail] = React.useState("");
   const [firstName, setFirstName] = React.useState("");
   const [lastName, setLastName] = React.useState("");
   const [roleId, setRoleId] = React.useState("");
+  const [staffProfileId, setStaffProfileId] = React.useState<string>(NO_STAFF_PROFILE);
   const [emailError, setEmailError] = React.useState<string | null>(null);
   const [roleError, setRoleError] = React.useState<string | null>(null);
 
@@ -91,6 +108,7 @@ export function StaffInvitePanel({
       roleId,
       ...(firstName.trim() ? { firstName: firstName.trim() } : {}),
       ...(lastName.trim() ? { lastName: lastName.trim() } : {}),
+      ...(staffProfileId !== NO_STAFF_PROFILE ? { staffProfileId } : {}),
     });
   };
 
@@ -213,6 +231,38 @@ export function StaffInvitePanel({
             </p>
           )}
         </div>
+
+        {unlinkedStaff.length > 0 && (
+          <div className="space-y-1.5">
+            <Label htmlFor="invite-staff-profile-select">{t("inviteStaffProfileLabel")}</Label>
+            <Select
+              value={staffProfileId}
+              onValueChange={(nextId) => {
+                setStaffProfileId(nextId);
+                if (nextId !== NO_STAFF_PROFILE) {
+                  const chosen = unlinkedStaff.find((s) => s.id === nextId);
+                  if (chosen) {
+                    if (!firstName.trim()) setFirstName(chosen.firstName);
+                    if (!lastName.trim()) setLastName(chosen.lastName);
+                  }
+                }
+              }}
+            >
+              <SelectTrigger id="invite-staff-profile-select" className="min-h-11 sm:min-h-10">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_STAFF_PROFILE}>{t("inviteStaffProfileNone")}</SelectItem>
+                {unlinkedStaff.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.firstName} {s.lastName}
+                    {s.designation ? ` (${s.designation})` : ""}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
 
         <div className="pt-2">
           <Button type="submit" disabled={submitting} className="min-h-11 sm:min-h-10">

@@ -208,5 +208,9 @@ The following unverified claims and planned placeholders in `docs/design/PLACEHO
 - **Context**: In Phase 15c, student bulk import computes `students.import_hmac` using `IMPORT_FINGERPRINT_SECRET` to detect idempotent reruns when `admission_number` is omitted.
 - **Target**: Add a staging/production operations runbook note stating that rotating `IMPORT_FINGERPRINT_SECRET` invalidates prior `import_hmac` matches: reruns of files without `admission_number` will not match old rows unless `import_hmac` is backfilled or `admission_number` is supplied.
 
+### 30. Link Existing User Account to an Unlinked Staff Profile
+- **Context**: In Phase 16a, name-based staff linking on invite join was removed in favor of explicit `staffProfileId` on `POST /api/v1/identity/invites`. Imported/created staff profiles can now be linked during invitation, but there is no endpoint or UI yet to link a user who already has an account to an existing unlinked `staff_profiles` row.
+- **Target**: Add a principal/admin endpoint and UI action in a follow-up PR to link/unlink an existing user account to a `staff_profiles` record with audit logging.
+
 
 

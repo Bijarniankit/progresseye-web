@@ -27,6 +27,7 @@ import {
   useRoleControllerUnassignRole,
   useRoleControllerUpdateRole,
 } from "@/lib/api/generated/endpoints/identity-roles/identity-roles";
+import { usePeopleControllerListStaff } from "@/lib/api/generated/endpoints/people-directory/people-directory";
 import { useAuth } from "@/lib/auth/auth-context";
 import { RoleDesignerWorkspace } from "./role-designer-workspace";
 import {
@@ -67,6 +68,18 @@ export function RolesPageView() {
   const permSet = React.useMemo(() => new Set(effectivePermissions), [effectivePermissions]);
   const canReadRoles = permSet.has("identity.role.read");
   const canReadUsers = permSet.has("identity.user.read");
+  const canReadStaff = permSet.has("people.staff.read");
+  const canInviteStaff = permSet.has("tenancy.invite.create");
+
+  const staffQuery = usePeopleControllerListStaff(
+    { limit: 100 },
+    {
+      query: {
+        enabled: canReadStaff && canInviteStaff,
+        retry: false,
+      },
+    },
+  );
 
   const rolesQuery = useRoleControllerGetRoles({
     query: {
@@ -264,6 +277,7 @@ export function RolesPageView() {
     roleId: string;
     firstName?: string;
     lastName?: string;
+    staffProfileId?: string;
   }) => {
     setInviteError(null);
     setInviteResult(null);
@@ -318,6 +332,7 @@ export function RolesPageView() {
       actorRoles={actorRoles}
       actorUserId={user?.id ?? null}
       roles={rolesList}
+      staffProfiles={staffQuery.data?.items ?? []}
       selectedRoleDetail={roleDetailQuery.data ?? null}
       roleNotFound={roleNotFound}
       permissionsCatalog={permissionsQuery.data ?? []}

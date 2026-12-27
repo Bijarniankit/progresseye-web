@@ -6,12 +6,14 @@ import {
 } from "@/lib/navigation/nav-registry";
 
 describe("nav-registry", () => {
-  it("contains only implemented 15c routes (no dead links)", () => {
+  it("contains only implemented Phase 16 routes (no dead links)", () => {
     expect(APP_NAV_ITEMS.map((i) => i.href)).toEqual([
       "/dashboard",
       "/academic/years",
       "/academic/classes",
       "/academic/subjects",
+      "/timetable",
+      "/attendance",
       "/people/staff",
       "/people/students",
       "/people/parent-requests",

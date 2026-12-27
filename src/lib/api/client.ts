@@ -186,6 +186,45 @@ export const API_ENDPOINT_CLASSIFICATION: readonly EndpointClassificationRule[] 
   rule("POST", "/api/v1/imports/jobs/{id}/commit", "tenant_bearer"),
   rule("GET", "/api/v1/imports/jobs/{id}/error-report", "tenant_bearer"),
 
+  // Timetable endpoints (Phase 16a)
+  rule("GET", "/api/v1/timetable/periods", "tenant_bearer"),
+  rule("POST", "/api/v1/timetable/periods", "tenant_bearer"),
+  rule("PUT", "/api/v1/timetable/periods/{id}", "tenant_bearer"),
+  rule("DELETE", "/api/v1/timetable/periods/{id}", "tenant_bearer"),
+  rule("GET", "/api/v1/timetable/rooms", "tenant_bearer"),
+  rule("POST", "/api/v1/timetable/rooms", "tenant_bearer"),
+  rule("PUT", "/api/v1/timetable/rooms/{id}", "tenant_bearer"),
+  rule("DELETE", "/api/v1/timetable/rooms/{id}", "tenant_bearer"),
+  rule("GET", "/api/v1/timetable/slots", "tenant_bearer"),
+  rule("POST", "/api/v1/timetable/slots", "tenant_bearer"),
+  rule("PUT", "/api/v1/timetable/slots/{id}", "tenant_bearer"),
+  rule("DELETE", "/api/v1/timetable/slots/{id}", "tenant_bearer"),
+  rule("GET", "/api/v1/timetable/leaves", "tenant_bearer"),
+  rule("POST", "/api/v1/timetable/leaves", "tenant_bearer"),
+  rule("POST", "/api/v1/timetable/leaves/{id}/approve", "tenant_bearer"),
+  rule("POST", "/api/v1/timetable/leaves/{id}/reject", "tenant_bearer"),
+  rule("POST", "/api/v1/timetable/leaves/{id}/cancel", "tenant_bearer"),
+  rule("POST", "/api/v1/timetable/leaves/{id}/revoke", "tenant_bearer"),
+  rule("GET", "/api/v1/timetable/substitutions", "tenant_bearer"),
+  rule("POST", "/api/v1/timetable/substitutions", "tenant_bearer"),
+  rule("POST", "/api/v1/timetable/substitutions/{id}/cancel", "tenant_bearer"),
+
+  // Attendance endpoints (Phase 16b)
+  rule("GET", "/api/v1/attendance/settings", "tenant_bearer"),
+  rule("PUT", "/api/v1/attendance/settings", "tenant_bearer"),
+  rule("POST", "/api/v1/attendance/records/bulk", "tenant_bearer"),
+  rule("GET", "/api/v1/attendance/records", "tenant_bearer"),
+  rule("GET", "/api/v1/attendance/reports/monthly", "tenant_bearer"),
+  rule("GET", "/api/v1/attendance/reports/student/{studentId}", "tenant_bearer"),
+  rule("GET", "/api/v1/attendance/reports/export", "tenant_bearer"),
+  rule("GET", "/api/v1/attendance/devices", "tenant_bearer"),
+  rule("POST", "/api/v1/attendance/devices", "tenant_bearer"),
+  rule("POST", "/api/v1/attendance/devices/{id}/rotate-key", "tenant_bearer"),
+  rule("POST", "/api/v1/attendance/devices/{id}/revoke-secondary-key", "tenant_bearer"),
+  rule("DELETE", "/api/v1/attendance/devices/{id}", "tenant_bearer"),
+  rule("PUT", "/api/v1/attendance/students/{studentId}/device-card", "tenant_bearer"),
+  rule("POST", "/api/v1/attendance/devices/punch", "public"),
+
   // Platform public auth endpoints
   rule("POST", "/api/v1/platform/auth/login", "platform_public"),
   rule("POST", "/api/v1/platform/auth/first-login-password", "platform_public"),
@@ -416,6 +455,15 @@ export const customFetchInstance = async <T>(
 
   if (response.status === 204) {
     return undefined as T;
+  }
+
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  if (
+    contentType.includes("text/csv") ||
+    contentType.includes("spreadsheetml") ||
+    contentType.includes("application/octet-stream")
+  ) {
+    return (await response.blob()) as T;
   }
 
   return (await response.json()) as T;

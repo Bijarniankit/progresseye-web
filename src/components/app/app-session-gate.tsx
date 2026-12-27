@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { AppShell } from "@/components/app/app-shell";
+import { UnsavedChangesProvider } from "@/components/app/unsaved-changes-context";
 import { TwoFactorSetupForm } from "@/components/auth/two-factor-setup-form";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -187,21 +188,25 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
       ? t("navAcademicClasses")
       : pathname?.startsWith("/academic/subjects")
         ? t("navAcademicSubjects")
-        : pathname?.startsWith("/people/staff")
-          ? t("navPeopleStaff")
-          : pathname?.startsWith("/people/students")
-            ? t("navPeopleStudents")
-            : pathname?.startsWith("/people/parent-requests")
-              ? t("navPeopleParentRequests")
-              : pathname?.startsWith("/people/import")
-                ? t("navPeopleImport")
-                : pathname?.startsWith("/people/link-child")
-                  ? t("navPeopleLinkChild")
-                  : pathname?.startsWith("/roles")
-                    ? t("navRoles")
-                    : pathname?.startsWith("/settings/security")
-                      ? t("navSecurity")
-                      : t("navDashboard");
+        : pathname?.startsWith("/timetable")
+          ? t("navTimetable")
+          : pathname?.startsWith("/attendance")
+            ? t("navAttendance")
+            : pathname?.startsWith("/people/staff")
+              ? t("navPeopleStaff")
+              : pathname?.startsWith("/people/students")
+                ? t("navPeopleStudents")
+                : pathname?.startsWith("/people/parent-requests")
+                  ? t("navPeopleParentRequests")
+                  : pathname?.startsWith("/people/import")
+                    ? t("navPeopleImport")
+                    : pathname?.startsWith("/people/link-child")
+                      ? t("navPeopleLinkChild")
+                      : pathname?.startsWith("/roles")
+                        ? t("navRoles")
+                        : pathname?.startsWith("/settings/security")
+                          ? t("navSecurity")
+                          : t("navDashboard");
 
   const mobilePageTitle = pathname?.startsWith("/academic/years")
     ? t("navAcademicYearsShort")
@@ -289,26 +294,28 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
         effectivePermissions={workspaceValue.effectivePermissions}
         isTwoFactorRequired={false}
       >
-        <AppShellWithYearSwitcher
-          navItems={navItems}
-          pageTitle={pageTitle}
-          mobilePageTitle={mobilePageTitle}
-          schoolSlug={schoolSlug}
-          user={resolvedUser}
-          permissionsError={hasNonTwoFactorError ? t("permissionsLoadError") : null}
-          onRetryPermissions={
-            hasNonTwoFactorError
-              ? () => {
-                  void permissionsQuery.refetch();
-                  void featuresQuery.refetch();
-                }
-              : undefined
-          }
-          onLogout={logout}
-          onLogoutAll={logoutAll}
-        >
-          {children}
-        </AppShellWithYearSwitcher>
+        <UnsavedChangesProvider>
+          <AppShellWithYearSwitcher
+            navItems={navItems}
+            pageTitle={pageTitle}
+            mobilePageTitle={mobilePageTitle}
+            schoolSlug={schoolSlug}
+            user={resolvedUser}
+            permissionsError={hasNonTwoFactorError ? t("permissionsLoadError") : null}
+            onRetryPermissions={
+              hasNonTwoFactorError
+                ? () => {
+                    void permissionsQuery.refetch();
+                    void featuresQuery.refetch();
+                  }
+                : undefined
+            }
+            onLogout={logout}
+            onLogoutAll={logoutAll}
+          >
+            {children}
+          </AppShellWithYearSwitcher>
+        </UnsavedChangesProvider>
       </AcademicYearProvider>
     </AppWorkspaceContext.Provider>
   );
