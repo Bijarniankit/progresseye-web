@@ -831,8 +831,8 @@ export function TimetableView() {
                                         {slot.subjectName}
                                       </div>
                                       {canWriteSlots && (
-                                        <span
-                                          role="presentation"
+                                        <button
+                                          type="button"
                                           aria-label={t("dragSlotHandle")}
                                           className="touch-none cursor-grab select-none text-[var(--color-text-muted)] p-1 print:hidden"
                                           onPointerDown={(e) => {
@@ -872,8 +872,11 @@ export function TimetableView() {
                                             setDragTargetCell(null);
                                           }}
                                         >
-                                          <GripVertical className="h-3.5 w-3.5" />
-                                        </span>
+                                          <GripVertical
+                                            className="h-3.5 w-3.5"
+                                            aria-hidden="true"
+                                          />
+                                        </button>
                                       )}
                                     </div>
                                     <div className="text-xs text-[var(--color-text-muted)]">
