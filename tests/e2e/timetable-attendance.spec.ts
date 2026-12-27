@@ -341,7 +341,7 @@ test.describe("Phase 16 timetable and attendance routes", () => {
 
     // Mark Aarav Sharma Absent (unsaved)
     await page.getByRole("button", { name: "Aarav Sharma Absent" }).click();
-    await expect(page.getByText("Not saved")).toBeVisible();
+    await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
 
     // 1. Clicking sidebar link prompts before leaving; Stay keeps marks
     await page.getByRole("link", { name: "Timetable" }).click();

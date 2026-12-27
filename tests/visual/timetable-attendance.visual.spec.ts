@@ -428,7 +428,7 @@ for (const vp of VISUAL_PAIRS) {
 
     await page.goto("/attendance");
     await page.getByRole("button", { name: "Aarav Sharma Present" }).click();
-    await expect(page.getByText("Not saved")).toBeVisible();
+    await expect(page.getByText("Not saved", { exact: true })).toBeVisible();
     await expect(page).toHaveScreenshot(`attendance-unsaved-${vp.name}.png`, {
       animations: "disabled",
       fullPage: true,
