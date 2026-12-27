@@ -1246,7 +1246,7 @@
       "unsavedInMemoryNotice": "Unsaved marks stay in memory only. Closing or refreshing this page loses unsaved changes.",
       "unsavedOfflineNotice": "Offline or network failure: unsaved marks stay in memory and will retry automatically when reconnected.",
       "unsavedCount": "{count} unsaved",
-      "unsavedMemoryShort": "Unsaved marks stay in memory only",
+      "unsavedMemoryShort": "Not saved. Closing this page loses these marks.",
       "saveErrorShort": "Save failed — check alert above",
       "conflictShort": "Server conflict — review diff above",
       "weekday_mon": "Mon",

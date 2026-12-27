@@ -14,6 +14,7 @@ async function mockPhase16E2ERoutes(
   page: Page,
   options: { roles?: string[]; permissions?: string[]; fortyStudents?: boolean } = {},
 ) {
+  await page.clock.setFixedTime(new Date("2026-12-27T04:30:00.000Z"));
   const roles = options.roles ?? ["principal"];
   const permissions = options.permissions ?? [
     "academic.year.manage",

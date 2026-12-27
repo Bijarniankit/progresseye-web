@@ -10,6 +10,7 @@ async function setTheme(page: Page, theme: "light" | "dark") {
 }
 
 async function mockPhase16Routes(page: Page) {
+  await page.clock.setFixedTime(new Date("2026-12-27T04:30:00.000Z"));
   await page.route("**/api/v1/**", async (route) => {
     const url = route.request().url();
     if (url.includes("/auth/refresh")) {

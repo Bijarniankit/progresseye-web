@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClientRequestId } from "@/components/attendance/attendance-queue";
 import { AttendanceView } from "@/components/attendance/attendance-view";
 import { StaffInvitePanel } from "@/components/roles/staff-invite-panel";
@@ -151,6 +151,8 @@ function renderAttendance(qc = new QueryClient({ defaultOptions: { queries: { re
 
 describe("AttendanceView & Phase 16 controls", () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-27T04:30:00.000Z"));
     vi.clearAllMocks();
     bulkMarkMock.mockReset();
     listRecordsMock.mockReset();
@@ -176,6 +178,10 @@ describe("AttendanceView & Phase 16 controls", () => {
     mockServerRecords = [];
     mockSettingsLoading = false;
     mockSettingsError = false;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("never falls back to a constant clientRequestId when crypto.randomUUID is unavailable", () => {
@@ -487,6 +493,14 @@ describe("AttendanceView & Phase 16 controls", () => {
     expect(day4?.textContent).toContain("Lv");
     expect(day3?.textContent).not.toBe(day4?.textContent);
     expect(screen.getByLabelText(messages.app.attendance.calendarLegendLabel)).toBeInTheDocument();
+  });
+
+  it("works when machine clock is set to a different date (2027-06-15)", () => {
+    vi.setSystemTime(new Date("2027-06-15T04:30:00.000Z"));
+    renderAttendance();
+    const dateInput = screen.getByLabelText(messages.app.attendance.dateLabel) as HTMLInputElement;
+    expect(dateInput.value).toBe("2027-06-15");
+    expect(screen.getByText(messages.app.attendance.unsavedMemoryShort)).toBeInTheDocument();
   });
 
   it("renders explicit loading and error retry states", () => {
