@@ -198,7 +198,9 @@ describe("AttendanceView & Phase 16 controls", () => {
     const { rerender } = renderAttendance(qc);
 
     fireEvent.click(screen.getByRole("button", { name: "Aarav Sharma Absent" }));
-    expect(screen.getByText(messages.app.attendance.unsavedInMemoryNotice)).toBeInTheDocument();
+    expect(
+      screen.getByText(new RegExp(messages.app.attendance.unsavedMemoryShort)),
+    ).toBeInTheDocument();
 
     // Simulate background refetch returning "present" for Aarav
     mockServerRecords = [
@@ -292,7 +294,9 @@ describe("AttendanceView & Phase 16 controls", () => {
     fireEvent.click(screen.getByRole("button", { name: /save attendance/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(messages.app.attendance.unsavedOfflineNotice)).toBeInTheDocument();
+      expect(
+        screen.getByText(new RegExp(messages.app.attendance.unsavedOfflineNotice)),
+      ).toBeInTheDocument();
     });
 
     // Reconnect triggers automatic retry with exact same clientRequestId & payload
@@ -436,6 +440,53 @@ describe("AttendanceView & Phase 16 controls", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Meera Das" }));
     expect(screen.getByRole("heading", { name: "Meera Das" })).toBeInTheDocument();
+  });
+
+  it("aligns December 2026 day 1 under Tuesday with readable Late and Leave codes and legend", async () => {
+    mockRoles = ["student"];
+    mockPermissions = ["attendance.record.read", "people.student.read"];
+    mockStudents = [
+      { id: "stu-1", admissionNumber: "2026/0001", firstName: "Aarav", lastName: "Sharma" },
+    ];
+    getStudentHistoryMock.mockReturnValue({
+      studentId: "stu-1",
+      admissionNumber: "2026/0001",
+      firstName: "Aarav",
+      lastName: "Sharma",
+      attendanceMode: "daily",
+      entries: [
+        { attendanceDate: "2026-12-01", status: "present", periodId: null },
+        { attendanceDate: "2026-12-02", status: "absent", periodId: null },
+        { attendanceDate: "2026-12-03", status: "late", periodId: null },
+        { attendanceDate: "2026-12-04", status: "leave", periodId: null },
+      ],
+    });
+
+    const { container } = renderAttendance();
+    const monthInput = screen.getByLabelText(messages.app.attendance.monthLabel);
+    fireEvent.change(monthInput, { target: { value: "2026-12" } });
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-day="1"]')).not.toBeNull();
+    });
+
+    const headers = Array.from(container.querySelectorAll("[data-weekday-header]")).map((el) =>
+      el.getAttribute("data-weekday-header"),
+    );
+    expect(headers).toEqual(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]);
+
+    const day1 = container.querySelector('[data-day="1"]');
+    expect(day1).not.toBeNull();
+    expect(day1?.getAttribute("data-weekday")).toBe("tue");
+    expect(day1?.textContent).toContain("2026-12-01");
+    expect(day1?.textContent).toContain("Present");
+
+    const day3 = container.querySelector('[data-day="3"]');
+    const day4 = container.querySelector('[data-day="4"]');
+    expect(day3?.textContent).toContain("Lt");
+    expect(day4?.textContent).toContain("Lv");
+    expect(day3?.textContent).not.toBe(day4?.textContent);
+    expect(screen.getByLabelText(messages.app.attendance.calendarLegendLabel)).toBeInTheDocument();
   });
 
   it("renders explicit loading and error retry states", () => {

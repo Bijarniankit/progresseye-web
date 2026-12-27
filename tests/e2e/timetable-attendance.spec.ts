@@ -259,7 +259,12 @@ test.describe("Phase 16 timetable and attendance routes", () => {
     await page.goto("/timetable");
     await expect(page.getByRole("main").getByRole("heading", { name: "Timetable" })).toBeVisible();
     for (const tabName of ["Schedule", "Leave & Substitutions", "Periods & Rooms"]) {
-      await page.getByRole("tab", { name: tabName }).click();
+      const tabBtn = page.getByRole("tab", { name: tabName });
+      const tabBox = await tabBtn.boundingBox();
+      expect(tabBox, `Missing boundingBox on /timetable tab ${tabName}`).not.toBeNull();
+      if (!tabBox) throw new Error(`Missing boundingBox on /timetable tab ${tabName}`);
+      expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(360);
+      await tabBtn.click();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
       );
@@ -274,12 +279,52 @@ test.describe("Phase 16 timetable and attendance routes", () => {
       "Monthly Reports",
       "Devices & Settings",
     ]) {
-      await page.getByRole("tab", { name: tabName }).click();
+      const tabBtn = page.getByRole("tab", { name: tabName });
+      const tabBox = await tabBtn.boundingBox();
+      expect(tabBox, `Missing boundingBox on /attendance tab ${tabName}`).not.toBeNull();
+      if (!tabBox) throw new Error(`Missing boundingBox on /attendance tab ${tabName}`);
+      expect(tabBox.x + tabBox.width).toBeLessThanOrEqual(360);
+      await tabBtn.click();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
       );
       expect(overflow, `Overflow detected on /attendance tab ${tabName}`).toBe(false);
     }
+  });
+
+  test("first tap does not move the tapped button and Save stays visible without covering the 40th student", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await mockPhase16E2ERoutes(page, { fortyStudents: true });
+
+    await page.goto("/attendance");
+    const firstBtn = page.getByRole("button", { name: "Student1 Test Present" });
+    await expect(firstBtn).toBeVisible();
+
+    const beforeTap = await firstBtn.boundingBox();
+    expect(beforeTap).not.toBeNull();
+    await firstBtn.click();
+    const afterTap = await firstBtn.boundingBox();
+    expect(afterTap).not.toBeNull();
+    if (!beforeTap || !afterTap) throw new Error("Missing button bounding box");
+    expect(Math.abs(afterTap.y - beforeTap.y)).toBeLessThan(1);
+    await expect(page.getByText("1 unsaved")).toBeVisible();
+
+    const saveBar = page.getByTestId("attendance-save-bar");
+    const saveBtn = saveBar.getByRole("button", { name: "Save attendance" });
+    await expect(saveBtn).toBeVisible();
+
+    // Scroll all the way to the bottom and confirm the 40th student sits cleanly above the fixed Save bar
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const lastStudentBtn = page.getByRole("button", { name: "Student40 Test Present" });
+    await expect(lastStudentBtn).toBeVisible();
+    const lastStudentBox = await lastStudentBtn.boundingBox();
+    const saveBarBox = await saveBar.boundingBox();
+    expect(lastStudentBox).not.toBeNull();
+    expect(saveBarBox).not.toBeNull();
+    if (!lastStudentBox || !saveBarBox) throw new Error("Missing bottom bounding box");
+    expect(lastStudentBox.y + lastStudentBox.height).toBeLessThanOrEqual(saveBarBox.y + 1);
   });
 
   test("prompts before leaving on sidebar link click and browser Back when marks are unsaved", async ({

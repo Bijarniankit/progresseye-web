@@ -658,7 +658,7 @@ export function TimetableView() {
       <div
         role="tablist"
         aria-label={t("title")}
-        className="flex gap-1 overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-1 print:hidden"
+        className="flex flex-wrap sm:flex-nowrap gap-1 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-1 print:hidden"
       >
         {canReadSlots && (
           <button
@@ -667,7 +667,7 @@ export function TimetableView() {
             aria-selected={tab === "schedule"}
             onClick={() => setTab("schedule")}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium",
+              "min-h-11 flex-1 min-w-[130px] sm:min-w-0 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium",
               tab === "schedule"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -683,7 +683,7 @@ export function TimetableView() {
             aria-selected={tab === "leaves"}
             onClick={() => setTab("leaves")}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium",
+              "min-h-11 flex-1 min-w-[160px] sm:min-w-0 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium",
               tab === "leaves"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",
@@ -699,7 +699,7 @@ export function TimetableView() {
             aria-selected={tab === "setup"}
             onClick={() => setTab("setup")}
             className={cn(
-              "min-h-11 flex-1 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-sm font-medium",
+              "min-h-11 flex-1 min-w-[140px] sm:min-w-0 whitespace-nowrap rounded-[var(--radius-md)] px-3 text-xs sm:text-sm font-medium",
               tab === "setup"
                 ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)]"
                 : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]",

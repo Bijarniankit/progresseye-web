@@ -14,6 +14,7 @@ async function mockPhase16Visual(
     roles?: string[];
     permissions?: string[];
     conflictOnBulk?: boolean;
+    studentCount?: number;
   } = {},
 ) {
   const roles = options.roles ?? ["principal"];
@@ -138,27 +139,38 @@ async function mockPhase16Visual(
       });
     }
     if (url.includes("/people/students")) {
+      const count = options.studentCount ?? 2;
+      const items =
+        count > 2
+          ? Array.from({ length: count }, (_, idx) => ({
+              id: `stu-${idx + 1}`,
+              admissionNumber: `2026/${String(idx + 1).padStart(4, "0")}`,
+              firstName: `Student${idx + 1}`,
+              lastName: "Test",
+              status: "active",
+            }))
+          : [
+              {
+                id: "stu-1",
+                admissionNumber: "2026/0001",
+                firstName: "Aarav",
+                lastName: "Sharma",
+                status: "active",
+              },
+              {
+                id: "stu-2",
+                admissionNumber: "2026/0002",
+                firstName: "Diya",
+                lastName: "Verma",
+                status: "active",
+              },
+            ];
       return route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          items: [
-            {
-              id: "stu-1",
-              admissionNumber: "2026/0001",
-              firstName: "Aarav",
-              lastName: "Sharma",
-              status: "active",
-            },
-            {
-              id: "stu-2",
-              admissionNumber: "2026/0002",
-              firstName: "Diya",
-              lastName: "Verma",
-              status: "active",
-            },
-          ],
-          total: 2,
+          items,
+          total: items.length,
           page: 1,
           limit: 100,
         }),
@@ -288,6 +300,7 @@ async function mockPhase16Visual(
             { attendanceDate: "2026-12-01", status: "present", periodId: null },
             { attendanceDate: "2026-12-02", status: "absent", periodId: null },
             { attendanceDate: "2026-12-03", status: "late", periodId: null },
+            { attendanceDate: "2026-12-04", status: "leave", periodId: null },
           ],
         }),
       });
@@ -383,10 +396,27 @@ for (const vp of VISUAL_PAIRS) {
     });
 
     await page.goto("/attendance");
+    await page.locator("#family-month").fill("2026-12");
     await expect(page.getByLabel("Monthly attendance calendar")).toBeVisible();
     await expect(page).toHaveScreenshot(`attendance-family-calendar-${vp.name}.png`, {
       animations: "disabled",
       fullPage: true,
+    });
+  });
+
+  test(`attendance 40 students bottom bar visual ${vp.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await setTheme(page, vp.theme);
+    await mockPhase16Visual(page, { studentCount: 40 });
+
+    await page.goto("/attendance");
+    await expect(page.getByRole("button", { name: "Student40 Test Present" })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.getByRole("button", { name: "Student40 Test Present" }).click();
+    await expect(page.getByText("1 unsaved")).toBeVisible();
+    await expect(page).toHaveScreenshot(`attendance-40-students-${vp.name}.png`, {
+      animations: "disabled",
+      fullPage: false,
     });
   });
 

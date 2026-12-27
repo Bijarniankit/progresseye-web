@@ -144,3 +144,15 @@ export function buildMonthCalendarDays(
   }
   return days;
 }
+
+/**
+ * Returns the number of leading empty cells (Monday = 0 .. Sunday = 6) before day 1 of `YYYY-MM`.
+ */
+export function getMonthLeadingEmptyDays(month: string): number {
+  const match = month.match(/^(\d{4})-(\d{2})$/);
+  if (!match?.[1] || !match?.[2]) return 0;
+  const yearNum = Number.parseInt(match[1], 10);
+  const monthNum = Number.parseInt(match[2], 10);
+  const jsDay = new Date(yearNum, monthNum - 1, 1).getDay();
+  return (jsDay + 6) % 7;
+}

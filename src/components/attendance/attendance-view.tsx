@@ -3,7 +3,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  CalendarOff,
   CheckCircle2,
+  Clock,
   Copy,
   Download,
   KeyRound,
@@ -25,6 +27,7 @@ import {
   createClientRequestId,
   getAsiaKolkataCurrentMonth,
   getAsiaKolkataToday,
+  getMonthLeadingEmptyDays,
 } from "@/components/attendance/attendance-queue";
 import { Button } from "@/components/ui/button";
 import {
@@ -185,6 +188,16 @@ export function AttendanceView() {
 
   const [bannerError, setBannerError] = React.useState<string | null>(null);
   const [bannerSuccess, setBannerSuccess] = React.useState<string | null>(null);
+  const errorBannerRef = React.useRef<HTMLDivElement | null>(null);
+  const conflictSectionRef = React.useRef<HTMLElement | null>(null);
+
+  React.useEffect(() => {
+    if (conflictRows && conflictRows.length > 0) {
+      conflictSectionRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    } else if (bannerError) {
+      errorBannerRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    }
+  }, [bannerError, conflictRows]);
 
   // Reports & History state
   const [reportMonth, setReportMonth] = React.useState(() => getAsiaKolkataCurrentMonth());
@@ -821,6 +834,8 @@ export function AttendanceView() {
       historyMonth,
       studentHistoryQuery.data?.entries ?? [],
     );
+    const leadingEmptyDays = getMonthLeadingEmptyDays(historyMonth);
+    const weekdayKeys = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
     const presentTotal = calendarDays.filter((d) => d.status === "present").length;
     const absentTotal = calendarDays.filter((d) => d.status === "absent").length;
     const lateTotal = calendarDays.filter((d) => d.status === "late").length;
@@ -890,10 +905,7 @@ export function AttendanceView() {
             {t("noLinkedStudents")}
           </div>
         ) : (
-          <section
-            aria-label={t("monthCalendarLabel")}
-            className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 sm:p-5 space-y-4"
-          >
+          <section className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 sm:p-5 space-y-4">
             {studentHistoryQuery.data?.firstName && (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-display text-base font-semibold text-[var(--color-text)]">
@@ -916,31 +928,125 @@ export function AttendanceView() {
               </div>
             )}
 
-            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-              {calendarDays.map((day) => (
-                <div
-                  key={day.dateStr}
-                  className={cn(
-                    "rounded-[var(--radius-md)] border p-2 text-center text-xs",
-                    day.status === "present"
-                      ? "border-[var(--color-badge-success-border)] bg-[var(--color-badge-success-bg)] text-[var(--color-badge-success-text)]"
-                      : day.status === "absent"
-                        ? "border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] text-[var(--color-danger-text)]"
-                        : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]",
-                  )}
+            <section
+              aria-label={t("calendarLegendLabel")}
+              className="flex flex-wrap items-center gap-2 text-xs"
+            >
+              <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-badge-success-border)] bg-[var(--color-badge-success-bg)] px-2 py-0.5 font-medium text-[var(--color-badge-success-text)]">
+                {t("short_present")} = {t("status_present")}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] px-2 py-0.5 font-medium text-[var(--color-danger-text)]">
+                {t("short_absent")} = {t("status_absent")}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-badge-warning-border)] bg-[var(--color-badge-warning-bg)] px-2 py-0.5 font-medium text-[var(--color-badge-warning-text)]">
+                <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                {t("short_late")} = {t("status_late")}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--color-badge-info-border)] bg-[var(--color-badge-info-bg)] px-2 py-0.5 font-medium text-[var(--color-badge-info-text)]">
+                <CalendarOff className="h-3 w-3 shrink-0" aria-hidden="true" />
+                {t("short_leave")} = {t("status_leave")}
+              </span>
+            </section>
+
+            {(() => {
+              const allCells: Array<(typeof calendarDays)[number] | null> = [
+                ...Array.from({ length: leadingEmptyDays }, () => null),
+                ...calendarDays,
+              ];
+              while (allCells.length % 7 !== 0) {
+                allCells.push(null);
+              }
+              const weeks: Array<Array<(typeof calendarDays)[number] | null>> = [];
+              for (let i = 0; i < allCells.length; i += 7) {
+                weeks.push(allCells.slice(i, i + 7));
+              }
+              return (
+                <table
+                  aria-label={t("monthCalendarLabel")}
+                  className="w-full table-fixed border-separate border-spacing-1 sm:border-spacing-2"
                 >
-                  <div className="font-semibold">{day.day}</div>
-                  <div className="truncate text-[11px]">
-                    {day.status ? t(`status_${day.status}`) : "—"}
-                  </div>
-                </div>
-              ))}
-            </div>
+                  <thead>
+                    <tr>
+                      {weekdayKeys.map((wk) => (
+                        <th
+                          key={wk}
+                          scope="col"
+                          data-weekday-header={wk}
+                          className="py-1 text-center text-[11px] font-semibold text-[var(--color-text-muted)]"
+                        >
+                          {t(`weekday_${wk}`)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {weeks.map((week, wIdx) => (
+                      <tr key={`week-${String(wIdx)}`}>
+                        {week.map((day, dIdx) => {
+                          if (!day) {
+                            return (
+                              <td
+                                key={`empty-${String(wIdx)}-${String(dIdx)}`}
+                                className="p-0"
+                                aria-hidden="true"
+                              />
+                            );
+                          }
+                          const weekdayKey = weekdayKeys[dIdx] ?? "mon";
+                          const statusLabel = day.status
+                            ? t(`status_${day.status}`)
+                            : t("unmarked");
+                          return (
+                            <td key={day.dateStr} className="p-0 align-top">
+                              <div
+                                data-day={day.day}
+                                data-weekday={weekdayKey}
+                                className={cn(
+                                  "rounded-[var(--radius-md)] border p-1.5 sm:p-2 text-center text-xs flex flex-col items-center justify-center gap-0.5 min-h-12",
+                                  day.status === "present"
+                                    ? "border-[var(--color-badge-success-border)] bg-[var(--color-badge-success-bg)] text-[var(--color-badge-success-text)]"
+                                    : day.status === "absent"
+                                      ? "border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] text-[var(--color-danger-text)]"
+                                      : day.status === "late"
+                                        ? "border-[var(--color-badge-warning-border)] bg-[var(--color-badge-warning-bg)] text-[var(--color-badge-warning-text)]"
+                                        : day.status === "leave"
+                                          ? "border-[var(--color-badge-info-border)] bg-[var(--color-badge-info-bg)] text-[var(--color-badge-info-text)]"
+                                          : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)]",
+                                )}
+                              >
+                                <span className="sr-only">{`${day.dateStr}, ${statusLabel}`}</span>
+                                <div className="font-semibold leading-none" aria-hidden="true">
+                                  {day.day}
+                                </div>
+                                <div
+                                  className="inline-flex items-center justify-center gap-0.5 text-[11px] font-semibold leading-tight"
+                                  aria-hidden="true"
+                                >
+                                  {day.status === "late" && (
+                                    <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  )}
+                                  {day.status === "leave" && (
+                                    <CalendarOff className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  )}
+                                  <span>{day.status ? t(`short_${day.status}`) : "—"}</span>
+                                </div>
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              );
+            })()}
           </section>
         )}
       </div>
     );
   }
+
+  const dirtyCount = Object.keys(dirtyStudents).length;
 
   return (
     <div className="space-y-6">
@@ -951,26 +1057,9 @@ export function AttendanceView() {
         <p className="text-sm text-[var(--color-text-muted)]">{t("subtitle")}</p>
       </div>
 
-      {(isDirty || pendingQueue) && (
-        <div
-          role="status"
-          className="rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-card)] px-4 py-3 text-xs sm:text-sm text-[var(--color-text)] flex flex-wrap items-center justify-between gap-2"
-        >
-          <span className="font-medium">
-            {pendingQueue?.status === "failed" ? (
-              <span className="inline-flex items-center gap-1.5">
-                <WifiOff className="h-4 w-4" />
-                {t("unsavedOfflineNotice")}
-              </span>
-            ) : (
-              t("unsavedInMemoryNotice")
-            )}
-          </span>
-        </div>
-      )}
-
       {bannerError && (
         <div
+          ref={errorBannerRef}
           role="alert"
           aria-live="assertive"
           className="rounded-[var(--radius-lg)] border border-[var(--color-status-danger)] bg-[var(--color-wash-peach)] p-4 text-sm text-[var(--color-danger-text)] flex flex-wrap items-center justify-between gap-3"
@@ -1006,6 +1095,7 @@ export function AttendanceView() {
 
       {conflictRows && conflictRows.length > 0 && (
         <section
+          ref={conflictSectionRef}
           aria-label={t("conflictTitle")}
           className="rounded-[var(--radius-xl)] border border-[var(--color-status-danger)] bg-[var(--color-surface-card)] p-5 space-y-4"
         >
@@ -1058,7 +1148,7 @@ export function AttendanceView() {
       <div
         role="tablist"
         aria-label={t("title")}
-        className="flex gap-1 overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-1"
+        className="grid grid-cols-2 sm:flex gap-1 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-1"
       >
         {canWrite && (
           <button
@@ -1127,7 +1217,7 @@ export function AttendanceView() {
       </div>
 
       {tab === "mark" && canWrite && (
-        <div role="tabpanel" className="space-y-4">
+        <div role="tabpanel" className={cn("space-y-4", students.length > 0 && "pb-36 sm:pb-28")}>
           <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="space-y-1">
               <Label htmlFor="att-section">{t("sectionLabel")}</Label>
@@ -1213,14 +1303,6 @@ export function AttendanceView() {
             >
               {t("markAllPresent")}
             </Button>
-            <Button
-              type="button"
-              className="min-h-11"
-              disabled={pendingQueue?.status === "submitting" || students.length === 0}
-              onClick={handleSaveAttendance}
-            >
-              {pendingQueue?.status === "submitting" ? t("saving") : t("saveAttendance")}
-            </Button>
           </div>
 
           {sectionsQuery.isLoading || studentsQuery.isLoading || recordsQuery.isLoading ? (
@@ -1299,6 +1381,52 @@ export function AttendanceView() {
                 );
               })}
             </div>
+          )}
+
+          {students.length > 0 && (
+            <section
+              data-testid="attendance-save-bar"
+              aria-label={t("saveAttendance")}
+              className="fixed bottom-0 inset-x-0 z-30 border-t border-[var(--color-border)] bg-[var(--color-surface-card)]/95 backdrop-blur px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+            >
+              <div className="mx-auto max-w-5xl flex flex-wrap items-center justify-between gap-2">
+                <div role="status" className="min-w-0 flex-1 text-xs sm:text-sm">
+                  {conflictRows && conflictRows.length > 0 ? (
+                    <span className="font-medium text-[var(--color-danger-text)]">
+                      {t("conflictShort")}
+                    </span>
+                  ) : pendingQueue?.status === "failed" && pendingQueue.retryable ? (
+                    <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-text)]">
+                      <WifiOff className="h-4 w-4 shrink-0" />
+                      <span>
+                        {dirtyCount > 0 ? `${t("unsavedCount", { count: dirtyCount })} · ` : ""}
+                        {t("unsavedOfflineNotice")}
+                      </span>
+                    </span>
+                  ) : bannerError ? (
+                    <span className="font-medium text-[var(--color-danger-text)]">
+                      {t("saveErrorShort")}
+                    </span>
+                  ) : isDirty ? (
+                    <span className="font-medium text-[var(--color-text)]">
+                      {t("unsavedCount", { count: dirtyCount })} · {t("unsavedMemoryShort")}
+                    </span>
+                  ) : (
+                    <span className="text-[var(--color-text-muted)]">
+                      {t("unsavedMemoryShort")}
+                    </span>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  className="min-h-11 shrink-0"
+                  disabled={pendingQueue?.status === "submitting" || students.length === 0}
+                  onClick={handleSaveAttendance}
+                >
+                  {pendingQueue?.status === "submitting" ? t("saving") : t("saveAttendance")}
+                </Button>
+              </div>
+            </section>
           )}
         </div>
       )}
