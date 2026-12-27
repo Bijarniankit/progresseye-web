@@ -265,6 +265,7 @@ for (const theme of ["light", "dark"] as const) {
     await mockPhase16Routes(page);
     await page.goto("/attendance");
     await expect(page.getByRole("main").getByRole("heading", { name: "Attendance" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Aarav Sharma Present" })).toBeVisible();
 
     // Mark Attendance tab
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
