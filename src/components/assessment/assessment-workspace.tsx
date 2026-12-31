@@ -612,7 +612,7 @@ export function AssessmentWorkspace() {
       {actionNotice ? (
         <div
           role="status"
-          className="flex items-start gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
+          className="flex items-start gap-2 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm text-foreground"
         >
           <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
           <span>{actionNotice}</span>
@@ -1337,10 +1337,10 @@ export function AssessmentWorkspace() {
           {publishBlockers ? (
             <div
               role="alert"
-              className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm"
+              className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm"
             >
-              <div className="flex items-center gap-2 font-semibold">
-                <ShieldAlert className="size-4 text-amber-600" />
+              <div className="flex items-center gap-2 font-semibold text-destructive">
+                <ShieldAlert className="size-4 shrink-0" />
                 <span>{t("publishBlockedTitle")}</span>
               </div>
               <p className="mt-1 text-muted-foreground">{publishBlockers}</p>
@@ -1484,7 +1484,7 @@ export function AssessmentWorkspace() {
               <p className="mt-1 text-muted-foreground">{examResultsError.message}</p>
             </div>
           ) : examResultsData?.releaseStatus === "revision_required" ? (
-            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+            <div className="rounded-lg border border-border bg-muted/50 p-4 text-sm">
               <div className="font-semibold">{t("revisionRequiredTitle")}</div>
               <p className="mt-1 text-muted-foreground">{t("revisionRequiredBody")}</p>
             </div>

@@ -239,7 +239,7 @@ export function MarksGrid({ rows, maxMarks, canEdit, onSave }: MarksGridProps) {
       {conflicts.length > 0 ? (
         <section
           aria-label={t("conflictTitle")}
-          className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4"
+          className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4"
         >
           <div>
             <h3 className="text-sm font-semibold text-foreground">{t("conflictTitle")}</h3>
@@ -371,7 +371,7 @@ export function MarksGrid({ rows, maxMarks, canEdit, onSave }: MarksGridProps) {
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-muted-foreground">
               {isDirty ? (
-                <span className="font-medium text-amber-600 dark:text-amber-400">
+                <span className="font-medium text-foreground">
                   {t("unsavedNotice")} ({t("unsavedCount", { count: dirtyEntries.length })})
                 </span>
               ) : (
