@@ -387,7 +387,7 @@ test.describe("Phase 17 Assessment E2E & Axe", () => {
     await page.goto("/assessment");
 
     await page.getByRole("tab", { name: "Publish & PDFs" }).click();
-    await page.getByRole("button", { name: "Publish Results" }).click();
+    await page.getByRole("button", { name: "Publish Results", exact: true }).click();
     await expect(page.getByText(/2 missing marks, 1 unlocked marks/i)).toBeVisible();
 
     await page.getByRole("button", { name: "Generate Report Cards" }).click();
@@ -409,14 +409,14 @@ test.describe("Phase 17 Assessment E2E & Axe", () => {
     });
     await page.goto("/assessment");
 
-    await expect(page.getByLabel("Student")).toBeVisible();
+    await expect(page.getByLabel("Student", { exact: true })).toBeVisible();
     await page.getByRole("tab", { name: "Results" }).click();
     await expect(page.getByText("Results are being revised")).toBeVisible();
     await expect(page.getByText("Term results incomplete")).toBeVisible();
 
     // Switch to second child
-    await page.getByLabel("Student").selectOption(STU_2_ID);
-    await expect(page.getByLabel("Student")).toHaveValue(STU_2_ID);
+    await page.getByLabel("Student", { exact: true }).selectOption(STU_2_ID);
+    await expect(page.getByLabel("Student", { exact: true })).toHaveValue(STU_2_ID);
   });
 
   test("protects unsaved marks on sidebar navigation and browser Back", async ({ page }) => {

@@ -1439,45 +1439,45 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
   }
 
   // 1. Seed CBSE & ICSE templates + academic structure
-  const schemes = await apiReq("POST", "/api/v1/assessment/grading-schemes/seed-templates");
+  const schemes = await apiReq("POST", "/assessment/grading-schemes/seed-templates");
   const schemeId = schemes[0].id;
 
-  const year = await apiReq("POST", "/api/v1/academic/years", {
+  const year = await apiReq("POST", "/academic/years", {
     name: `AY-17-${Date.now().toString().slice(-4)}`,
     startDate: "2028-04-01",
     endDate: "2029-03-31",
     isCurrent: false,
   });
-  const term = await apiReq("POST", `/api/v1/academic/years/${year.id}/terms`, {
+  const term = await apiReq("POST", `/academic/years/${year.id}/terms`, {
     name: "Term 1",
     startDate: "2028-04-01",
     endDate: "2028-09-30",
     sortOrder: 1,
   });
-  await apiReq("PUT", `/api/v1/assessment/terms/${term.id}/grading-scheme`, {
+  await apiReq("PUT", `/assessment/terms/${term.id}/grading-scheme`, {
     gradingSchemeId: schemeId,
   });
 
-  const cls = await apiReq("POST", "/api/v1/academic/classes", {
+  const cls = await apiReq("POST", "/academic/classes", {
     name: `Class-K-${Date.now().toString().slice(-4)}`,
     sortOrder: 10,
   });
-  const sec = await apiReq("POST", "/api/v1/academic/sections", {
+  const sec = await apiReq("POST", "/academic/sections", {
     academicYearId: year.id,
     classId: cls.id,
     name: "A",
     capacity: 40,
   });
-  const subj = await apiReq("POST", "/api/v1/academic/subjects", {
+  const subj = await apiReq("POST", "/academic/subjects", {
     name: `Physics-${Date.now().toString().slice(-4)}`,
     code: `PHY${Date.now().toString().slice(-3)}`,
   });
-  await apiReq("POST", "/api/v1/academic/section-subjects", {
+  await apiReq("POST", "/academic/section-subjects", {
     sectionId: sec.id,
     subjectId: subj.id,
   });
 
-  const stu = await apiReq("POST", "/api/v1/people/students", {
+  const stu = await apiReq("POST", "/people/students", {
     firstName: "Kavya",
     lastName: "Assessment",
     dateOfBirth: "2013-07-10",
@@ -1494,7 +1494,7 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
   });
 
   // 2. Create 2 exams (weightage 40 + 60), schedule subject, release schedule, enter & lock marks, publish both
-  const exam1 = await apiReq("POST", "/api/v1/assessment/exams", {
+  const exam1 = await apiReq("POST", "/assessment/exams", {
     academicYearId: year.id,
     termId: term.id,
     gradingSchemeId: schemeId,
@@ -1502,7 +1502,7 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
     examType: "unit_test",
     weightage: 40,
   });
-  const exam2 = await apiReq("POST", "/api/v1/assessment/exams", {
+  const exam2 = await apiReq("POST", "/assessment/exams", {
     academicYearId: year.id,
     termId: term.id,
     gradingSchemeId: schemeId,
@@ -1511,7 +1511,7 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
     weightage: 60,
   });
 
-  const es1 = await apiReq("POST", `/api/v1/assessment/exams/${exam1.id}/subjects`, {
+  const es1 = await apiReq("POST", `/assessment/exams/${exam1.id}/subjects`, {
     sectionId: sec.id,
     subjectId: subj.id,
     examDate: "2028-06-15",
@@ -1520,7 +1520,7 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
     maxMarks: 100,
     passMarks: 33,
   });
-  const es2 = await apiReq("POST", `/api/v1/assessment/exams/${exam2.id}/subjects`, {
+  const es2 = await apiReq("POST", `/assessment/exams/${exam2.id}/subjects`, {
     sectionId: sec.id,
     subjectId: subj.id,
     examDate: "2028-09-15",
@@ -1530,32 +1530,29 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
     passMarks: 33,
   });
 
-  await apiReq("POST", `/api/v1/assessment/exams/${exam1.id}/release-schedule`);
-  await apiReq("POST", `/api/v1/assessment/exams/${exam2.id}/release-schedule`);
+  await apiReq("POST", `/assessment/exams/${exam1.id}/release-schedule`);
+  await apiReq("POST", `/assessment/exams/${exam2.id}/release-schedule`);
 
-  await apiReq("PUT", `/api/v1/assessment/exams/${exam1.id}/subjects/${es1.id}/marks`, {
+  await apiReq("PUT", `/assessment/exams/${exam1.id}/subjects/${es1.id}/marks`, {
     entries: [{ studentId: stu.id, status: "present", marksObtained: 80, expectedVersion: null }],
   });
-  await apiReq("POST", `/api/v1/assessment/exams/${exam1.id}/subjects/${es1.id}/lock`, {});
-  await apiReq("POST", `/api/v1/assessment/exams/${exam1.id}/classes/${cls.id}/publish`);
+  await apiReq("POST", `/assessment/exams/${exam1.id}/subjects/${es1.id}/lock`, {});
+  await apiReq("POST", `/assessment/exams/${exam1.id}/classes/${cls.id}/publish`);
 
-  await apiReq("PUT", `/api/v1/assessment/exams/${exam2.id}/subjects/${es2.id}/marks`, {
+  await apiReq("PUT", `/assessment/exams/${exam2.id}/subjects/${es2.id}/marks`, {
     entries: [{ studentId: stu.id, status: "present", marksObtained: 90, expectedVersion: null }],
   });
-  await apiReq("POST", `/api/v1/assessment/exams/${exam2.id}/subjects/${es2.id}/lock`, {});
-  await apiReq("POST", `/api/v1/assessment/exams/${exam2.id}/classes/${cls.id}/publish`);
+  await apiReq("POST", `/assessment/exams/${exam2.id}/subjects/${es2.id}/lock`, {});
+  await apiReq("POST", `/assessment/exams/${exam2.id}/classes/${cls.id}/publish`);
 
   // 3. Verify term weighted results (80*0.4 + 90*0.6 = 86)
-  const termRes = await apiReq(
-    "GET",
-    `/api/v1/assessment/terms/${term.id}/results?classId=${cls.id}`,
-  );
+  const termRes = await apiReq("GET", `/assessment/terms/${term.id}/results?classId=${cls.id}`);
   assert.strictEqual(termRes.termStatus, "complete");
   assert.strictEqual(termRes.results[0].weightedPercentage, 86);
 
   // 4. Verify real Gotenberg hall ticket PDF
   const htRes = await fetch(
-    `${API_URL}/api/v1/assessment/exams/${exam1.id}/hall-tickets/pdf?sectionId=${sec.id}`,
+    `${API_URL}/assessment/exams/${exam1.id}/hall-tickets/pdf?sectionId=${sec.id}`,
     { headers: { Authorization: `Bearer ${principalToken}`, "x-tenant-slug": schoolSlug } },
   );
   assert.strictEqual(htRes.status, 200);
@@ -1565,11 +1562,11 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
   // 5. Generate report cards via real BullMQ worker + Gotenberg + MinIO, then download PDF
   const job = await apiReq(
     "POST",
-    `/api/v1/assessment/exams/${exam1.id}/classes/${cls.id}/report-cards/generate`,
+    `/assessment/exams/${exam1.id}/classes/${cls.id}/report-cards/generate`,
   );
   let completed = false;
   for (let i = 0; i < 60; i++) {
-    const status = await apiReq("GET", `/api/v1/assessment/report-card-jobs/${job.id}`);
+    const status = await apiReq("GET", `/assessment/report-card-jobs/${job.id}`);
     if (status.status === "completed") {
       completed = true;
       break;
@@ -1581,7 +1578,7 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
   }
   assert(completed, "Report card job did not complete in compose");
 
-  const dl = await apiReq("GET", `/api/v1/assessment/exams/${exam1.id}/report-cards/${stu.id}/pdf`);
+  const dl = await apiReq("GET", `/assessment/exams/${exam1.id}/report-cards/${stu.id}/pdf`);
   const signedUrl = dl.url.replace("http://minio:9000", "http://127.0.0.1:9000");
   const pdfDownload = await fetch(signedUrl, { headers: { Host: "minio:9000" } });
   assert.strictEqual(pdfDownload.status, 200);
