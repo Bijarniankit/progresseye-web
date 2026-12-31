@@ -565,11 +565,11 @@ export function AssessmentWorkspace() {
         {isFamilyOnly ? t("familySubtitle") : t("subtitle")}
       </p>
 
-      {/* Scrollable / compact tab bar (safe at 360px) */}
+      {/* Compact tab bar (all tabs visible without clipping at 360px) */}
       <div
         role="tablist"
         aria-label={t("pageTitle")}
-        className="flex gap-2 overflow-x-auto border-b pb-2"
+        className="flex flex-wrap gap-1.5 border-b pb-2 sm:gap-2"
       >
         {availableTabs.map((tab) => {
           const label =
@@ -589,7 +589,7 @@ export function AssessmentWorkspace() {
               aria-selected={isActive}
               onClick={() => requestLeave(() => setActiveTab(tab))}
               className={cn(
-                "min-h-11 shrink-0 rounded-md px-3.5 py-2 text-sm font-medium transition-colors",
+                "min-h-11 shrink-0 rounded-md px-2.5 py-2 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm",
                 isActive
                   ? "bg-primary text-primary-foreground"
                   : "bg-muted/50 text-muted-foreground hover:bg-muted",
@@ -1565,14 +1565,23 @@ export function AssessmentWorkspace() {
                     .filter(
                       (r) => !isFamilyOnly || !selectedChildId || r.studentId === selectedChildId,
                     )
-                    .map((r) => (
-                      <div key={r.studentId} className="flex justify-between border-t py-1.5">
-                        <span>{r.studentId}</span>
-                        <span>
-                          {r.weightedPercentage ?? "-"}% ({r.grade ?? "-"}) · Rank #{r.rank ?? "-"}
-                        </span>
-                      </div>
-                    ))}
+                    .map((r) => {
+                      const stu = students.find((s) => s.id === r.studentId);
+                      return (
+                        <div
+                          key={r.studentId}
+                          className="flex justify-between gap-2 border-t py-1.5"
+                        >
+                          <span className="font-medium">
+                            {stu ? `${stu.firstName} ${stu.lastName}` : r.studentId}
+                          </span>
+                          <span className="text-right tabular-nums">
+                            {r.weightedPercentage ?? "-"}% ({r.grade ?? "-"}) · Rank #
+                            {r.rank ?? "-"}
+                          </span>
+                        </div>
+                      );
+                    })}
                 </div>
               )}
             </section>

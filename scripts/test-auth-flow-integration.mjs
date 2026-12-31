@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
+import http from "node:http";
 import { chromium } from "@playwright/test";
 
 const WEB_URL = "http://localhost:3000";
@@ -1553,7 +1554,11 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
     `${API_URL}/assessment/exams/${exam1.id}/hall-tickets/pdf?sectionId=${sec.id}`,
     { headers: { Authorization: `Bearer ${principalToken}`, "x-tenant-slug": schoolSlug } },
   );
-  assert.strictEqual(htRes.status, 200);
+  assert.strictEqual(
+    htRes.status,
+    200,
+    `Hall ticket PDF expected 200, got ${htRes.status}: ${await htRes.clone().text()}`,
+  );
   const htBuf = Buffer.from(await htRes.arrayBuffer());
   assert.strictEqual(htBuf.subarray(0, 5).toString("ascii"), "%PDF-");
 
@@ -1578,9 +1583,19 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
 
   const dl = await apiReq("GET", `/assessment/exams/${exam1.id}/report-cards/${stu.id}/pdf`);
   const signedUrl = dl.url.replace("http://minio:9000", "http://127.0.0.1:9000");
-  const pdfDownload = await fetch(signedUrl, { headers: { Host: "minio:9000" } });
-  assert.strictEqual(pdfDownload.status, 200);
-  const pdfBuf = Buffer.from(await pdfDownload.arrayBuffer());
+  const { status: pdfStatus, buf: pdfBuf } = await new Promise((resolve, reject) => {
+    const req = http.get(signedUrl, { headers: { Host: "minio:9000" } }, (res) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => resolve({ status: res.statusCode, buf: Buffer.concat(chunks) }));
+    });
+    req.on("error", reject);
+  });
+  assert.strictEqual(
+    pdfStatus,
+    200,
+    `MinIO PDF download expected 200, got ${pdfStatus}: ${pdfBuf.toString("utf8")}`,
+  );
   assert.strictEqual(pdfBuf.subarray(0, 5).toString("ascii"), "%PDF-");
 
   // 6. Open /assessment in the real Next.js browser UI as principal
