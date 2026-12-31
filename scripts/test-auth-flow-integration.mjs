@@ -1413,16 +1413,15 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
     principalToken,
   },
 ) {
-  const headers = {
-    Authorization: `Bearer ${principalToken}`,
-    "Content-Type": "application/json",
-    "x-tenant-slug": schoolSlug,
-  };
-
   async function apiReq(method, path, body) {
+    const reqHeaders = {
+      Authorization: `Bearer ${principalToken}`,
+      "x-tenant-slug": schoolSlug,
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+    };
     const res = await fetch(`${API_URL}${path}`, {
       method,
-      headers,
+      headers: reqHeaders,
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
     const text = await res.text();

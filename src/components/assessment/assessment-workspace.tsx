@@ -945,12 +945,14 @@ export function AssessmentWorkspace() {
                     </select>
                     <Input
                       type="date"
+                      aria-label="Exam date"
                       className="min-h-11"
                       value={schedDate}
                       onChange={(e) => setSchedDate(e.target.value)}
                     />
                     <Input
                       type="number"
+                      aria-label="Max marks"
                       className="min-h-11"
                       value={schedMax}
                       onChange={(e) => setSchedMax(e.target.value)}

@@ -78,6 +78,13 @@ async function mockAssessmentRoutes(
         body: JSON.stringify({ enabledFeatures: [] }),
       });
     }
+    if (url.includes(`/academic/years/${YEAR_ID}/terms`)) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{ id: TERM_ID, name: "Term 1" }]),
+      });
+    }
     if (url.includes("/academic/years")) {
       return route.fulfill({
         status: 200,
@@ -91,13 +98,6 @@ async function mockAssessmentRoutes(
             isCurrent: true,
           },
         ]),
-      });
-    }
-    if (url.includes(`/academic/years/${YEAR_ID}/terms`)) {
-      return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([{ id: TERM_ID, name: "Term 1" }]),
       });
     }
     if (url.includes("/academic/classes")) {
