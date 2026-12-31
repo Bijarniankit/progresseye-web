@@ -1471,8 +1471,7 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
     name: `Physics-${Date.now().toString().slice(-4)}`,
     code: `PHY${Date.now().toString().slice(-3)}`,
   });
-  await apiReq("POST", "/academic/section-subjects", {
-    sectionId: sec.id,
+  await apiReq("POST", `/academic/sections/${sec.id}/subjects`, {
     subjectId: subj.id,
   });
 

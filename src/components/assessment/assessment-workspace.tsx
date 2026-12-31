@@ -250,8 +250,10 @@ export function AssessmentWorkspace() {
   React.useEffect(() => {
     if (!selectedTermId && terms.length > 0 && terms[0]) {
       setSelectedTermId(terms[0].id);
+    } else if (!selectedTermId && exams.length > 0 && exams[0]?.termId) {
+      setSelectedTermId(exams[0].termId);
     }
-  }, [terms, selectedTermId]);
+  }, [terms, exams, selectedTermId]);
 
   React.useEffect(() => {
     if (!selectedClassId && classes.length > 0 && classes[0]) {
