@@ -12,7 +12,9 @@
           }
         },
         "summary": "Liveness probe",
-        "tags": ["Health"]
+        "tags": [
+          "Health"
+        ]
       }
     },
     "/api/v1/health/ready": {
@@ -29,7 +31,9 @@
           }
         },
         "summary": "Readiness probe",
-        "tags": ["Health"]
+        "tags": [
+          "Health"
+        ]
       }
     },
     "/api/v1/public/contact": {
@@ -81,7 +85,9 @@
           }
         },
         "summary": "Submit contact inquiry",
-        "tags": ["Public"]
+        "tags": [
+          "Public"
+        ]
       }
     },
     "/api/v1/public/demo": {
@@ -133,7 +139,9 @@
           }
         },
         "summary": "Request institutional demo",
-        "tags": ["Public"]
+        "tags": [
+          "Public"
+        ]
       }
     },
     "/api/v1/public/newsletter": {
@@ -185,7 +193,9 @@
           }
         },
         "summary": "Subscribe to product updates",
-        "tags": ["Public"]
+        "tags": [
+          "Public"
+        ]
       }
     },
     "/api/v1/auth/login": {
@@ -218,7 +228,9 @@
           }
         },
         "summary": "Authenticate with school slug and credentials",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/refresh": {
@@ -251,7 +263,9 @@
           }
         },
         "summary": "Rotate refresh token and obtain new access token",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/logout": {
@@ -274,7 +288,9 @@
           }
         },
         "summary": "Terminate current session",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/logout-all": {
@@ -292,7 +308,9 @@
           }
         ],
         "summary": "Terminate all active sessions for current user",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/sessions": {
@@ -317,7 +335,9 @@
           }
         ],
         "summary": "List active sessions for current user",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/sessions/{id}": {
@@ -344,7 +364,9 @@
           }
         ],
         "summary": "Revoke a specific active session",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/change-password": {
@@ -372,7 +394,9 @@
           }
         ],
         "summary": "Change current user password and revoke all other active sessions",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/me": {
@@ -390,7 +414,9 @@
           }
         ],
         "summary": "Get profile of currently authenticated user",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/password-strength": {
@@ -413,7 +439,9 @@
           }
         },
         "summary": "Evaluate password strength and return feedback",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/first-login-password": {
@@ -443,7 +471,9 @@
           }
         },
         "summary": "Forced password change upon first login",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/invites/join": {
@@ -472,7 +502,9 @@
           }
         },
         "summary": "Accept invitation and create account",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/forgot-password": {
@@ -502,7 +534,9 @@
           }
         },
         "summary": "Request password reset email link",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/reset-password": {
@@ -532,7 +566,9 @@
           }
         },
         "summary": "Reset password using single-use compound token",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/verify-email": {
@@ -562,7 +598,9 @@
           }
         },
         "summary": "Verify email using compound token",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/verify-email/resend": {
@@ -592,7 +630,9 @@
           }
         },
         "summary": "Resend email verification link",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/2fa/setup": {
@@ -620,7 +660,9 @@
           }
         ],
         "summary": "Initialize TOTP two-factor setup and obtain secret URI",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/2fa/enable": {
@@ -658,7 +700,9 @@
           }
         ],
         "summary": "Verify first code to activate 2FA and receive recovery codes",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/2fa/verify": {
@@ -694,7 +738,9 @@
           }
         },
         "summary": "Complete login with 6-digit TOTP code and temporary token",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/2fa/recovery": {
@@ -727,7 +773,9 @@
           }
         },
         "summary": "Complete login using single-use recovery code and temporary token",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/2fa/disable": {
@@ -762,7 +810,9 @@
           }
         ],
         "summary": "Disable two-factor authentication",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/2fa/recovery/regenerate": {
@@ -797,7 +847,9 @@
           }
         ],
         "summary": "Regenerate single-use recovery codes and revoke older codes",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/auth/sms/send-otp": {
@@ -827,7 +879,9 @@
           }
         },
         "summary": "Request one-time SMS verification code (stub)",
-        "tags": ["Authentication & Sessions"]
+        "tags": [
+          "Authentication & Sessions"
+        ]
       }
     },
     "/api/v1/identity/features": {
@@ -845,7 +899,9 @@
           }
         ],
         "summary": "List enabled feature flags for the current school tenant",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       }
     },
     "/api/v1/identity/features/enabled": {
@@ -870,7 +926,9 @@
           }
         ],
         "summary": "List enabled feature keys for the current school tenant",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       }
     },
     "/api/v1/identity/permissions": {
@@ -898,7 +956,9 @@
           }
         ],
         "summary": "List all global system permissions",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       }
     },
     "/api/v1/identity/roles": {
@@ -926,7 +986,9 @@
           }
         ],
         "summary": "List all roles for the current school tenant",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       },
       "post": {
         "operationId": "RoleController_createRole",
@@ -959,7 +1021,9 @@
           }
         ],
         "summary": "Create a custom role with anti-escalation validation",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       }
     },
     "/api/v1/identity/roles/{id}": {
@@ -993,7 +1057,9 @@
           }
         ],
         "summary": "Get role details with assigned permissions",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       },
       "put": {
         "operationId": "RoleController_updateRole",
@@ -1035,7 +1101,9 @@
           }
         ],
         "summary": "Update a custom role",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       },
       "delete": {
         "operationId": "RoleController_deleteRole",
@@ -1060,7 +1128,9 @@
           }
         ],
         "summary": "Delete a custom role",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       }
     },
     "/api/v1/identity/roles/{id}/clone": {
@@ -1104,7 +1174,9 @@
           }
         ],
         "summary": "Clone an existing role into a custom role",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       }
     },
     "/api/v1/identity/roles/assign": {
@@ -1139,7 +1211,9 @@
           }
         ],
         "summary": "Assign a role to a user",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       }
     },
     "/api/v1/identity/roles/unassign": {
@@ -1174,7 +1248,9 @@
           }
         ],
         "summary": "Unassign a role from a user",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       }
     },
     "/api/v1/identity/users": {
@@ -1231,7 +1307,9 @@
           }
         ],
         "summary": "List non-deleted users in the current school tenant (paginated)",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       }
     },
     "/api/v1/identity/users/{id}/deactivate": {
@@ -1265,7 +1343,9 @@
           }
         ],
         "summary": "Deactivate a user with last-admin lockout protection",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       }
     },
     "/api/v1/identity/users/me/effective-permissions": {
@@ -1290,7 +1370,9 @@
           }
         ],
         "summary": "Get effective permissions and roles for current authenticated user",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       }
     },
     "/api/v1/identity/invites": {
@@ -1334,7 +1416,9 @@
           }
         ],
         "summary": "Create and dispatch onboarding invite for a staff member",
-        "tags": ["Identity & Roles"]
+        "tags": [
+          "Identity & Roles"
+        ]
       }
     },
     "/api/v1/academic/years": {
@@ -1385,7 +1469,9 @@
           }
         ],
         "summary": "List academic years for the current school",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       },
       "post": {
         "operationId": "AcademicController_createYear",
@@ -1418,7 +1504,9 @@
           }
         ],
         "summary": "Create a new academic year",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/years/{id}": {
@@ -1462,7 +1550,9 @@
           }
         ],
         "summary": "Update an academic year",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       },
       "delete": {
         "operationId": "AcademicController_deleteYear",
@@ -1494,7 +1584,9 @@
           }
         ],
         "summary": "Soft-delete an inactive academic year without children",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/years/{id}/activate": {
@@ -1528,7 +1620,9 @@
           }
         ],
         "summary": "Set an academic year as the active year for the school",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/years/{yearId}/terms": {
@@ -1565,7 +1659,9 @@
           }
         ],
         "summary": "List terms for an academic year",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       },
       "post": {
         "operationId": "AcademicController_createTerm",
@@ -1607,7 +1703,9 @@
           }
         ],
         "summary": "Create a term inside an academic year",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/terms/{id}": {
@@ -1651,7 +1749,9 @@
           }
         ],
         "summary": "Update a term",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       },
       "delete": {
         "operationId": "AcademicController_deleteTerm",
@@ -1683,7 +1783,9 @@
           }
         ],
         "summary": "Soft-delete a term",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/classes": {
@@ -1734,7 +1836,9 @@
           }
         ],
         "summary": "List grade-level classes",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       },
       "post": {
         "operationId": "AcademicController_createClass",
@@ -1767,7 +1871,9 @@
           }
         ],
         "summary": "Create a class",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/classes/{id}": {
@@ -1811,7 +1917,9 @@
           }
         ],
         "summary": "Update a class",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       },
       "delete": {
         "operationId": "AcademicController_deleteClass",
@@ -1843,7 +1951,9 @@
           }
         ],
         "summary": "Soft-delete a class without active sections",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/sections": {
@@ -1914,7 +2024,9 @@
           }
         ],
         "summary": "List sections (optionally filtered by academic year or class)",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       },
       "post": {
         "operationId": "AcademicController_createSection",
@@ -1947,7 +2059,9 @@
           }
         ],
         "summary": "Create a section",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/sections/{id}": {
@@ -1991,7 +2105,9 @@
           }
         ],
         "summary": "Update a section",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       },
       "delete": {
         "operationId": "AcademicController_deleteSection",
@@ -2023,7 +2139,9 @@
           }
         ],
         "summary": "Soft-delete a section without subject links",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/sections/{id}/teacher": {
@@ -2067,7 +2185,9 @@
           }
         ],
         "summary": "Assign or unassign the class teacher for a section",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/subjects": {
@@ -2118,7 +2238,9 @@
           }
         ],
         "summary": "List subjects",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       },
       "post": {
         "operationId": "AcademicController_createSubject",
@@ -2151,7 +2273,9 @@
           }
         ],
         "summary": "Create a subject",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/subjects/{id}": {
@@ -2195,7 +2319,9 @@
           }
         ],
         "summary": "Update a subject",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       },
       "delete": {
         "operationId": "AcademicController_deleteSubject",
@@ -2227,7 +2353,9 @@
           }
         ],
         "summary": "Soft-delete a subject without active section links",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/sections/{sectionId}/subjects": {
@@ -2264,7 +2392,9 @@
           }
         ],
         "summary": "List subjects and assigned teachers for a section",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       },
       "post": {
         "operationId": "AcademicController_createSectionSubject",
@@ -2306,7 +2436,9 @@
           }
         ],
         "summary": "Link a subject (and optional teacher) to a section",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/section-subjects/{id}/teacher": {
@@ -2350,7 +2482,9 @@
           }
         ],
         "summary": "Assign or unassign the teacher for a section subject",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/section-subjects/{id}": {
@@ -2384,7 +2518,9 @@
           }
         ],
         "summary": "Soft-delete a section-subject link",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/academic/teachers": {
@@ -2412,7 +2548,9 @@
           }
         ],
         "summary": "List active users holding the teacher role for assignment pickers",
-        "tags": ["Academic Structure"]
+        "tags": [
+          "Academic Structure"
+        ]
       }
     },
     "/api/v1/people/staff": {
@@ -2478,7 +2616,9 @@
           }
         ],
         "summary": "List school staff profiles",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       },
       "post": {
         "operationId": "PeopleController_createStaff",
@@ -2511,7 +2651,9 @@
           }
         ],
         "summary": "Create a staff profile",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/staff/{id}": {
@@ -2545,7 +2687,9 @@
           }
         ],
         "summary": "Get a staff profile by ID",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       },
       "put": {
         "operationId": "PeopleController_updateStaff",
@@ -2587,7 +2731,9 @@
           }
         ],
         "summary": "Update a staff profile",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       },
       "delete": {
         "operationId": "PeopleController_deleteStaff",
@@ -2619,7 +2765,9 @@
           }
         ],
         "summary": "Soft-delete a staff profile",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/students": {
@@ -2683,7 +2831,13 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["applied", "active", "transferred", "graduated", "withdrawn"]
+              "enum": [
+                "applied",
+                "active",
+                "transferred",
+                "graduated",
+                "withdrawn"
+              ]
             }
           }
         ],
@@ -2705,7 +2859,9 @@
           }
         ],
         "summary": "List students (scoped by role)",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       },
       "post": {
         "operationId": "PeopleController_createStudent",
@@ -2738,7 +2894,9 @@
           }
         ],
         "summary": "Create student with initial guardian and academic enrollment",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/students/{id}": {
@@ -2772,7 +2930,9 @@
           }
         ],
         "summary": "Get student profile with guardians and enrollment history",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       },
       "put": {
         "operationId": "PeopleController_updateStudent",
@@ -2814,7 +2974,9 @@
           }
         ],
         "summary": "Update student profile",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/students/{id}/status": {
@@ -2858,7 +3020,9 @@
           }
         ],
         "summary": "Transition student lifecycle status",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/students/{id}/enrollments": {
@@ -2902,7 +3066,9 @@
           }
         ],
         "summary": "Enroll student in an academic year and section",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/students/{id}/enrollments/transfer": {
@@ -2946,7 +3112,9 @@
           }
         ],
         "summary": "Transfer student to another section within the same academic year",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/guardians": {
@@ -3003,7 +3171,9 @@
           }
         ],
         "summary": "List guardians in school",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       },
       "post": {
         "operationId": "PeopleController_createGuardian",
@@ -3036,7 +3206,9 @@
           }
         ],
         "summary": "Create a guardian profile",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/guardians/{id}": {
@@ -3080,7 +3252,9 @@
           }
         ],
         "summary": "Update a guardian profile",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/students/{id}/guardians": {
@@ -3124,7 +3298,9 @@
           }
         ],
         "summary": "Link an existing guardian to a student",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/students/{id}/guardians/{guardianId}": {
@@ -3166,7 +3342,9 @@
           }
         ],
         "summary": "Unlink a guardian from a student (must keep at least one)",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/parent-requests": {
@@ -3201,7 +3379,9 @@
           }
         ],
         "summary": "Submit non-enumerating parent-student connection request",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       },
       "get": {
         "operationId": "PeopleController_listParentConnectionRequests",
@@ -3227,7 +3407,9 @@
           }
         ],
         "summary": "List parent-student connection requests for staff review",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/parent-requests/{id}/review": {
@@ -3271,7 +3453,9 @@
           }
         ],
         "summary": "Approve or reject a parent connection request",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/students/{id}/photo/upload-url": {
@@ -3315,7 +3499,9 @@
           }
         ],
         "summary": "Create presigned POST policy for student photo upload",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/students/{id}/photo/confirm": {
@@ -3359,7 +3545,9 @@
           }
         ],
         "summary": "Confirm student photo upload and enqueue worker resize",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/people/students/{id}/photo-url": {
@@ -3379,7 +3567,10 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": ["profile", "thumb"],
+              "enum": [
+                "profile",
+                "thumb"
+              ],
               "type": "string"
             }
           }
@@ -3402,7 +3593,9 @@
           }
         ],
         "summary": "Get short-lived signed read URL for a student photo",
-        "tags": ["People & Directory"]
+        "tags": [
+          "People & Directory"
+        ]
       }
     },
     "/api/v1/timetable/periods": {
@@ -3441,7 +3634,9 @@
           }
         ],
         "summary": "List timetable periods for the school",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       },
       "post": {
         "operationId": "TimetableController_createPeriod",
@@ -3474,7 +3669,9 @@
           }
         ],
         "summary": "Create a timetable period",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/timetable/periods/{id}": {
@@ -3518,7 +3715,9 @@
           }
         ],
         "summary": "Update a timetable period",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       },
       "delete": {
         "operationId": "TimetableController_deletePeriod",
@@ -3550,7 +3749,9 @@
           }
         ],
         "summary": "Soft-delete a timetable period",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/timetable/rooms": {
@@ -3563,7 +3764,10 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["true", "false"]
+              "enum": [
+                "true",
+                "false"
+              ]
             }
           }
         ],
@@ -3588,7 +3792,9 @@
           }
         ],
         "summary": "List timetable rooms for the school",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       },
       "post": {
         "operationId": "TimetableController_createRoom",
@@ -3621,7 +3827,9 @@
           }
         ],
         "summary": "Create a timetable room",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/timetable/rooms/{id}": {
@@ -3665,7 +3873,9 @@
           }
         ],
         "summary": "Update a timetable room",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       },
       "delete": {
         "operationId": "TimetableController_deleteRoom",
@@ -3697,7 +3907,9 @@
           }
         ],
         "summary": "Soft-delete a timetable room",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/timetable/slots": {
@@ -3775,7 +3987,9 @@
           }
         ],
         "summary": "List timetable slots for the school",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       },
       "post": {
         "operationId": "TimetableController_createSlot",
@@ -3808,7 +4022,9 @@
           }
         ],
         "summary": "Create a timetable slot",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/timetable/slots/{id}": {
@@ -3852,7 +4068,9 @@
           }
         ],
         "summary": "Update a timetable slot",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       },
       "delete": {
         "operationId": "TimetableController_deleteSlot",
@@ -3884,7 +4102,9 @@
           }
         ],
         "summary": "Soft-delete a timetable slot",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/timetable/leaves": {
@@ -3897,7 +4117,13 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["pending", "approved", "rejected", "cancelled", "revoked"]
+              "enum": [
+                "pending",
+                "approved",
+                "rejected",
+                "cancelled",
+                "revoked"
+              ]
             }
           },
           {
@@ -3932,7 +4158,9 @@
           }
         ],
         "summary": "List teacher leave requests",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       },
       "post": {
         "operationId": "TimetableController_createLeaveRequest",
@@ -3965,7 +4193,9 @@
           }
         ],
         "summary": "Submit a teacher leave request",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/timetable/leaves/{id}/approve": {
@@ -4009,7 +4239,9 @@
           }
         ],
         "summary": "Approve a pending teacher leave request",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/timetable/leaves/{id}/reject": {
@@ -4053,7 +4285,9 @@
           }
         ],
         "summary": "Reject a pending teacher leave request",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/timetable/leaves/{id}/cancel": {
@@ -4087,7 +4321,9 @@
           }
         ],
         "summary": "Cancel own pending or approved leave request",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/timetable/leaves/{id}/revoke": {
@@ -4131,7 +4367,9 @@
           }
         ],
         "summary": "Revoke an approved leave request and cancel linked substitutions",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/timetable/substitutions": {
@@ -4201,7 +4439,10 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["assigned", "cancelled"]
+              "enum": [
+                "assigned",
+                "cancelled"
+              ]
             }
           }
         ],
@@ -4226,7 +4467,9 @@
           }
         ],
         "summary": "List timetable substitutions",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       },
       "post": {
         "operationId": "TimetableController_createSubstitution",
@@ -4259,7 +4502,9 @@
           }
         ],
         "summary": "Assign a substitute teacher for a timetable slot and date",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/timetable/substitutions/{id}/cancel": {
@@ -4293,7 +4538,9 @@
           }
         ],
         "summary": "Cancel an active timetable substitution",
-        "tags": ["Timetable"]
+        "tags": [
+          "Timetable"
+        ]
       }
     },
     "/api/v1/attendance/settings": {
@@ -4318,7 +4565,9 @@
           }
         ],
         "summary": "Get school attendance mode (daily or period)",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       },
       "put": {
         "operationId": "AttendanceController_updateSettings",
@@ -4351,7 +4600,9 @@
           }
         ],
         "summary": "Update school attendance mode (daily or period)",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       }
     },
     "/api/v1/attendance/records/bulk": {
@@ -4386,7 +4637,9 @@
           }
         ],
         "summary": "Bulk mark or update attendance for a section and date",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       }
     },
     "/api/v1/attendance/records": {
@@ -4482,7 +4735,9 @@
           }
         ],
         "summary": "List attendance records (role-scoped)",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       }
     },
     "/api/v1/attendance/reports/monthly": {
@@ -4540,7 +4795,9 @@
           }
         ],
         "summary": "Get monthly attendance summary per student",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       }
     },
     "/api/v1/attendance/reports/student/{studentId}": {
@@ -4611,7 +4868,9 @@
           }
         ],
         "summary": "Get attendance history/calendar for a single student",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       }
     },
     "/api/v1/attendance/reports/export": {
@@ -4654,7 +4913,10 @@
             "schema": {
               "default": "csv",
               "type": "string",
-              "enum": ["csv", "xlsx"]
+              "enum": [
+                "csv",
+                "xlsx"
+              ]
             }
           }
         ],
@@ -4669,7 +4931,9 @@
           }
         ],
         "summary": "Export monthly attendance summary as CSV or XLSX",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       }
     },
     "/api/v1/attendance/devices": {
@@ -4697,7 +4961,9 @@
           }
         ],
         "summary": "List registered attendance devices",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       },
       "post": {
         "operationId": "AttendanceController_registerDevice",
@@ -4730,7 +4996,9 @@
           }
         ],
         "summary": "Register a new attendance device and issue its primary HMAC key",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       }
     },
     "/api/v1/attendance/devices/{id}/rotate-key": {
@@ -4764,7 +5032,9 @@
           }
         ],
         "summary": "Rotate device HMAC key (keeps previous key as secondary during grace)",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       }
     },
     "/api/v1/attendance/devices/{id}/revoke-secondary-key": {
@@ -4798,7 +5068,9 @@
           }
         ],
         "summary": "Revoke secondary device HMAC key after rotation completes",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       }
     },
     "/api/v1/attendance/devices/{id}": {
@@ -4825,7 +5097,9 @@
           }
         ],
         "summary": "Deactivate and soft-delete an attendance device",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       }
     },
     "/api/v1/attendance/students/{studentId}/device-card": {
@@ -4869,7 +5143,9 @@
           }
         ],
         "summary": "Set or clear a student's biometric/RFID device card ID",
-        "tags": ["Attendance"]
+        "tags": [
+          "Attendance"
+        ]
       }
     },
     "/api/v1/attendance/devices/punch": {
@@ -4899,7 +5175,1219 @@
           }
         },
         "summary": "Ingest an idempotent biometric/RFID attendance punch via HMAC auth",
-        "tags": ["Attendance Devices"]
+        "tags": [
+          "Attendance Devices"
+        ]
+      }
+    },
+    "/api/v1/assessment/grading-schemes/seed-templates": {
+      "post": {
+        "operationId": "AssessmentController_seedTemplates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Seed CBSE-style and ICSE-style starting grading templates",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/grading-schemes": {
+      "get": {
+        "operationId": "AssessmentController_listSchemes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List school grading schemes and lower-bound bands",
+        "tags": [
+          "Assessment"
+        ]
+      },
+      "post": {
+        "operationId": "AssessmentController_createScheme",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGradingSchemeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a grading scheme with lower-bound bands",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/grading-schemes/{schemeId}": {
+      "put": {
+        "operationId": "AssessmentController_updateScheme",
+        "parameters": [
+          {
+            "name": "schemeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGradingSchemeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update a grading scheme (does not alter published snapshots)",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams": {
+      "get": {
+        "operationId": "AssessmentController_listExams",
+        "parameters": [
+          {
+            "name": "academicYearId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "termId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List exams (families see released schedules / published results only)",
+        "tags": [
+          "Assessment"
+        ]
+      },
+      "post": {
+        "operationId": "AssessmentController_createExam",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateExamDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an exam linked to an academic year, term, and grading scheme",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}": {
+      "get": {
+        "operationId": "AssessmentController_getExam",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get exam details and subject schedule",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/subjects": {
+      "post": {
+        "operationId": "AssessmentController_upsertExamSubject",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertExamSubjectDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create or update an exam subject schedule for a section",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/subjects/{examSubjectId}": {
+      "delete": {
+        "operationId": "AssessmentController_deleteExamSubject",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "examSubjectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an exam subject schedule if no marks exist",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/excluded-subjects": {
+      "post": {
+        "operationId": "AssessmentController_excludeExamSubject",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExcludeExamSubjectDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record explicit exclusion of a curriculum subject from an exam section",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/release-schedule": {
+      "post": {
+        "operationId": "AssessmentController_releaseSchedule",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Release exam schedule so timetable and hall tickets become visible",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/subjects/{examSubjectId}/marks": {
+      "get": {
+        "operationId": "AssessmentController_listMarks",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "examSubjectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List marks for an exam subject (teachers scoped to assigned subjects)",
+        "tags": [
+          "Assessment"
+        ]
+      },
+      "put": {
+        "operationId": "AssessmentController_saveMarks",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "examSubjectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSubjectMarksDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save marks with optimistic version check (409 on stale or locked)",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/subjects/{examSubjectId}/lock": {
+      "post": {
+        "operationId": "AssessmentController_lockMarks",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "examSubjectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LockSubjectMarksDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lock marks for an exam subject",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/subjects/{examSubjectId}/unlock": {
+      "post": {
+        "operationId": "AssessmentController_unlockMarks",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "examSubjectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlockSubjectMarksDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Principal-only audited unlock of locked marks (requires 2FA + reason)",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/moderations": {
+      "get": {
+        "operationId": "AssessmentController_listModerations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List mark moderation requests",
+        "tags": [
+          "Assessment"
+        ]
+      },
+      "post": {
+        "operationId": "AssessmentController_createModeration",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateModerationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Request a mark moderation",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/moderations/{moderationId}/review": {
+      "post": {
+        "operationId": "AssessmentController_reviewModeration",
+        "parameters": [
+          {
+            "name": "moderationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewModerationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Principal-only 2FA review of mark moderation (cannot self-approve)",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/disputes": {
+      "get": {
+        "operationId": "AssessmentController_listDisputes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List mark disputes",
+        "tags": [
+          "Assessment"
+        ]
+      },
+      "post": {
+        "operationId": "AssessmentController_raiseDispute",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RaiseDisputeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Raise a dispute on published marks (parent or student)",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/disputes/{disputeId}/resolve": {
+      "post": {
+        "operationId": "AssessmentController_resolveDispute",
+        "parameters": [
+          {
+            "name": "disputeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveDisputeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Resolve a dispute (creates moderation request; never edits marks directly)",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/classes/{classId}/publish": {
+      "post": {
+        "operationId": "AssessmentController_publishClass",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Publish exam results for a class (requires all marks locked, no pending moderations)",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/classes/{classId}/unpublish": {
+      "post": {
+        "operationId": "AssessmentController_unpublishClass",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnpublishClassDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unpublish exam results for a class",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/results": {
+      "get": {
+        "operationId": "AssessmentController_getResults",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "classId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get computed/snapshotted exam results for a class",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/terms/{termId}/grading-scheme": {
+      "put": {
+        "operationId": "AssessmentController_setTermGradingScheme",
+        "parameters": [
+          {
+            "name": "termId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTermGradingSchemeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set and snapshot the fixed grading scheme for term weighted results",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/terms/{termId}/results": {
+      "get": {
+        "operationId": "AssessmentController_getTermResults",
+        "parameters": [
+          {
+            "name": "termId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "classId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get term weighted results combining published class exams",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/school-logo/upload-intent": {
+      "post": {
+        "operationId": "AssessmentController_createLogoIntent",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLogoUploadIntentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create presigned S3 upload intent for PNG/JPEG school logo (no SVG)",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/school-logo/confirm": {
+      "post": {
+        "operationId": "AssessmentController_confirmLogoUpload",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmLogoUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirm school logo upload after verifying PNG/JPEG magic bytes",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/school-logo": {
+      "delete": {
+        "operationId": "AssessmentController_deleteLogo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove school logo",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/hall-tickets": {
+      "get": {
+        "operationId": "AssessmentController_getHallTickets",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sectionId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "studentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get hall tickets (requires released schedule; scoped to student section)",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/hall-tickets/pdf": {
+      "get": {
+        "operationId": "AssessmentController_getHallTicketsPdf",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sectionId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "studentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Render A4 hall tickets PDF via Gotenberg (rate-limited; 1 student for family, section required for staff)",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/classes/{classId}/report-cards/generate": {
+      "post": {
+        "operationId": "AssessmentController_generateReportCards",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "classId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Queue bulk A4 report card PDF generation for a published class",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/report-card-jobs/{jobId}": {
+      "get": {
+        "operationId": "AssessmentController_getReportCardJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get status of a bulk report card PDF generation job",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/report-card-jobs/{jobId}/retry": {
+      "post": {
+        "operationId": "AssessmentController_retryReportCardJob",
+        "parameters": [
+          {
+            "name": "jobId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Retry a failed bulk report card PDF generation job",
+        "tags": [
+          "Assessment"
+        ]
+      }
+    },
+    "/api/v1/assessment/exams/{examId}/report-cards/{studentId}/pdf": {
+      "get": {
+        "operationId": "AssessmentController_getReportCardPdf",
+        "parameters": [
+          {
+            "name": "examId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "studentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get short-lived signed download URL for an active published report card PDF",
+        "tags": [
+          "Assessment"
+        ]
       }
     },
     "/api/v1/imports/templates/{entity}": {
@@ -4911,7 +6399,11 @@
             "required": true,
             "in": "path",
             "schema": {
-              "enum": ["students", "staff", "subjects"],
+              "enum": [
+                "students",
+                "staff",
+                "subjects"
+              ],
               "type": "string"
             }
           },
@@ -4920,7 +6412,10 @@
             "required": false,
             "in": "query",
             "schema": {
-              "enum": ["csv", "xlsx"],
+              "enum": [
+                "csv",
+                "xlsx"
+              ],
               "type": "string"
             }
           }
@@ -4936,7 +6431,9 @@
           }
         ],
         "summary": "Download CSV or XLSX import template for an entity",
-        "tags": ["Bulk Import"]
+        "tags": [
+          "Bulk Import"
+        ]
       }
     },
     "/api/v1/imports/upload-url": {
@@ -4971,7 +6468,9 @@
           }
         ],
         "summary": "Create presigned S3 upload POST for an import file",
-        "tags": ["Bulk Import"]
+        "tags": [
+          "Bulk Import"
+        ]
       }
     },
     "/api/v1/imports/jobs": {
@@ -5006,7 +6505,9 @@
           }
         ],
         "summary": "Register uploaded file and enqueue dry-run validation job",
-        "tags": ["Bulk Import"]
+        "tags": [
+          "Bulk Import"
+        ]
       },
       "get": {
         "operationId": "ImportsController_listJobs",
@@ -5029,7 +6530,9 @@
           }
         ],
         "summary": "List recent bulk import jobs for permitted entities",
-        "tags": ["Bulk Import"]
+        "tags": [
+          "Bulk Import"
+        ]
       }
     },
     "/api/v1/imports/jobs/{id}": {
@@ -5063,7 +6566,9 @@
           }
         ],
         "summary": "Get bulk import job status, dry-run preview, and counts",
-        "tags": ["Bulk Import"]
+        "tags": [
+          "Bulk Import"
+        ]
       }
     },
     "/api/v1/imports/jobs/{id}/commit": {
@@ -5107,7 +6612,9 @@
           }
         ],
         "summary": "Confirm and enqueue worker commit for a dry-run-ready import job",
-        "tags": ["Bulk Import"]
+        "tags": [
+          "Bulk Import"
+        ]
       }
     },
     "/api/v1/imports/jobs/{id}/error-report": {
@@ -5141,7 +6648,9 @@
           }
         ],
         "summary": "Get short-lived signed download URL for row-level error CSV",
-        "tags": ["Bulk Import"]
+        "tags": [
+          "Bulk Import"
+        ]
       }
     },
     "/api/v1/platform/auth/login": {
@@ -5175,7 +6684,9 @@
           }
         },
         "summary": "Platform administrator login (2FA mandatory)",
-        "tags": ["Platform Auth"]
+        "tags": [
+          "Platform Auth"
+        ]
       }
     },
     "/api/v1/platform/auth/first-login-password": {
@@ -5212,7 +6723,9 @@
           }
         },
         "summary": "Change initial password and proceed to mandatory platform 2FA step",
-        "tags": ["Platform Auth"]
+        "tags": [
+          "Platform Auth"
+        ]
       }
     },
     "/api/v1/platform/auth/2fa/setup": {
@@ -5236,7 +6749,9 @@
           }
         },
         "summary": "Initialize 2FA setup for platform admin",
-        "tags": ["Platform Auth"]
+        "tags": [
+          "Platform Auth"
+        ]
       }
     },
     "/api/v1/platform/auth/2fa/enable": {
@@ -5273,7 +6788,9 @@
           }
         },
         "summary": "Verify first code to activate platform 2FA and receive recovery codes",
-        "tags": ["Platform Auth"]
+        "tags": [
+          "Platform Auth"
+        ]
       }
     },
     "/api/v1/platform/auth/2fa/verify": {
@@ -5307,7 +6824,9 @@
           }
         },
         "summary": "Complete platform login with 6-digit TOTP code or recovery code",
-        "tags": ["Platform Auth"]
+        "tags": [
+          "Platform Auth"
+        ]
       }
     },
     "/api/v1/platform/schools": {
@@ -5364,7 +6883,9 @@
           }
         ],
         "summary": "List active provisioned school tenants (paginated)",
-        "tags": ["Platform School Provisioning"]
+        "tags": [
+          "Platform School Provisioning"
+        ]
       },
       "post": {
         "operationId": "PlatformSchoolController_provisionSchool",
@@ -5406,7 +6927,9 @@
           }
         ],
         "summary": "Provision a new tenant school with SECURITY DEFINER and built-in roles",
-        "tags": ["Platform School Provisioning"]
+        "tags": [
+          "Platform School Provisioning"
+        ]
       }
     },
     "/api/v1/platform/schools/{id}/reseed-roles": {
@@ -5446,7 +6969,9 @@
           }
         ],
         "summary": "Reseed/repair 12 built-in roles for a tenant school",
-        "tags": ["Platform School Provisioning"]
+        "tags": [
+          "Platform School Provisioning"
+        ]
       }
     },
     "/api/v1/platform/schools/{id}/invites": {
@@ -5499,7 +7024,9 @@
           }
         ],
         "summary": "Create and dispatch principal onboarding invite for a tenant school",
-        "tags": ["Platform School Provisioning"]
+        "tags": [
+          "Platform School Provisioning"
+        ]
       }
     },
     "/api/v1/platform/schools/{id}/features/{featureKey}": {
@@ -5560,7 +7087,9 @@
           }
         ],
         "summary": "Enable or disable a feature flag for a tenant school",
-        "tags": ["Platform School Provisioning"]
+        "tags": [
+          "Platform School Provisioning"
+        ]
       }
     }
   },
@@ -5626,7 +7155,12 @@
             "x-nestjs_zod-parent-additional-properties": false
           }
         },
-        "required": ["name", "email", "message", "consentGiven"]
+        "required": [
+          "name",
+          "email",
+          "message",
+          "consentGiven"
+        ]
       },
       "PublicLeadResponseDto": {
         "type": "object",
@@ -5652,7 +7186,12 @@
             "example": "2026-10-24T10:00:00.000Z"
           }
         },
-        "required": ["id", "status", "message", "createdAt"]
+        "required": [
+          "id",
+          "status",
+          "message",
+          "createdAt"
+        ]
       },
       "DemoLeadDto": {
         "type": "object",
@@ -5694,7 +7233,12 @@
             "x-nestjs_zod-parent-additional-properties": false
           }
         },
-        "required": ["name", "email", "schoolName", "consentGiven"]
+        "required": [
+          "name",
+          "email",
+          "schoolName",
+          "consentGiven"
+        ]
       },
       "NewsletterLeadDto": {
         "type": "object",
@@ -5721,7 +7265,10 @@
             "x-nestjs_zod-parent-additional-properties": false
           }
         },
-        "required": ["email", "consentGiven"]
+        "required": [
+          "email",
+          "consentGiven"
+        ]
       },
       "LoginDto": {
         "type": "object",
@@ -5746,10 +7293,17 @@
           "clientType": {
             "default": "web",
             "type": "string",
-            "enum": ["web", "mobile"]
+            "enum": [
+              "web",
+              "mobile"
+            ]
           }
         },
-        "required": ["schoolSlug", "email", "password"]
+        "required": [
+          "schoolSlug",
+          "email",
+          "password"
+        ]
       },
       "LoginResponseDto": {
         "type": "object",
@@ -5792,7 +7346,14 @@
                 "type": "boolean"
               }
             },
-            "required": ["id", "email", "firstName", "lastName", "mustChangePassword", "roles"],
+            "required": [
+              "id",
+              "email",
+              "firstName",
+              "lastName",
+              "mustChangePassword",
+              "roles"
+            ],
             "x-nestjs_zod-self-required": true
           },
           "refreshToken": {
@@ -5808,7 +7369,10 @@
             "type": "string"
           }
         },
-        "required": ["expiresIn", "user"]
+        "required": [
+          "expiresIn",
+          "user"
+        ]
       },
       "RefreshDto": {
         "type": "object",
@@ -5818,7 +7382,10 @@
           },
           "clientType": {
             "type": "string",
-            "enum": ["web", "mobile"]
+            "enum": [
+              "web",
+              "mobile"
+            ]
           }
         }
       },
@@ -5835,7 +7402,10 @@
             "type": "string"
           }
         },
-        "required": ["accessToken", "expiresIn"]
+        "required": [
+          "accessToken",
+          "expiresIn"
+        ]
       },
       "SessionListDto": {
         "type": "object",
@@ -5854,10 +7424,16 @@
                   "type": "string"
                 },
                 "userAgent": {
-                  "type": ["string", "null"]
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "ipAddress": {
-                  "type": ["string", "null"]
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "createdAt": {
                   "type": "string"
@@ -5881,7 +7457,9 @@
             }
           }
         },
-        "required": ["sessions"]
+        "required": [
+          "sessions"
+        ]
       },
       "ChangePasswordDto": {
         "type": "object",
@@ -5896,7 +7474,10 @@
             "maxLength": 128
           }
         },
-        "required": ["currentPassword", "newPassword"]
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
       },
       "PasswordStrengthDto": {
         "type": "object",
@@ -5913,7 +7494,9 @@
             }
           }
         },
-        "required": ["password"]
+        "required": [
+          "password"
+        ]
       },
       "FirstLoginPasswordDto": {
         "type": "object",
@@ -5924,7 +7507,9 @@
             "maxLength": 128
           }
         },
-        "required": ["newPassword"]
+        "required": [
+          "newPassword"
+        ]
       },
       "JoinInviteDto": {
         "type": "object",
@@ -5949,7 +7534,10 @@
             "maxLength": 100
           }
         },
-        "required": ["token", "password"]
+        "required": [
+          "token",
+          "password"
+        ]
       },
       "ForgotPasswordDto": {
         "type": "object",
@@ -5966,7 +7554,10 @@
             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
           }
         },
-        "required": ["schoolSlug", "email"]
+        "required": [
+          "schoolSlug",
+          "email"
+        ]
       },
       "GenericMessageResponseDto": {
         "type": "object",
@@ -5975,7 +7566,9 @@
             "type": "string"
           }
         },
-        "required": ["message"]
+        "required": [
+          "message"
+        ]
       },
       "ResetPasswordDto": {
         "type": "object",
@@ -5990,7 +7583,10 @@
             "maxLength": 128
           }
         },
-        "required": ["token", "newPassword"]
+        "required": [
+          "token",
+          "newPassword"
+        ]
       },
       "VerifyEmailDto": {
         "type": "object",
@@ -6000,7 +7596,9 @@
             "minLength": 1
           }
         },
-        "required": ["token"]
+        "required": [
+          "token"
+        ]
       },
       "ResendVerificationDto": {
         "type": "object",
@@ -6017,7 +7615,10 @@
             "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
           }
         },
-        "required": ["schoolSlug", "email"]
+        "required": [
+          "schoolSlug",
+          "email"
+        ]
       },
       "TwoFactorSetupResponseDto": {
         "type": "object",
@@ -6029,7 +7630,10 @@
             "type": "string"
           }
         },
-        "required": ["secret", "uri"]
+        "required": [
+          "secret",
+          "uri"
+        ]
       },
       "Enable2FaDto": {
         "type": "object",
@@ -6041,7 +7645,9 @@
             "pattern": "^\\d{6}$"
           }
         },
-        "required": ["code"]
+        "required": [
+          "code"
+        ]
       },
       "TwoFactorEnableResponseDto": {
         "type": "object",
@@ -6053,7 +7659,9 @@
             }
           }
         },
-        "required": ["recoveryCodes"]
+        "required": [
+          "recoveryCodes"
+        ]
       },
       "TotpVerifyDto": {
         "type": "object",
@@ -6069,7 +7677,10 @@
             "pattern": "^\\d{6}$"
           }
         },
-        "required": ["temporaryToken", "code"]
+        "required": [
+          "temporaryToken",
+          "code"
+        ]
       },
       "RecoveryCodeVerifyDto": {
         "type": "object",
@@ -6083,7 +7694,10 @@
             "minLength": 8
           }
         },
-        "required": ["temporaryToken", "recoveryCode"]
+        "required": [
+          "temporaryToken",
+          "recoveryCode"
+        ]
       },
       "Disable2FaDto": {
         "type": "object",
@@ -6099,7 +7713,10 @@
             "pattern": "^\\d{6}$"
           }
         },
-        "required": ["password", "code"]
+        "required": [
+          "password",
+          "code"
+        ]
       },
       "RegenerateRecoveryCodesDto": {
         "type": "object",
@@ -6109,7 +7726,9 @@
             "minLength": 1
           }
         },
-        "required": ["password"]
+        "required": [
+          "password"
+        ]
       },
       "SmsOtpDto": {
         "type": "object",
@@ -6128,7 +7747,11 @@
             "minLength": 7
           }
         },
-        "required": ["schoolSlug", "email", "phoneNumber"]
+        "required": [
+          "schoolSlug",
+          "email",
+          "phoneNumber"
+        ]
       },
       "EnabledFeaturesResponseDto": {
         "type": "object",
@@ -6140,7 +7763,9 @@
             }
           }
         },
-        "required": ["enabledFeatures"]
+        "required": [
+          "enabledFeatures"
+        ]
       },
       "PermissionCatalogItemDto": {
         "type": "object",
@@ -6159,7 +7784,11 @@
             }
           }
         },
-        "required": ["code", "module", "description"]
+        "required": [
+          "code",
+          "module",
+          "description"
+        ]
       },
       "RoleListItemDto": {
         "type": "object",
@@ -6297,7 +7926,11 @@
             }
           }
         },
-        "required": ["name", "slug", "permissionCodes"]
+        "required": [
+          "name",
+          "slug",
+          "permissionCodes"
+        ]
       },
       "RoleCreatedResponseDto": {
         "type": "object",
@@ -6330,7 +7963,14 @@
             }
           }
         },
-        "required": ["id", "name", "slug", "description", "isSystem", "permissions"]
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "description",
+          "isSystem",
+          "permissions"
+        ]
       },
       "CloneRoleDto": {
         "type": "object",
@@ -6351,7 +7991,10 @@
             "maxLength": 255
           }
         },
-        "required": ["name", "slug"]
+        "required": [
+          "name",
+          "slug"
+        ]
       },
       "UpdateRoleDto": {
         "type": "object",
@@ -6441,7 +8084,10 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
-        "required": ["userId", "roleId"]
+        "required": [
+          "userId",
+          "roleId"
+        ]
       },
       "RoleActionResponseDto": {
         "type": "object",
@@ -6450,7 +8096,9 @@
             "type": "boolean"
           }
         },
-        "required": ["success"]
+        "required": [
+          "success"
+        ]
       },
       "UserListResponseDto": {
         "type": "object",
@@ -6520,7 +8168,12 @@
             "maximum": 9007199254740991
           }
         },
-        "required": ["items", "total", "page", "limit"]
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit"
+        ]
       },
       "DeactivateUserResponseDto": {
         "type": "object",
@@ -6532,7 +8185,9 @@
             "type": "string"
           }
         },
-        "required": ["success"]
+        "required": [
+          "success"
+        ]
       },
       "EffectivePermissionsResponseDto": {
         "type": "object",
@@ -6550,7 +8205,10 @@
             }
           }
         },
-        "required": ["permissions", "roles"]
+        "required": [
+          "permissions",
+          "roles"
+        ]
       },
       "CreateStaffInviteDto": {
         "type": "object",
@@ -6581,7 +8239,10 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
-        "required": ["roleId", "email"]
+        "required": [
+          "roleId",
+          "email"
+        ]
       },
       "StaffInviteResponseDto": {
         "type": "object",
@@ -6598,7 +8259,11 @@
             "type": "string"
           }
         },
-        "required": ["email", "expiresAt", "message"]
+        "required": [
+          "email",
+          "expiresAt",
+          "message"
+        ]
       },
       "AcademicYearResponseDto": {
         "type": "object",
@@ -6631,7 +8296,15 @@
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           }
         },
-        "required": ["id", "name", "startDate", "endDate", "isCurrent", "createdAt", "updatedAt"]
+        "required": [
+          "id",
+          "name",
+          "startDate",
+          "endDate",
+          "isCurrent",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateAcademicYearDto": {
         "type": "object",
@@ -6654,7 +8327,11 @@
             "type": "boolean"
           }
         },
-        "required": ["name", "startDate", "endDate"]
+        "required": [
+          "name",
+          "startDate",
+          "endDate"
+        ]
       },
       "UpdateAcademicYearDto": {
         "type": "object",
@@ -6689,7 +8366,10 @@
             "x-nestjs_zod-uses-3-point-1-syntax": true
           }
         },
-        "required": ["deleted", "id"]
+        "required": [
+          "deleted",
+          "id"
+        ]
       },
       "TermResponseDto": {
         "type": "object",
@@ -6763,7 +8443,11 @@
             "maximum": 100
           }
         },
-        "required": ["name", "startDate", "endDate"]
+        "required": [
+          "name",
+          "startDate",
+          "endDate"
+        ]
       },
       "UpdateTermDto": {
         "type": "object",
@@ -6822,7 +8506,14 @@
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           }
         },
-        "required": ["id", "name", "code", "sortOrder", "createdAt", "updatedAt"]
+        "required": [
+          "id",
+          "name",
+          "code",
+          "sortOrder",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateSchoolClassDto": {
         "type": "object",
@@ -6855,7 +8546,9 @@
             "x-nestjs_zod-uses-3-point-1-syntax": true
           }
         },
-        "required": ["name"]
+        "required": [
+          "name"
+        ]
       },
       "UpdateSchoolClassDto": {
         "type": "object",
@@ -6962,7 +8655,11 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "enum": ["inactive", "deleted", "role_removed"]
+                        "enum": [
+                          "inactive",
+                          "deleted",
+                          "role_removed"
+                        ]
                       },
                       {
                         "type": "null"
@@ -6970,7 +8667,13 @@
                     ]
                   }
                 },
-                "required": ["id", "firstName", "lastName", "isAvailable", "unavailableReason"]
+                "required": [
+                  "id",
+                  "firstName",
+                  "lastName",
+                  "isAvailable",
+                  "unavailableReason"
+                ]
               },
               {
                 "type": "null"
@@ -7056,7 +8759,11 @@
             "x-nestjs_zod-empty-type": true
           }
         },
-        "required": ["academicYearId", "classId", "name"]
+        "required": [
+          "academicYearId",
+          "classId",
+          "name"
+        ]
       },
       "UpdateSectionDto": {
         "type": "object",
@@ -7101,7 +8808,9 @@
             "x-nestjs_zod-empty-type": true
           }
         },
-        "required": ["teacherUserId"]
+        "required": [
+          "teacherUserId"
+        ]
       },
       "SubjectResponseDto": {
         "type": "object",
@@ -7131,7 +8840,14 @@
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           }
         },
-        "required": ["id", "name", "code", "isElective", "createdAt", "updatedAt"]
+        "required": [
+          "id",
+          "name",
+          "code",
+          "isElective",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateSubjectDto": {
         "type": "object",
@@ -7151,7 +8867,10 @@
             "type": "boolean"
           }
         },
-        "required": ["name", "code"]
+        "required": [
+          "name",
+          "code"
+        ]
       },
       "UpdateSubjectDto": {
         "type": "object",
@@ -7227,7 +8946,11 @@
                     "anyOf": [
                       {
                         "type": "string",
-                        "enum": ["inactive", "deleted", "role_removed"]
+                        "enum": [
+                          "inactive",
+                          "deleted",
+                          "role_removed"
+                        ]
                       },
                       {
                         "type": "null"
@@ -7235,7 +8958,13 @@
                     ]
                   }
                 },
-                "required": ["id", "firstName", "lastName", "isAvailable", "unavailableReason"]
+                "required": [
+                  "id",
+                  "firstName",
+                  "lastName",
+                  "isAvailable",
+                  "unavailableReason"
+                ]
               },
               {
                 "type": "null"
@@ -7293,7 +9022,9 @@
             "x-nestjs_zod-empty-type": true
           }
         },
-        "required": ["subjectId"]
+        "required": [
+          "subjectId"
+        ]
       },
       "TeacherOptionDto": {
         "type": "object",
@@ -7313,7 +9044,12 @@
             "type": "string"
           }
         },
-        "required": ["id", "firstName", "lastName", "email"]
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "email"
+        ]
       },
       "StaffResponseDto": {
         "type": "object",
@@ -7402,7 +9138,12 @@
             "type": "number"
           }
         },
-        "required": ["items", "total", "page", "limit"]
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit"
+        ]
       },
       "CreateStaffDto": {
         "type": "object",
@@ -7471,7 +9212,12 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": ["full_time", "part_time", "contract", "visiting"]
+                "enum": [
+                  "full_time",
+                  "part_time",
+                  "contract",
+                  "visiting"
+                ]
               },
               {
                 "type": "null"
@@ -7512,7 +9258,9 @@
                       "maximum": 2100
                     }
                   },
-                  "required": ["degree"]
+                  "required": [
+                    "degree"
+                  ]
                 }
               },
               {
@@ -7540,7 +9288,11 @@
             "x-nestjs_zod-uses-3-point-1-syntax": true
           }
         },
-        "required": ["firstName", "lastName", "designation"]
+        "required": [
+          "firstName",
+          "lastName",
+          "designation"
+        ]
       },
       "UpdateStaffDto": {
         "type": "object",
@@ -7609,7 +9361,12 @@
             "anyOf": [
               {
                 "type": "string",
-                "enum": ["full_time", "part_time", "contract", "visiting"]
+                "enum": [
+                  "full_time",
+                  "part_time",
+                  "contract",
+                  "visiting"
+                ]
               },
               {
                 "type": "null"
@@ -7650,7 +9407,9 @@
                       "maximum": 2100
                     }
                   },
-                  "required": ["degree"]
+                  "required": [
+                    "degree"
+                  ]
                 }
               },
               {
@@ -7686,7 +9445,9 @@
             "type": "boolean"
           }
         },
-        "required": ["deleted"]
+        "required": [
+          "deleted"
+        ]
       },
       "EnrollmentResponseDto": {
         "type": "object",
@@ -7719,7 +9480,14 @@
           },
           "status": {
             "type": "string",
-            "enum": ["active", "promoted", "transferred", "graduated", "withdrawn", "reassigned"]
+            "enum": [
+              "active",
+              "promoted",
+              "transferred",
+              "graduated",
+              "withdrawn",
+              "reassigned"
+            ]
           },
           "enrolledAt": {
             "type": "string"
@@ -7766,15 +9534,30 @@
           },
           "gender": {
             "type": "string",
-            "enum": ["male", "female", "other"]
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ]
           },
           "status": {
             "type": "string",
-            "enum": ["applied", "active", "transferred", "graduated", "withdrawn"]
+            "enum": [
+              "applied",
+              "active",
+              "transferred",
+              "graduated",
+              "withdrawn"
+            ]
           },
           "photoStatus": {
             "type": "string",
-            "enum": ["none", "pending", "ready", "failed"]
+            "enum": [
+              "none",
+              "pending",
+              "ready",
+              "failed"
+            ]
           },
           "currentEnrollment": {
             "nullable": true,
@@ -7824,7 +9607,12 @@
             "type": "number"
           }
         },
-        "required": ["items", "total", "page", "limit"]
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit"
+        ]
       },
       "StudentGuardianLinkResponseDto": {
         "type": "object",
@@ -7897,15 +9685,30 @@
           },
           "gender": {
             "type": "string",
-            "enum": ["male", "female", "other"]
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ]
           },
           "status": {
             "type": "string",
-            "enum": ["applied", "active", "transferred", "graduated", "withdrawn"]
+            "enum": [
+              "applied",
+              "active",
+              "transferred",
+              "graduated",
+              "withdrawn"
+            ]
           },
           "photoStatus": {
             "type": "string",
-            "enum": ["none", "pending", "ready", "failed"]
+            "enum": [
+              "none",
+              "pending",
+              "ready",
+              "failed"
+            ]
           },
           "currentEnrollment": {
             "nullable": true,
@@ -7985,12 +9788,19 @@
           },
           "gender": {
             "type": "string",
-            "enum": ["male", "female", "other"],
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "status": {
             "type": "string",
-            "enum": ["applied", "active"],
+            "enum": [
+              "applied",
+              "active"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "academicYearId": {
@@ -8070,7 +9880,12 @@
                 "type": "boolean"
               }
             },
-            "required": ["firstName", "lastName", "phone", "relationship"],
+            "required": [
+              "firstName",
+              "lastName",
+              "phone",
+              "relationship"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true,
             "x-nestjs_zod-self-required": true
           }
@@ -8120,7 +9935,11 @@
           },
           "gender": {
             "type": "string",
-            "enum": ["male", "female", "other"],
+            "enum": [
+              "male",
+              "female",
+              "other"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           }
         }
@@ -8130,10 +9949,18 @@
         "properties": {
           "status": {
             "type": "string",
-            "enum": ["applied", "active", "transferred", "graduated", "withdrawn"]
+            "enum": [
+              "applied",
+              "active",
+              "transferred",
+              "graduated",
+              "withdrawn"
+            ]
           }
         },
-        "required": ["status"]
+        "required": [
+          "status"
+        ]
       },
       "CreateEnrollmentDto": {
         "type": "object",
@@ -8165,7 +9992,10 @@
             "x-nestjs_zod-empty-type": true
           }
         },
-        "required": ["academicYearId", "sectionId"]
+        "required": [
+          "academicYearId",
+          "sectionId"
+        ]
       },
       "TransferSectionDto": {
         "type": "object",
@@ -8197,7 +10027,10 @@
             "x-nestjs_zod-empty-type": true
           }
         },
-        "required": ["academicYearId", "toSectionId"]
+        "required": [
+          "academicYearId",
+          "toSectionId"
+        ]
       },
       "GuardianResponseDto": {
         "type": "object",
@@ -8236,7 +10069,13 @@
             "type": "string"
           }
         },
-        "required": ["id", "firstName", "lastName", "createdAt", "updatedAt"]
+        "required": [
+          "id",
+          "firstName",
+          "lastName",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "GuardianListResponseDto": {
         "type": "object",
@@ -8257,7 +10096,12 @@
             "type": "number"
           }
         },
-        "required": ["items", "total", "page", "limit"]
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit"
+        ]
       },
       "CreateGuardianDto": {
         "type": "object",
@@ -8323,7 +10167,11 @@
             "x-nestjs_zod-empty-type": true
           }
         },
-        "required": ["firstName", "lastName", "phone"]
+        "required": [
+          "firstName",
+          "lastName",
+          "phone"
+        ]
       },
       "UpdateGuardianDto": {
         "type": "object",
@@ -8410,7 +10258,10 @@
             "type": "boolean"
           }
         },
-        "required": ["guardianId", "relationship"]
+        "required": [
+          "guardianId",
+          "relationship"
+        ]
       },
       "SubmitParentConnectionRequestDto": {
         "type": "object",
@@ -8429,7 +10280,11 @@
             "maxLength": 60
           }
         },
-        "required": ["admissionNumber", "dateOfBirth", "relationship"]
+        "required": [
+          "admissionNumber",
+          "dateOfBirth",
+          "relationship"
+        ]
       },
       "ParentConnectionSubmitResponseDto": {
         "type": "object",
@@ -8438,7 +10293,9 @@
             "type": "string"
           }
         },
-        "required": ["message"]
+        "required": [
+          "message"
+        ]
       },
       "ParentConnectionRequestItemDto": {
         "type": "object",
@@ -8467,7 +10324,11 @@
           },
           "status": {
             "type": "string",
-            "enum": ["pending", "approved", "rejected"]
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ]
           },
           "createdAt": {
             "type": "string"
@@ -8488,20 +10349,31 @@
         "properties": {
           "decision": {
             "type": "string",
-            "enum": ["approve", "reject"]
+            "enum": [
+              "approve",
+              "reject"
+            ]
           }
         },
-        "required": ["decision"]
+        "required": [
+          "decision"
+        ]
       },
       "CreatePhotoUploadUrlDto": {
         "type": "object",
         "properties": {
           "contentType": {
             "type": "string",
-            "enum": ["image/jpeg", "image/png", "image/webp"]
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ]
           }
         },
-        "required": ["contentType"]
+        "required": [
+          "contentType"
+        ]
       },
       "PhotoUploadPostResponseDto": {
         "type": "object",
@@ -8526,7 +10398,13 @@
             "type": "number"
           }
         },
-        "required": ["intentId", "url", "fields", "maxSizeBytes", "expiresInSeconds"]
+        "required": [
+          "intentId",
+          "url",
+          "fields",
+          "maxSizeBytes",
+          "expiresInSeconds"
+        ]
       },
       "ConfirmPhotoUploadDto": {
         "type": "object",
@@ -8537,17 +10415,25 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
-        "required": ["intentId"]
+        "required": [
+          "intentId"
+        ]
       },
       "PhotoConfirmResponseDto": {
         "type": "object",
         "properties": {
           "photoStatus": {
             "type": "string",
-            "enum": ["pending", "ready", "failed"]
+            "enum": [
+              "pending",
+              "ready",
+              "failed"
+            ]
           }
         },
-        "required": ["photoStatus"]
+        "required": [
+          "photoStatus"
+        ]
       },
       "PhotoReadUrlResponseDto": {
         "type": "object",
@@ -8559,7 +10445,10 @@
             "type": "number"
           }
         },
-        "required": ["signedUrl", "expiresInSeconds"]
+        "required": [
+          "signedUrl",
+          "expiresInSeconds"
+        ]
       },
       "TimetablePeriodResponseDto": {
         "type": "object",
@@ -8653,7 +10542,13 @@
             "type": "boolean"
           }
         },
-        "required": ["academicYearId", "name", "sortOrder", "startMinute", "endMinute"]
+        "required": [
+          "academicYearId",
+          "name",
+          "sortOrder",
+          "startMinute",
+          "endMinute"
+        ]
       },
       "UpdateTimetablePeriodDto": {
         "type": "object",
@@ -8695,7 +10590,10 @@
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           }
         },
-        "required": ["deleted", "id"]
+        "required": [
+          "deleted",
+          "id"
+        ]
       },
       "TimetableRoomResponseDto": {
         "type": "object",
@@ -8804,7 +10702,9 @@
             "x-nestjs_zod-uses-3-point-1-syntax": true
           }
         },
-        "required": ["name"]
+        "required": [
+          "name"
+        ]
       },
       "UpdateTimetableRoomDto": {
         "type": "object",
@@ -8927,7 +10827,11 @@
                 "type": "boolean"
               }
             },
-            "required": ["id", "firstName", "lastName"],
+            "required": [
+              "id",
+              "firstName",
+              "lastName"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true,
             "x-nestjs_zod-self-required": true
           },
@@ -9196,7 +11100,13 @@
           },
           "status": {
             "type": "string",
-            "enum": ["pending", "approved", "rejected", "cancelled", "revoked"],
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "cancelled",
+              "revoked"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "reviewedByUserId": {
@@ -9277,7 +11187,11 @@
             "maxLength": 500
           }
         },
-        "required": ["startDate", "endDate", "reason"]
+        "required": [
+          "startDate",
+          "endDate",
+          "reason"
+        ]
       },
       "ReviewLeaveRequestDto": {
         "type": "object",
@@ -9386,7 +11300,10 @@
           },
           "status": {
             "type": "string",
-            "enum": ["assigned", "cancelled"],
+            "enum": [
+              "assigned",
+              "cancelled"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "notes": {
@@ -9473,7 +11390,11 @@
             "x-nestjs_zod-empty-type": true
           }
         },
-        "required": ["slotId", "substituteDate", "substituteStaffId"]
+        "required": [
+          "slotId",
+          "substituteDate",
+          "substituteStaffId"
+        ]
       },
       "AttendanceSettingsResponseDto": {
         "type": "object",
@@ -9485,20 +11406,31 @@
           },
           "attendanceMode": {
             "type": "string",
-            "enum": ["daily", "period"]
+            "enum": [
+              "daily",
+              "period"
+            ]
           }
         },
-        "required": ["schoolId", "attendanceMode"]
+        "required": [
+          "schoolId",
+          "attendanceMode"
+        ]
       },
       "UpdateAttendanceSettingsDto": {
         "type": "object",
         "properties": {
           "attendanceMode": {
             "type": "string",
-            "enum": ["daily", "period"]
+            "enum": [
+              "daily",
+              "period"
+            ]
           }
         },
-        "required": ["attendanceMode"]
+        "required": [
+          "attendanceMode"
+        ]
       },
       "BulkMarkAttendanceDto": {
         "type": "object",
@@ -9567,7 +11499,12 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": ["present", "absent", "late", "leave"]
+                  "enum": [
+                    "present",
+                    "absent",
+                    "late",
+                    "leave"
+                  ]
                 },
                 "expectedVersion": {
                   "anyOf": [
@@ -9593,12 +11530,22 @@
                   ]
                 }
               },
-              "required": ["studentId", "status", "expectedVersion"]
+              "required": [
+                "studentId",
+                "status",
+                "expectedVersion"
+              ]
             },
             "x-nestjs_zod-uses-3-point-1-syntax": true
           }
         },
-        "required": ["clientRequestId", "academicYearId", "sectionId", "attendanceDate", "entries"]
+        "required": [
+          "clientRequestId",
+          "academicYearId",
+          "sectionId",
+          "attendanceDate",
+          "entries"
+        ]
       },
       "BulkMarkAttendanceResponseDto": {
         "type": "object",
@@ -9672,11 +11619,19 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": ["present", "absent", "late", "leave"]
+                  "enum": [
+                    "present",
+                    "absent",
+                    "late",
+                    "leave"
+                  ]
                 },
                 "source": {
                   "type": "string",
-                  "enum": ["manual", "device"]
+                  "enum": [
+                    "manual",
+                    "device"
+                  ]
                 },
                 "markedByUserId": {
                   "anyOf": [
@@ -9691,10 +11646,16 @@
                   ]
                 },
                 "overrideReason": {
-                  "type": ["string", "null"]
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "remarks": {
-                  "type": ["string", "null"]
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "version": {
                   "type": "integer",
@@ -9731,7 +11692,12 @@
             "x-nestjs_zod-uses-3-point-1-syntax": true
           }
         },
-        "required": ["deduplicated", "markedCount", "absentOutboxCount", "records"]
+        "required": [
+          "deduplicated",
+          "markedCount",
+          "absentOutboxCount",
+          "records"
+        ]
       },
       "AttendanceRecordResponseDto": {
         "type": "object",
@@ -9794,12 +11760,20 @@
           },
           "status": {
             "type": "string",
-            "enum": ["present", "absent", "late", "leave"],
+            "enum": [
+              "present",
+              "absent",
+              "late",
+              "leave"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "source": {
             "type": "string",
-            "enum": ["manual", "device"],
+            "enum": [
+              "manual",
+              "device"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "markedByUserId": {
@@ -9955,7 +11929,10 @@
           },
           "attendanceMode": {
             "type": "string",
-            "enum": ["daily", "period"],
+            "enum": [
+              "daily",
+              "period"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "entries": {
@@ -9968,11 +11945,19 @@
                 },
                 "status": {
                   "type": "string",
-                  "enum": ["present", "absent", "late", "leave"]
+                  "enum": [
+                    "present",
+                    "absent",
+                    "late",
+                    "leave"
+                  ]
                 },
                 "source": {
                   "type": "string",
-                  "enum": ["manual", "device"]
+                  "enum": [
+                    "manual",
+                    "device"
+                  ]
                 },
                 "periodId": {
                   "anyOf": [
@@ -9987,7 +11972,12 @@
                   ]
                 }
               },
-              "required": ["attendanceDate", "status", "source", "periodId"]
+              "required": [
+                "attendanceDate",
+                "status",
+                "source",
+                "periodId"
+              ]
             },
             "x-nestjs_zod-uses-3-point-1-syntax": true
           }
@@ -10079,7 +12069,9 @@
             "x-nestjs_zod-empty-type": true
           }
         },
-        "required": ["name"]
+        "required": [
+          "name"
+        ]
       },
       "CreateAttendanceDeviceResponseDto": {
         "type": "object",
@@ -10101,7 +12093,10 @@
                 "type": "string"
               },
               "location": {
-                "type": ["string", "null"]
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "hasSecondaryKey": {
                 "type": "boolean"
@@ -10110,7 +12105,10 @@
                 "type": "boolean"
               },
               "lastSeenAt": {
-                "type": ["string", "null"]
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "createdAt": {
                 "type": "string"
@@ -10136,7 +12134,10 @@
             "type": "string"
           }
         },
-        "required": ["device", "primarySecret"]
+        "required": [
+          "device",
+          "primarySecret"
+        ]
       },
       "SetStudentDeviceCardDto": {
         "type": "object",
@@ -10156,7 +12157,9 @@
             "x-nestjs_zod-empty-type": true
           }
         },
-        "required": ["deviceCardId"]
+        "required": [
+          "deviceCardId"
+        ]
       },
       "StudentDeviceCardResponseDto": {
         "type": "object",
@@ -10174,7 +12177,10 @@
             }
           }
         },
-        "required": ["studentId", "deviceCardId"]
+        "required": [
+          "studentId",
+          "deviceCardId"
+        ]
       },
       "DevicePunchDto": {
         "type": "object",
@@ -10204,7 +12210,11 @@
             "x-nestjs_zod-uses-3-point-1-syntax": true
           }
         },
-        "required": ["idempotencyKey", "deviceUserId", "punchedAt"]
+        "required": [
+          "idempotencyKey",
+          "deviceUserId",
+          "punchedAt"
+        ]
       },
       "DevicePunchResponseDto": {
         "type": "object",
@@ -10281,16 +12291,577 @@
           "status"
         ]
       },
+      "CreateGradingSchemeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "templateSource": {
+            "default": "custom",
+            "type": "string",
+            "enum": [
+              "cbse_style",
+              "icse_style",
+              "custom"
+            ],
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "passPercentage": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "bands": {
+            "minItems": 1,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20
+                },
+                "minPercentage": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "gradePoint": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "remark": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "label",
+                "minPercentage",
+                "gradePoint"
+              ]
+            },
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          }
+        },
+        "required": [
+          "name",
+          "passPercentage",
+          "bands"
+        ]
+      },
+      "UpdateGradingSchemeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "passPercentage": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "bands": {
+            "minItems": 1,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20
+                },
+                "minPercentage": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "gradePoint": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "remark": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "label",
+                "minPercentage",
+                "gradePoint"
+              ]
+            },
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          }
+        }
+      },
+      "CreateExamDto": {
+        "type": "object",
+        "properties": {
+          "academicYearId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "termId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "gradingSchemeId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "examType": {
+            "type": "string",
+            "enum": [
+              "unit_test",
+              "mid_term",
+              "final"
+            ],
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "weightage": {
+            "default": 100,
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          }
+        },
+        "required": [
+          "academicYearId",
+          "termId",
+          "gradingSchemeId",
+          "name",
+          "examType"
+        ]
+      },
+      "UpsertExamSubjectDto": {
+        "type": "object",
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "examDate": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "startMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "endMinute": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "maxMarks": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 10000,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "passMarks": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-nestjs_zod-uses-3-point-1-syntax": true,
+            "x-nestjs_zod-empty-type": true
+          }
+        },
+        "required": [
+          "sectionId",
+          "subjectId",
+          "examDate",
+          "startMinute",
+          "endMinute",
+          "maxMarks"
+        ]
+      },
+      "ExcludeExamSubjectDto": {
+        "type": "object",
+        "properties": {
+          "sectionId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "sectionId",
+          "subjectId",
+          "reason"
+        ]
+      },
+      "SaveSubjectMarksDto": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "studentId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "present",
+                    "absent",
+                    "exempt"
+                  ]
+                },
+                "marksObtained": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 10000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "expectedVersion": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "studentId",
+                "status",
+                "expectedVersion"
+              ]
+            },
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          }
+        },
+        "required": [
+          "entries"
+        ]
+      },
+      "LockSubjectMarksDto": {
+        "type": "object",
+        "properties": {
+          "studentIds": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        }
+      },
+      "UnlockSubjectMarksDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          },
+          "studentIds": {
+            "minItems": 1,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CreateModerationDto": {
+        "type": "object",
+        "properties": {
+          "examMarkId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "proposedStatus": {
+            "type": "string",
+            "enum": [
+              "present",
+              "absent",
+              "exempt"
+            ],
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "proposedMarks": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-nestjs_zod-uses-3-point-1-syntax": true,
+            "x-nestjs_zod-empty-type": true
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          }
+        },
+        "required": [
+          "examMarkId",
+          "proposedStatus",
+          "reason"
+        ]
+      },
+      "ReviewModerationDto": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "rejected"
+            ]
+          },
+          "reviewNote": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "decision"
+        ]
+      },
+      "RaiseDisputeDto": {
+        "type": "object",
+        "properties": {
+          "examMarkId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "examMarkId",
+          "reason"
+        ]
+      },
+      "ResolveDisputeDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "propose_moderation",
+              "reject"
+            ],
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "resolutionNote": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "proposedStatus": {
+            "type": "string",
+            "enum": [
+              "present",
+              "absent",
+              "exempt"
+            ],
+            "x-nestjs_zod-uses-3-point-1-syntax": true
+          },
+          "proposedMarks": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-nestjs_zod-uses-3-point-1-syntax": true,
+            "x-nestjs_zod-empty-type": true
+          }
+        },
+        "required": [
+          "action",
+          "resolutionNote"
+        ]
+      },
+      "UnpublishClassDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "SetTermGradingSchemeDto": {
+        "type": "object",
+        "properties": {
+          "gradingSchemeId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "gradingSchemeId"
+        ]
+      },
+      "CreateLogoUploadIntentDto": {
+        "type": "object",
+        "properties": {
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/png",
+              "image/jpeg"
+            ]
+          }
+        },
+        "required": [
+          "contentType"
+        ]
+      },
+      "ConfirmLogoUploadDto": {
+        "type": "object",
+        "properties": {
+          "objectKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "objectKey"
+        ]
+      },
       "CreateImportUploadUrlDto": {
         "type": "object",
         "properties": {
           "entityType": {
             "type": "string",
-            "enum": ["students", "staff", "subjects"]
+            "enum": [
+              "students",
+              "staff",
+              "subjects"
+            ]
           },
           "format": {
             "type": "string",
-            "enum": ["csv", "xlsx"]
+            "enum": [
+              "csv",
+              "xlsx"
+            ]
           },
           "fileName": {
             "type": "string",
@@ -10308,7 +12879,13 @@
             "maximum": 10485760
           }
         },
-        "required": ["entityType", "format", "fileName", "contentType", "fileSizeBytes"]
+        "required": [
+          "entityType",
+          "format",
+          "fileName",
+          "contentType",
+          "fileSizeBytes"
+        ]
       },
       "ImportUploadPostResponseDto": {
         "type": "object",
@@ -10335,25 +12912,43 @@
             "type": "number"
           }
         },
-        "required": ["jobId", "objectKey", "url", "fields", "maxSizeBytes", "expiresInSeconds"]
+        "required": [
+          "jobId",
+          "objectKey",
+          "url",
+          "fields",
+          "maxSizeBytes",
+          "expiresInSeconds"
+        ]
       },
       "CreateImportJobDto": {
         "type": "object",
         "properties": {
           "entityType": {
             "type": "string",
-            "enum": ["students", "staff", "subjects"],
+            "enum": [
+              "students",
+              "staff",
+              "subjects"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "format": {
             "type": "string",
-            "enum": ["csv", "xlsx"],
+            "enum": [
+              "csv",
+              "xlsx"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "dateFormat": {
             "default": "DD/MM/YYYY",
             "type": "string",
-            "enum": ["DD/MM/YYYY", "YYYY-MM-DD", "AUTO"],
+            "enum": [
+              "DD/MM/YYYY",
+              "YYYY-MM-DD",
+              "AUTO"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },
           "academicYearId": {
@@ -10393,7 +12988,13 @@
             "x-nestjs_zod-self-required": false
           }
         },
-        "required": ["entityType", "format", "objectKey", "fileHash", "fileSizeBytes"]
+        "required": [
+          "entityType",
+          "format",
+          "objectKey",
+          "fileHash",
+          "fileSizeBytes"
+        ]
       },
       "MatchedGuardianPreviewDto": {
         "type": "object",
@@ -10411,7 +13012,11 @@
             }
           }
         },
-        "required": ["maskedName", "phoneLast4", "rowNumbers"]
+        "required": [
+          "maskedName",
+          "phoneLast4",
+          "rowNumbers"
+        ]
       },
       "ImportRowErrorDto": {
         "type": "object",
@@ -10429,7 +13034,12 @@
             "type": "string"
           }
         },
-        "required": ["rowNumber", "field", "code", "message"]
+        "required": [
+          "rowNumber",
+          "field",
+          "code",
+          "message"
+        ]
       },
       "ImportJobResponseDto": {
         "type": "object",
@@ -10439,7 +13049,11 @@
           },
           "entityType": {
             "type": "string",
-            "enum": ["students", "staff", "subjects"]
+            "enum": [
+              "students",
+              "staff",
+              "subjects"
+            ]
           },
           "academicYearId": {
             "type": "string",
@@ -10447,11 +13061,18 @@
           },
           "format": {
             "type": "string",
-            "enum": ["csv", "xlsx"]
+            "enum": [
+              "csv",
+              "xlsx"
+            ]
           },
           "dateFormat": {
             "type": "string",
-            "enum": ["DD/MM/YYYY", "YYYY-MM-DD", "AUTO"]
+            "enum": [
+              "DD/MM/YYYY",
+              "YYYY-MM-DD",
+              "AUTO"
+            ]
           },
           "status": {
             "type": "string"
@@ -10540,7 +13161,10 @@
             "type": "number"
           }
         },
-        "required": ["items", "total"]
+        "required": [
+          "items",
+          "total"
+        ]
       },
       "CommitImportJobDto": {
         "type": "object",
@@ -10561,7 +13185,10 @@
             "type": "number"
           }
         },
-        "required": ["signedUrl", "expiresInSeconds"]
+        "required": [
+          "signedUrl",
+          "expiresInSeconds"
+        ]
       },
       "PlatformLoginDto": {
         "type": "object",
@@ -10576,7 +13203,10 @@
             "minLength": 1
           }
         },
-        "required": ["email", "password"]
+        "required": [
+          "email",
+          "password"
+        ]
       },
       "PlatformLoginResponseDto": {
         "type": "object",
@@ -10604,7 +13234,12 @@
             "maximum": 9007199254740991
           }
         },
-        "required": ["requires2Fa", "scope", "temporaryToken", "expiresIn"]
+        "required": [
+          "requires2Fa",
+          "scope",
+          "temporaryToken",
+          "expiresIn"
+        ]
       },
       "PlatformFirstLoginPasswordDto": {
         "type": "object",
@@ -10615,7 +13250,9 @@
             "maxLength": 128
           }
         },
-        "required": ["newPassword"]
+        "required": [
+          "newPassword"
+        ]
       },
       "PlatformFirstLoginPasswordResponseDto": {
         "type": "object",
@@ -10628,7 +13265,10 @@
           },
           "scope": {
             "type": "string",
-            "enum": ["platform_2fa_pending", "platform_2fa_setup_pending"]
+            "enum": [
+              "platform_2fa_pending",
+              "platform_2fa_setup_pending"
+            ]
           },
           "temporaryToken": {
             "type": "string"
@@ -10639,7 +13279,13 @@
             "maximum": 9007199254740991
           }
         },
-        "required": ["mustChangePassword", "requires2Fa", "scope", "temporaryToken", "expiresIn"]
+        "required": [
+          "mustChangePassword",
+          "requires2Fa",
+          "scope",
+          "temporaryToken",
+          "expiresIn"
+        ]
       },
       "Platform2FaSetupResponseDto": {
         "type": "object",
@@ -10651,7 +13297,10 @@
             "type": "string"
           }
         },
-        "required": ["secret", "uri"]
+        "required": [
+          "secret",
+          "uri"
+        ]
       },
       "Platform2FaEnableDto": {
         "type": "object",
@@ -10663,7 +13312,9 @@
             "pattern": "^\\d{6}$"
           }
         },
-        "required": ["code"]
+        "required": [
+          "code"
+        ]
       },
       "Platform2FaEnableResponseDto": {
         "type": "object",
@@ -10704,18 +13355,35 @@
                 "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
               },
               "firstName": {
-                "type": ["string", "null"]
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "lastName": {
-                "type": ["string", "null"]
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
-            "required": ["id", "email", "firstName", "lastName"],
+            "required": [
+              "id",
+              "email",
+              "firstName",
+              "lastName"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true,
             "x-nestjs_zod-self-required": true
           }
         },
-        "required": ["accessToken", "expiresIn", "tokenType", "recoveryCodes", "user"]
+        "required": [
+          "accessToken",
+          "expiresIn",
+          "tokenType",
+          "recoveryCodes",
+          "user"
+        ]
       },
       "Platform2FaVerifyDto": {
         "type": "object",
@@ -10726,7 +13394,9 @@
             "maxLength": 16
           }
         },
-        "required": ["code"]
+        "required": [
+          "code"
+        ]
       },
       "Platform2FaVerifyResponseDto": {
         "type": "object",
@@ -10760,18 +13430,34 @@
                 "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
               },
               "firstName": {
-                "type": ["string", "null"]
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "lastName": {
-                "type": ["string", "null"]
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
-            "required": ["id", "email", "firstName", "lastName"],
+            "required": [
+              "id",
+              "email",
+              "firstName",
+              "lastName"
+            ],
             "x-nestjs_zod-uses-3-point-1-syntax": true,
             "x-nestjs_zod-self-required": true
           }
         },
-        "required": ["accessToken", "expiresIn", "tokenType", "user"]
+        "required": [
+          "accessToken",
+          "expiresIn",
+          "tokenType",
+          "user"
+        ]
       },
       "PlatformSchoolListResponseDto": {
         "type": "object",
@@ -10804,7 +13490,10 @@
                           "type": "string"
                         }
                       },
-                      "required": ["slug", "name"]
+                      "required": [
+                        "slug",
+                        "name"
+                      ]
                     },
                     {
                       "type": "null"
@@ -10836,11 +13525,22 @@
                         "type": "boolean"
                       }
                     },
-                    "required": ["featureKey", "isEnabled"]
+                    "required": [
+                      "featureKey",
+                      "isEnabled"
+                    ]
                   }
                 }
               },
-              "required": ["id", "name", "slug", "plan", "isActive", "createdAt", "features"]
+              "required": [
+                "id",
+                "name",
+                "slug",
+                "plan",
+                "isActive",
+                "createdAt",
+                "features"
+              ]
             },
             "x-nestjs_zod-uses-3-point-1-syntax": true
           },
@@ -10863,7 +13563,12 @@
             "x-nestjs_zod-uses-3-point-1-syntax": true
           }
         },
-        "required": ["items", "total", "page", "limit"]
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit"
+        ]
       },
       "CreateSchoolDto": {
         "type": "object",
@@ -10890,7 +13595,10 @@
             "maxLength": 64
           }
         },
-        "required": ["name", "slug"]
+        "required": [
+          "name",
+          "slug"
+        ]
       },
       "PlatformSchoolProvisionResponseDto": {
         "type": "object",
@@ -10924,7 +13632,12 @@
             "x-nestjs_zod-empty-type": true
           }
         },
-        "required": ["id", "name", "slug", "organizationId"]
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "organizationId"
+        ]
       },
       "PlatformReseedRolesResponseDto": {
         "type": "object",
@@ -10943,7 +13656,11 @@
             "maximum": 9007199254740991
           }
         },
-        "required": ["success", "schoolId", "reseededRoles"]
+        "required": [
+          "success",
+          "schoolId",
+          "reseededRoles"
+        ]
       },
       "CreatePrincipalInviteDto": {
         "type": "object",
@@ -10964,7 +13681,9 @@
             "maxLength": 100
           }
         },
-        "required": ["email"]
+        "required": [
+          "email"
+        ]
       },
       "PlatformPrincipalInviteResponseDto": {
         "type": "object",
@@ -10981,7 +13700,11 @@
             "type": "string"
           }
         },
-        "required": ["email", "expiresAt", "message"]
+        "required": [
+          "email",
+          "expiresAt",
+          "message"
+        ]
       },
       "ToggleFeatureDto": {
         "type": "object",
@@ -11012,7 +13735,9 @@
             "x-nestjs_zod-self-required": false
           }
         },
-        "required": ["isEnabled"]
+        "required": [
+          "isEnabled"
+        ]
       },
       "PlatformToggleFeatureResponseDto": {
         "type": "object",
@@ -11072,7 +13797,14 @@
             "x-nestjs_zod-uses-3-point-1-syntax": true
           }
         },
-        "required": ["id", "schoolId", "featureKey", "isEnabled", "config", "updatedAt"]
+        "required": [
+          "id",
+          "schoolId",
+          "featureKey",
+          "isEnabled",
+          "config",
+          "updatedAt"
+        ]
       },
       "ErrorCode": {
         "type": "string",
@@ -11095,6 +13827,8 @@
           "NOT_FOUND",
           "CONFLICT",
           "STRUCTURE_IN_USE",
+          "MARKS_LOCKED",
+          "RESULTS_NOT_PUBLISHED",
           "UNPROCESSABLE_ENTITY",
           "PAYLOAD_TOO_LARGE",
           "RATE_LIMIT_EXCEEDED",
@@ -11114,7 +13848,10 @@
             "example": "Invalid email address"
           }
         },
-        "required": ["name", "reason"]
+        "required": [
+          "name",
+          "reason"
+        ]
       },
       "ProblemDetailsDto": {
         "type": "object",
@@ -11161,7 +13898,9 @@
             }
           },
           "blockedPermissions": {
-            "example": ["identity.role.delete"],
+            "example": [
+              "identity.role.delete"
+            ],
             "description": "Permission codes from the actor's own submission that the actor does not hold (on PRIVILEGE_ESCALATION_PREVENTED).",
             "type": "array",
             "items": {
@@ -11169,7 +13908,14 @@
             }
           }
         },
-        "required": ["type", "title", "status", "detail", "code", "timestamp"]
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code",
+          "timestamp"
+        ]
       }
     }
   }

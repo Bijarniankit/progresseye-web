@@ -14,6 +14,7 @@ describe("nav-registry", () => {
       "/academic/subjects",
       "/timetable",
       "/attendance",
+      "/assessment",
       "/people/staff",
       "/people/students",
       "/people/parent-requests",
