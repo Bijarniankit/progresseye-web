@@ -550,13 +550,13 @@ test.describe("Phase 17 Assessment E2E & Axe", () => {
     await page.getByLabel("Scheme name").fill("Custom 5-Point");
     await page.getByLabel("Pass percentage (%)").fill("40");
     await page.getByRole("button", { name: "Save Scheme" }).click();
-    await expect(page.getByText("Custom 5-Point")).toBeVisible();
+    await expect(page.getByText("Custom 5-Point").first()).toBeVisible();
 
     // 2. Edit grading scheme
     await page.getByRole("button", { name: /Edit Scheme: CBSE-Style 9-Point/i }).click();
     await page.getByLabel("Scheme name").fill("CBSE Edited");
     await page.getByRole("button", { name: "Save Scheme" }).click();
-    await expect(page.getByText("CBSE Edited")).toBeVisible();
+    await expect(page.getByText("CBSE Edited").first()).toBeVisible();
 
     // 3. Unlock controls hidden when marks are NOT locked
     await page.getByRole("tab", { name: "Marks Entry" }).click();
