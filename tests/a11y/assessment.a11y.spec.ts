@@ -278,22 +278,26 @@ test.describe("Phase 17 Assessment Accessibility (axe)", () => {
       await expect(page.getByRole("dialog")).toBeVisible();
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
       await page.getByRole("button", { name: "Cancel" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
 
       // 3. Delete Exam Subject confirm dialog
       await page.getByRole("button", { name: /Remove Mathematics/i }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
       await page.getByRole("button", { name: "Cancel" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
 
       // 4. Marks Entry tab + Request Moderation dialog
       await page.getByRole("tab", { name: "Marks Entry" }).click();
       await expect(page.getByLabel("Marks for Aarav Sharma")).toBeVisible();
+      await page.waitForTimeout(250);
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
       await page.getByRole("button", { name: "Request Moderation" }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
       await page.getByRole("button", { name: "Cancel" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
 
       // 5. Publish & PDFs tab
       await page.getByRole("tab", { name: "Publish & PDFs" }).click();

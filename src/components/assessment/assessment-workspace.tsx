@@ -1347,7 +1347,7 @@ export function AssessmentWorkspace() {
           Array.isArray(moderationsQuery.data) &&
           moderationsQuery.data.length > 0 ? (
             <section className="space-y-2 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4">
-              <h3 className="text-sm font-semibold">{t("moderationsTitle")}</h3>
+              <h2 className="text-sm font-semibold">{t("moderationsTitle")}</h2>
               {(
                 moderationsQuery.data as unknown as Array<{
                   id: string;
@@ -1711,7 +1711,7 @@ export function AssessmentWorkspace() {
           {/* Term Weighted Results */}
           {termResultsData ? (
             <section className="space-y-2 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 text-sm">
-              <h3 className="font-semibold">Term Results</h3>
+              <h2 className="font-semibold">Term Results</h2>
               {termResultsData.termStatus === "incomplete" ? (
                 <div className="text-[var(--color-text-muted)]">
                   <div className="font-medium text-foreground">{t("termIncompleteTitle")}</div>
@@ -1751,7 +1751,7 @@ export function AssessmentWorkspace() {
           {/* Family dispute submission */}
           {isFamilyOnly && examResultsData?.releaseStatus === "published" ? (
             <section className="space-y-2 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4">
-              <h3 className="text-sm font-semibold">{t("raiseDispute")}</h3>
+              <h2 className="text-sm font-semibold">{t("raiseDispute")}</h2>
               <div className="flex flex-wrap gap-2">
                 <Input
                   className="min-h-11 max-w-xs"
@@ -1793,7 +1793,7 @@ export function AssessmentWorkspace() {
 
           {Array.isArray(disputesQuery.data) && disputesQuery.data.length > 0 ? (
             <section className="space-y-2 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 text-sm">
-              <h3 className="font-semibold">Disputes ({disputesQuery.data.length})</h3>
+              <h2 className="font-semibold">Disputes ({disputesQuery.data.length})</h2>
               {(
                 disputesQuery.data as unknown as Array<{
                   id: string;
