@@ -651,7 +651,7 @@ export function AssessmentWorkspace() {
               aria-selected={isActive}
               onClick={() => requestLeave(() => setActiveTab(tab))}
               className={cn(
-                "min-h-11 shrink-0 rounded-md px-2.5 py-2 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm",
+                "min-h-11 shrink-0 rounded-md px-2.5 py-2 text-xs font-medium sm:px-3.5 sm:text-sm",
                 isActive
                   ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)] shadow-[var(--shadow-e1)]"
                   : "border border-[var(--color-border)] bg-[var(--color-surface-card)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)]",
