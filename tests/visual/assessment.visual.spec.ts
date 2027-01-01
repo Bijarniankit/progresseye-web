@@ -409,6 +409,7 @@ test.describe("Phase 17 Assessment Visual Regression", () => {
 
       await page.getByRole("button", { name: "Generate Report Cards" }).click();
       await expect(page.getByText("Gotenberg timeout")).toBeVisible();
+      await page.getByText("Gotenberg timeout").scrollIntoViewIfNeeded();
       await expect(page).toHaveScreenshot(`assessment-job-failure-${vp.name}.png`, {
         fullPage: false,
       });
@@ -424,7 +425,9 @@ test.describe("Phase 17 Assessment Visual Regression", () => {
       const input = page.getByLabel("Marks for Aarav Sharma");
       await input.fill("88");
       await page.getByRole("button", { name: "Save Marks" }).click();
-      await expect(page.getByText("Marks changed on the server")).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Marks changed on the server" }),
+      ).toBeVisible();
       await expect(page).toHaveScreenshot(`assessment-marks-conflict-${vp.name}.png`, {
         fullPage: false,
       });
@@ -438,6 +441,7 @@ test.describe("Phase 17 Assessment Visual Regression", () => {
       await page.goto("/assessment");
       await page.getByRole("tab", { name: "Marks Entry" }).click();
       await expect(page.getByText("Moderation Requests")).toBeVisible();
+      await page.getByText("Moderation Requests").scrollIntoViewIfNeeded();
       await expect(page).toHaveScreenshot(`assessment-moderation-${vp.name}.png`, {
         fullPage: false,
       });
