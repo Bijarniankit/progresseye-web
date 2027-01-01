@@ -9,6 +9,8 @@ const SCHEME_ID = "66666666-6666-4666-8666-666666666666";
 const EXAM_ID = "77777777-7777-4777-8777-777777777777";
 const EXAM_SUB_ID = "88888888-8888-4888-8888-888888888888";
 const STU_1_ID = "99999999-9999-4999-8999-999999999901";
+const STU_2_ID = "99999999-9999-4999-8999-999999999902";
+const JOB_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
 async function setTheme(page: Page, theme: "light" | "dark") {
   await page.addInitScript((value) => {
@@ -18,10 +20,21 @@ async function setTheme(page: Page, theme: "light" | "dark") {
   await page.emulateMedia({ colorScheme: theme });
 }
 
-async function mockAssessmentVisual(page: Page) {
+interface VisualMockOptions {
+  roles?: string[];
+  permissions?: string[];
+  marksLocked?: boolean;
+  marksConflict?: boolean;
+  publishBlocked?: boolean;
+  jobFailed?: boolean;
+  revisionRequired?: boolean;
+  termIncomplete?: boolean;
+}
+
+async function mockAssessmentVisual(page: Page, options: VisualMockOptions = {}) {
   await page.clock.setFixedTime(new Date("2026-09-15T09:00:00.000Z"));
-  const roles = ["principal"];
-  const permissions = [
+  const roles = options.roles ?? ["principal"];
+  const permissions = options.permissions ?? [
     "academic.year.manage",
     "academic.class.read",
     "people.student.read",
@@ -33,6 +46,8 @@ async function mockAssessmentVisual(page: Page) {
 
   await page.route("**/api/v1/**", async (route) => {
     const url = route.request().url();
+    const method = route.request().method();
+
     if (url.includes("/auth/refresh")) {
       return route.fulfill({
         status: 200,
@@ -65,6 +80,13 @@ async function mockAssessmentVisual(page: Page) {
         body: JSON.stringify({ enabledFeatures: [] }),
       });
     }
+    if (url.includes(`/academic/years/${YEAR_ID}/terms`)) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{ id: TERM_ID, name: "Term 1" }]),
+      });
+    }
     if (url.includes("/academic/years")) {
       return route.fulfill({
         status: 200,
@@ -78,13 +100,6 @@ async function mockAssessmentVisual(page: Page) {
             isCurrent: true,
           },
         ]),
-      });
-    }
-    if (url.includes(`/academic/years/${YEAR_ID}/terms`)) {
-      return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify([{ id: TERM_ID, name: "Term 1" }]),
       });
     }
     if (url.includes("/academic/classes")) {
@@ -122,8 +137,16 @@ async function mockAssessmentVisual(page: Page) {
               sectionId: SECTION_ID,
               classId: CLASS_ID,
             },
+            {
+              id: STU_2_ID,
+              admissionNumber: "2026/0002",
+              firstName: "Diya",
+              lastName: "Sharma",
+              sectionId: SECTION_ID,
+              classId: CLASS_ID,
+            },
           ],
-          total: 1,
+          total: 2,
           page: 1,
           limit: 100,
         }),
@@ -145,6 +168,17 @@ async function mockAssessmentVisual(page: Page) {
       });
     }
     if (url.includes(`/assessment/exams/${EXAM_ID}/subjects/${EXAM_SUB_ID}/marks`)) {
+      if (method === "PUT" && options.marksConflict) {
+        return route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            status: 409,
+            code: "CONFLICT",
+            detail: "Marks were modified by another user.",
+          }),
+        });
+      }
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -153,14 +187,58 @@ async function mockAssessmentVisual(page: Page) {
             id: "m-1",
             studentId: STU_1_ID,
             status: "present",
-            marksObtained: 92,
-            version: 1,
-            isLocked: false,
+            marksObtained: options.marksConflict ? 95 : 92,
+            version: options.marksConflict ? 2 : 1,
+            isLocked: Boolean(options.marksLocked),
           },
         ]),
       });
     }
+    if (
+      url.includes(`/assessment/exams/${EXAM_ID}/classes/${CLASS_ID}/publish`) &&
+      method === "POST"
+    ) {
+      if (options.publishBlocked) {
+        return route.fulfill({
+          status: 409,
+          contentType: "application/problem+json",
+          body: JSON.stringify({
+            status: 409,
+            code: "CONFLICT",
+            detail:
+              "Cannot publish class results: 2 missing marks, 1 unlocked marks, 0 pending moderations.",
+          }),
+        });
+      }
+    }
+    if (
+      url.includes(`/assessment/exams/${EXAM_ID}/classes/${CLASS_ID}/report-cards/generate`) &&
+      method === "POST"
+    ) {
+      return route.fulfill({
+        status: 202,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: JOB_ID,
+          status: options.jobFailed ? "failed" : "completed",
+          totalCount: 2,
+          generatedCount: options.jobFailed ? 1 : 2,
+          errorMessage: options.jobFailed ? "Gotenberg timeout" : null,
+        }),
+      });
+    }
     if (url.includes(`/assessment/exams/${EXAM_ID}/results`)) {
+      if (options.revisionRequired) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            releaseStatus: "revision_required",
+            message: "Results are being revised",
+            results: [],
+          }),
+        });
+      }
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -182,6 +260,19 @@ async function mockAssessmentVisual(page: Page) {
       });
     }
     if (url.includes(`/assessment/terms/${TERM_ID}/results`)) {
+      if (options.termIncomplete) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            termStatus: "incomplete",
+            message: "Term results will be available once all exams in the term are published.",
+            publishedExamCount: 1,
+            totalExamCount: 2,
+            results: [],
+          }),
+        });
+      }
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -242,6 +333,28 @@ async function mockAssessmentVisual(page: Page) {
         ]),
       });
     }
+    if (url.includes("/assessment/moderations")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "mod-1",
+            status: "pending",
+            proposedStatus: "present",
+            proposedMarks: 95,
+            reason: "Recount verified on answer sheet",
+          },
+          {
+            id: "mod-2",
+            status: "approved",
+            proposedStatus: "present",
+            proposedMarks: 88,
+            reason: "Grace mark approved",
+          },
+        ]),
+      });
+    }
     return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
   });
 }
@@ -251,7 +364,7 @@ test.describe("Phase 17 Assessment Visual Regression", () => {
     { name: "360-dark", width: 360, height: 800, theme: "dark" as const },
     { name: "1280-light", width: 1280, height: 800, theme: "light" as const },
   ]) {
-    test(`/assessment renders cleanly without overflow (${vp.name})`, async ({ page }) => {
+    test(`/assessment main tabs render cleanly (${vp.name})`, async ({ page }) => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await setTheme(page, vp.theme);
       await mockAssessmentVisual(page);
@@ -275,8 +388,76 @@ test.describe("Phase 17 Assessment Visual Regression", () => {
       });
 
       await page.getByRole("tab", { name: "Results" }).click();
-      await expect(page.getByText("Aarav Sharma")).toBeVisible();
+      await expect(page.getByText("Aarav Sharma").first()).toBeVisible();
       await expect(page).toHaveScreenshot(`assessment-results-${vp.name}.png`, {
+        fullPage: false,
+      });
+    });
+
+    test(`/assessment publish blockers & job failure (${vp.name})`, async ({ page }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await setTheme(page, vp.theme);
+      await mockAssessmentVisual(page, { publishBlocked: true, jobFailed: true });
+
+      await page.goto("/assessment");
+      await page.getByRole("tab", { name: "Publish & PDFs" }).click();
+      await page.getByRole("button", { name: "Publish Results", exact: true }).click();
+      await expect(page.getByText(/2 missing marks/i)).toBeVisible();
+      await expect(page).toHaveScreenshot(`assessment-publish-blockers-${vp.name}.png`, {
+        fullPage: false,
+      });
+
+      await page.getByRole("button", { name: "Generate Report Cards" }).click();
+      await expect(page.getByText("Gotenberg timeout")).toBeVisible();
+      await expect(page).toHaveScreenshot(`assessment-job-failure-${vp.name}.png`, {
+        fullPage: false,
+      });
+    });
+
+    test(`/assessment marks conflict & moderation (${vp.name})`, async ({ page }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await setTheme(page, vp.theme);
+      await mockAssessmentVisual(page, { marksConflict: true, marksLocked: false });
+
+      await page.goto("/assessment");
+      await page.getByRole("tab", { name: "Marks Entry" }).click();
+      const input = page.getByLabel("Marks for Aarav Sharma");
+      await input.fill("88");
+      await page.getByRole("button", { name: "Save Marks" }).click();
+      await expect(page.getByText("Marks changed on the server")).toBeVisible();
+      await expect(page).toHaveScreenshot(`assessment-marks-conflict-${vp.name}.png`, {
+        fullPage: false,
+      });
+    });
+
+    test(`/assessment moderation screen (${vp.name})`, async ({ page }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await setTheme(page, vp.theme);
+      await mockAssessmentVisual(page, { marksLocked: true });
+
+      await page.goto("/assessment");
+      await page.getByRole("tab", { name: "Marks Entry" }).click();
+      await expect(page.getByText("Moderation Requests")).toBeVisible();
+      await expect(page).toHaveScreenshot(`assessment-moderation-${vp.name}.png`, {
+        fullPage: false,
+      });
+    });
+
+    test(`/assessment parent view (${vp.name})`, async ({ page }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await setTheme(page, vp.theme);
+      await mockAssessmentVisual(page, {
+        roles: ["parent"],
+        permissions: ["assessment.exam.read", "people.student.read"],
+        revisionRequired: true,
+        termIncomplete: true,
+      });
+
+      await page.goto("/assessment");
+      await page.getByRole("tab", { name: "Results" }).click();
+      await expect(page.getByText("Results are being revised")).toBeVisible();
+      await expect(page.getByText("Term results incomplete")).toBeVisible();
+      await expect(page).toHaveScreenshot(`assessment-parent-${vp.name}.png`, {
         fullPage: false,
       });
     });

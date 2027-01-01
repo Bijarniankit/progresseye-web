@@ -7,9 +7,12 @@ import {
   Download,
   FileText,
   Lock,
+  Pencil,
+  Plus,
   RefreshCw,
   ShieldAlert,
   Sparkles,
+  Trash2,
   Unlock,
   Upload,
 } from "lucide-react";
@@ -24,6 +27,14 @@ import {
   type MarksGridRow,
 } from "@/components/assessment/marks-grid";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,6 +50,9 @@ import {
   assessmentControllerConfirmLogoUpload,
   assessmentControllerCreateExam,
   assessmentControllerCreateLogoIntent,
+  assessmentControllerCreateModeration,
+  assessmentControllerCreateScheme,
+  assessmentControllerDeleteExamSubject,
   assessmentControllerDeleteLogo,
   assessmentControllerExcludeExamSubject,
   assessmentControllerGenerateReportCards,
@@ -60,6 +74,7 @@ import {
   assessmentControllerSetTermGradingScheme,
   assessmentControllerUnlockMarks,
   assessmentControllerUnpublishClass,
+  assessmentControllerUpdateScheme,
   assessmentControllerUpsertExamSubject,
   getAssessmentControllerListExamsQueryKey,
   getAssessmentControllerListSchemesQueryKey,
@@ -74,12 +89,37 @@ import { cn } from "@/lib/utils";
 
 type AssessmentTab = "exams" | "marks" | "publish" | "results";
 
+interface SchemeBand {
+  label: string;
+  minPercentage: number | string;
+  gradePoint: number | string;
+  remark?: string | null;
+}
+
 interface SchemeItem {
   id: string;
   name: string;
   templateSource: string;
   isStartingTemplate: boolean;
   passPercentage: number | string;
+  bands?: SchemeBand[];
+}
+
+const DEFAULT_BANDS_TEXT = "A1:91:10\nA2:81:9\nB1:71:8\nC:50:6\nD:33:4\nE:0:0";
+
+function parseBandsText(text: string) {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const [label = "", min = "0", gp = "0"] = line.split(":").map((p) => p.trim());
+      return {
+        label: label || "G",
+        minPercentage: Number(min),
+        gradePoint: Number(gp),
+      };
+    });
 }
 
 interface ExamItem {
@@ -339,6 +379,7 @@ export function AssessmentWorkspace() {
       const nextRows: MarksGridRow[] = sectionStudents.map((st) => {
         const m = markByStudent.get(st.id);
         return {
+          markId: m?.id,
           studentId: st.id,
           admissionNumber: st.admissionNumber,
           studentName: `${st.firstName} ${st.lastName}`,
@@ -364,6 +405,27 @@ export function AssessmentWorkspace() {
       void loadSubjectMarks();
     }
   }, [activeTab, loadSubjectMarks]);
+
+  // Grading scheme dialog state
+  const [schemeDialogOpen, setSchemeDialogOpen] = React.useState(false);
+  const [editingSchemeId, setEditingSchemeId] = React.useState<string | null>(null);
+  const [schemeName, setSchemeName] = React.useState("");
+  const [schemePassPct, setSchemePassPct] = React.useState("33");
+  const [schemeBandsText, setSchemeBandsText] = React.useState(DEFAULT_BANDS_TEXT);
+
+  // Delete exam subject confirm dialog state
+  const [deleteSubjectTarget, setDeleteSubjectTarget] = React.useState<{
+    id: string;
+    label: string;
+  } | null>(null);
+
+  // Moderation request dialog state
+  const [moderationTargetRow, setModerationTargetRow] = React.useState<MarksGridRow | null>(null);
+  const [modProposedStatus, setModProposedStatus] = React.useState<AssessmentMarkStatus>("present");
+  const [modProposedMarks, setModProposedMarks] = React.useState("");
+  const [modReason, setModReason] = React.useState("");
+
+  const anyMarksLocked = React.useMemo(() => marksRows.some((r) => r.isLocked), [marksRows]);
 
   // Publish & Report Cards state
   const [publishBlockers, setPublishBlockers] = React.useState<string | null>(null);
@@ -561,7 +623,7 @@ export function AssessmentWorkspace() {
 
   return (
     <div className="space-y-6">
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-[var(--color-text-muted)]">
         {isFamilyOnly ? t("familySubtitle") : t("subtitle")}
       </p>
 
@@ -569,7 +631,7 @@ export function AssessmentWorkspace() {
       <div
         role="tablist"
         aria-label={t("pageTitle")}
-        className="flex flex-wrap gap-1.5 border-b pb-2 sm:gap-2"
+        className="flex flex-wrap gap-1.5 border-b border-[var(--color-border)] pb-2 sm:gap-2"
       >
         {availableTabs.map((tab) => {
           const label =
@@ -591,8 +653,8 @@ export function AssessmentWorkspace() {
               className={cn(
                 "min-h-11 shrink-0 rounded-md px-2.5 py-2 text-xs font-medium transition-colors sm:px-3.5 sm:text-sm",
                 isActive
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted/50 text-muted-foreground hover:bg-muted",
+                  ? "bg-[var(--color-brand)] text-[var(--color-brand-foreground)] shadow-[var(--shadow-e1)]"
+                  : "border border-[var(--color-border)] bg-[var(--color-surface-card)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-muted)] hover:text-[var(--color-text)]",
               )}
             >
               {label}
@@ -623,14 +685,14 @@ export function AssessmentWorkspace() {
 
       {/* Shared Exam selector */}
       {exams.length > 0 ? (
-        <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+        <div className="flex flex-wrap items-end gap-3 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-3">
           <div className="min-w-[200px] flex-1">
             <Label htmlFor="assessment-exam-select">{t("selectExam")}</Label>
             <select
               id="assessment-exam-select"
               value={selectedExamId}
               onChange={(e) => requestLeave(() => setSelectedExamId(e.target.value))}
-              className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+              className="mt-1 min-h-11 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] px-3 text-sm"
             >
               {exams.map((ex) => (
                 <option key={ex.id} value={ex.id}>
@@ -646,7 +708,7 @@ export function AssessmentWorkspace() {
                 id="assessment-child-select"
                 value={selectedChildId}
                 onChange={(e) => setSelectedChildId(e.target.value)}
-                className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                className="mt-1 min-h-11 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] px-3 text-sm"
               >
                 {students.map((st) => (
                   <option key={st.id} value={st.id}>
@@ -663,47 +725,93 @@ export function AssessmentWorkspace() {
       {activeTab === "exams" ? (
         <div className="space-y-6">
           {!isFamilyOnly ? (
-            <section className="space-y-3 rounded-lg border bg-card p-4">
+            <section className="space-y-3 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-semibold">{t("schemesHeading")}</h2>
                 {canWriteExams ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="min-h-11"
-                    onClick={async () => {
-                      setActionError(null);
-                      try {
-                        await assessmentControllerSeedTemplates();
-                        await queryClient.invalidateQueries({
-                          queryKey: getAssessmentControllerListSchemesQueryKey(),
-                        });
-                        setActionNotice("Seeded CBSE-style and ICSE-style starting templates.");
-                      } catch (err) {
-                        setActionError(mapAssessmentError(err, t));
-                      }
-                    }}
-                  >
-                    <Sparkles className="mr-2 size-4" />
-                    {t("seedTemplates")}
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      className="min-h-11"
+                      onClick={() => {
+                        setEditingSchemeId(null);
+                        setSchemeName("");
+                        setSchemePassPct("33");
+                        setSchemeBandsText(DEFAULT_BANDS_TEXT);
+                        setSchemeDialogOpen(true);
+                      }}
+                    >
+                      <Plus className="mr-2 size-4" />
+                      {t("createScheme")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="min-h-11"
+                      onClick={async () => {
+                        setActionError(null);
+                        try {
+                          await assessmentControllerSeedTemplates();
+                          await queryClient.invalidateQueries({
+                            queryKey: getAssessmentControllerListSchemesQueryKey(),
+                          });
+                          setActionNotice("Seeded CBSE-style and ICSE-style starting templates.");
+                        } catch (err) {
+                          setActionError(mapAssessmentError(err, t));
+                        }
+                      }}
+                    >
+                      <Sparkles className="mr-2 size-4" />
+                      {t("seedTemplates")}
+                    </Button>
+                  </div>
                 ) : null}
               </div>
               {schemes.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{t("schemesEmpty")}</p>
+                <p className="text-sm text-[var(--color-text-muted)]">{t("schemesEmpty")}</p>
               ) : (
                 <div className="grid gap-2 sm:grid-cols-2">
                   {schemes.map((sc) => (
-                    <div key={sc.id} className="rounded-md border p-3 text-sm">
+                    <div
+                      key={sc.id}
+                      className="rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm"
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-medium">{sc.name}</span>
-                        {sc.isStartingTemplate ? (
-                          <span className="rounded bg-muted px-2 py-0.5 text-xs">
-                            {t("templateBadge")}
-                          </span>
-                        ) : null}
+                        <div className="flex items-center gap-2">
+                          {sc.isStartingTemplate ? (
+                            <span className="rounded bg-[var(--color-surface-muted)] px-2 py-0.5 text-xs">
+                              {t("templateBadge")}
+                            </span>
+                          ) : null}
+                          {canWriteExams ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="min-h-9"
+                              aria-label={`${t("editScheme")}: ${sc.name}`}
+                              onClick={() => {
+                                setEditingSchemeId(sc.id);
+                                setSchemeName(sc.name);
+                                setSchemePassPct(String(sc.passPercentage));
+                                setSchemeBandsText(
+                                  sc.bands && sc.bands.length > 0
+                                    ? sc.bands
+                                        .map((b) => `${b.label}:${b.minPercentage}:${b.gradePoint}`)
+                                        .join("\n")
+                                    : DEFAULT_BANDS_TEXT,
+                                );
+                                setSchemeDialogOpen(true);
+                              }}
+                            >
+                              <Pencil className="mr-1 size-3.5" />
+                              {t("editScheme")}
+                            </Button>
+                          ) : null}
+                        </div>
                       </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
+                      <p className="mt-1 text-xs text-[var(--color-text-muted)]">
                         Pass: {sc.passPercentage}%
                       </p>
                     </div>
@@ -714,7 +822,7 @@ export function AssessmentWorkspace() {
           ) : null}
 
           {canWriteExams ? (
-            <section className="space-y-3 rounded-lg border bg-card p-4">
+            <section className="space-y-3 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4">
               <h2 className="text-base font-semibold">{t("createExam")}</h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
@@ -735,7 +843,7 @@ export function AssessmentWorkspace() {
                     onChange={(e) =>
                       setNewExamType(e.target.value as "unit_test" | "mid_term" | "final")
                     }
-                    className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                    className="mt-1 min-h-11 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] px-3 text-sm"
                   >
                     <option value="unit_test">Unit Test</option>
                     <option value="mid_term">Mid Term</option>
@@ -748,7 +856,7 @@ export function AssessmentWorkspace() {
                     id="new-exam-term"
                     value={selectedTermId}
                     onChange={(e) => setSelectedTermId(e.target.value)}
-                    className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                    className="mt-1 min-h-11 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] px-3 text-sm"
                   >
                     {terms.map((tm) => (
                       <option key={tm.id} value={tm.id}>
@@ -763,7 +871,7 @@ export function AssessmentWorkspace() {
                     id="new-exam-scheme"
                     value={newExamSchemeId}
                     onChange={(e) => setNewExamSchemeId(e.target.value)}
-                    className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                    className="mt-1 min-h-11 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] px-3 text-sm"
                   >
                     {schemes.map((sc) => (
                       <option key={sc.id} value={sc.id}>
@@ -839,11 +947,11 @@ export function AssessmentWorkspace() {
 
           {/* Selected Exam Schedule & Hall Tickets */}
           {examDetail ? (
-            <section className="space-y-4 rounded-lg border bg-card p-4">
+            <section className="space-y-4 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-semibold">{examDetail.name}</h2>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-[var(--color-text-muted)]">
                     {examDetail.scheduleReleasedAt
                       ? t("scheduleReleased")
                       : t("scheduleUnreleased")}
@@ -883,20 +991,24 @@ export function AssessmentWorkspace() {
               </div>
 
               {examDetail.subjects && examDetail.subjects.length > 0 ? (
-                <div className="overflow-x-auto rounded border">
+                <div className="overflow-x-auto rounded border border-[var(--color-border)]">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="border-b bg-muted/40 text-left text-xs uppercase text-muted-foreground">
+                      <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-muted)] text-left text-xs uppercase text-[var(--color-text-muted)]">
                         <th className="px-3 py-2">Subject</th>
                         <th className="px-3 py-2">Section</th>
                         <th className="px-3 py-2">Date</th>
                         <th className="px-3 py-2">Time</th>
                         <th className="px-3 py-2 text-right">Max</th>
+                        {canWriteExams ? <th className="px-3 py-2 text-right">Actions</th> : null}
                       </tr>
                     </thead>
                     <tbody>
                       {examDetail.subjects.map((sub) => (
-                        <tr key={sub.id} className="border-b last:border-b-0">
+                        <tr
+                          key={sub.id}
+                          className="border-b border-[var(--color-border)] last:border-b-0"
+                        >
                           <td className="px-3 py-2 font-medium">
                             {sub.subject?.name ?? sub.subjectId}
                           </td>
@@ -906,13 +1018,33 @@ export function AssessmentWorkspace() {
                             {formatMinute(sub.startMinute)} - {formatMinute(sub.endMinute)}
                           </td>
                           <td className="px-3 py-2 text-right">{sub.maxMarks}</td>
+                          {canWriteExams ? (
+                            <td className="px-3 py-2 text-right">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="min-h-9"
+                                aria-label={`${t("deleteSubject")} ${sub.subject?.name ?? sub.subjectId}`}
+                                onClick={() =>
+                                  setDeleteSubjectTarget({
+                                    id: sub.id,
+                                    label: `${sub.subject?.name ?? sub.subjectId} (${sub.section?.name ?? sub.sectionId})`,
+                                  })
+                                }
+                              >
+                                <Trash2 className="mr-1 size-3.5" />
+                                {t("deleteSubject")}
+                              </Button>
+                            </td>
+                          ) : null}
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               ) : (
-                <p className="text-sm text-muted-foreground">{t("examsEmpty")}</p>
+                <p className="text-sm text-[var(--color-text-muted)]">{t("examsEmpty")}</p>
               )}
 
               {canWriteExams ? (
@@ -923,7 +1055,7 @@ export function AssessmentWorkspace() {
                       aria-label={t("selectSection")}
                       value={schedSectionId}
                       onChange={(e) => setSchedSectionId(e.target.value)}
-                      className="min-h-11 rounded-md border bg-background px-2 text-sm"
+                      className="min-h-11 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] px-2 text-sm"
                     >
                       <option value="">{t("selectSection")}</option>
                       {sections.map((s) => (
@@ -936,7 +1068,7 @@ export function AssessmentWorkspace() {
                       aria-label={t("selectSubject")}
                       value={schedSubjectId}
                       onChange={(e) => setSchedSubjectId(e.target.value)}
-                      className="min-h-11 rounded-md border bg-background px-2 text-sm"
+                      className="min-h-11 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] px-2 text-sm"
                     >
                       <option value="">{t("selectSubject")}</option>
                       {subjects.map((sub) => (
@@ -1033,7 +1165,7 @@ export function AssessmentWorkspace() {
           ) : null}
 
           {canWriteExams ? (
-            <section className="space-y-2 rounded-lg border bg-card p-4">
+            <section className="space-y-2 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4">
               <h2 className="text-base font-semibold">{t("schoolLogoHeading")}</h2>
               <div className="flex flex-wrap items-center gap-3">
                 <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-muted">
@@ -1047,7 +1179,7 @@ export function AssessmentWorkspace() {
                   />
                 </label>
                 {logoStatus ? (
-                  <span className="text-xs text-muted-foreground">{logoStatus}</span>
+                  <span className="text-xs text-[var(--color-text-muted)]">{logoStatus}</span>
                 ) : null}
                 <Button
                   type="button"
@@ -1070,14 +1202,14 @@ export function AssessmentWorkspace() {
       {/* TAB 2: MARKS ENTRY */}
       {activeTab === "marks" ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+          <div className="flex flex-wrap items-end gap-3 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-3">
             <div className="min-w-[200px] flex-1">
               <Label htmlFor="marks-subject-select">{t("selectSubject")}</Label>
               <select
                 id="marks-subject-select"
                 value={selectedSubjectId}
                 onChange={(e) => requestLeave(() => setSelectedSubjectId(e.target.value))}
-                className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                className="mt-1 min-h-11 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] px-3 text-sm"
               >
                 <option value="">{t("selectSubject")}</option>
                 {(examDetail?.subjects ?? []).map((sub) => (
@@ -1109,9 +1241,10 @@ export function AssessmentWorkspace() {
             ) : null}
           </div>
 
-          {canUnlockMarks && selectedExamId && selectedSubjectId ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
+          {canUnlockMarks && selectedExamId && selectedSubjectId && anyMarksLocked ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-3">
               <Input
+                aria-label={t("unlockReason")}
                 className="min-h-11 max-w-sm"
                 placeholder={t("unlockReason")}
                 value={unlockReason}
@@ -1149,6 +1282,18 @@ export function AssessmentWorkspace() {
               rows={marksRows}
               maxMarks={Number(activeExamSubject.maxMarks)}
               canEdit={canManageMarks}
+              onRequestModeration={
+                canManageMarks || isTeacher
+                  ? (row) => {
+                      setModerationTargetRow(row);
+                      setModProposedStatus(row.status);
+                      setModProposedMarks(
+                        row.marksObtained !== null ? String(row.marksObtained) : "",
+                      );
+                      setModReason("");
+                    }
+                  : undefined
+              }
               onSave={async (entries) => {
                 try {
                   await assessmentControllerSaveMarks(selectedExamId, selectedSubjectId, {
@@ -1197,33 +1342,48 @@ export function AssessmentWorkspace() {
             />
           ) : null}
 
-          {/* Moderations review for Principal */}
-          {canUnlockMarks &&
+          {/* Moderations list & review (visible to teachers & principal) */}
+          {(canUnlockMarks || canManageMarks || isTeacher) &&
           Array.isArray(moderationsQuery.data) &&
           moderationsQuery.data.length > 0 ? (
-            <section className="space-y-2 rounded-lg border bg-card p-4">
-              <h3 className="text-sm font-semibold">Pending Moderations</h3>
+            <section className="space-y-2 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4">
+              <h3 className="text-sm font-semibold">{t("moderationsTitle")}</h3>
               {(
                 moderationsQuery.data as unknown as Array<{
                   id: string;
-                  status: string;
+                  status: "pending" | "approved" | "rejected" | string;
                   reason: string;
                   proposedStatus: string;
                   proposedMarks: number | string | null;
                 }>
-              )
-                .filter((m) => m.status === "pending")
-                .map((m) => (
-                  <div
-                    key={m.id}
-                    className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm"
-                  >
-                    <div>
-                      <span className="font-medium">
-                        {m.proposedStatus} {m.proposedMarks ?? ""}
-                      </span>{" "}
-                      — {m.reason}
-                    </div>
+              ).map((m) => (
+                <div
+                  key={m.id}
+                  className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] pt-2 text-sm"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={cn(
+                        "rounded px-2 py-0.5 text-xs font-medium",
+                        m.status === "approved"
+                          ? "bg-[var(--color-badge-success-bg)] text-[var(--color-badge-success-text)]"
+                          : m.status === "rejected"
+                            ? "bg-[var(--color-status-danger-bg)] text-[var(--color-status-danger-text)]"
+                            : "bg-[var(--color-badge-warning-bg)] text-[var(--color-badge-warning-text)]",
+                      )}
+                    >
+                      {m.status === "approved"
+                        ? t("moderationStatusApproved")
+                        : m.status === "rejected"
+                          ? t("moderationStatusRejected")
+                          : t("moderationStatusPending")}
+                    </span>
+                    <span className="font-medium">
+                      {m.proposedStatus} {m.proposedMarks ?? ""}
+                    </span>{" "}
+                    <span className="text-[var(--color-text-muted)]">— {m.reason}</span>
+                  </div>
+                  {canUnlockMarks && m.status === "pending" ? (
                     <div className="flex gap-2">
                       <Button
                         type="button"
@@ -1265,8 +1425,9 @@ export function AssessmentWorkspace() {
                         {t("rejectModeration")}
                       </Button>
                     </div>
-                  </div>
-                ))}
+                  ) : null}
+                </div>
+              ))}
             </section>
           ) : null}
         </div>
@@ -1275,7 +1436,7 @@ export function AssessmentWorkspace() {
       {/* TAB 3: PUBLISH & REPORT CARDS */}
       {activeTab === "publish" ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4">
+          <div className="flex flex-wrap items-end gap-3 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4">
             <div className="min-w-[180px] flex-1">
               <Label htmlFor="publish-class-select">{t("selectClass")}</Label>
               <select
@@ -1285,7 +1446,7 @@ export function AssessmentWorkspace() {
                   setSelectedClassId(e.target.value);
                   setPublishBlockers(null);
                 }}
-                className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                className="mt-1 min-h-11 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] px-3 text-sm"
               >
                 {classes.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -1347,14 +1508,14 @@ export function AssessmentWorkspace() {
                 <ShieldAlert className="size-4 shrink-0" />
                 <span>{t("publishBlockedTitle")}</span>
               </div>
-              <p className="mt-1 text-muted-foreground">{publishBlockers}</p>
+              <p className="mt-1 text-[var(--color-text-muted)]">{publishBlockers}</p>
             </div>
           ) : null}
 
           {reportCardJob ? (
             <section
               aria-label="Report card job progress"
-              className="space-y-3 rounded-lg border bg-card p-4"
+              className="space-y-3 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-sm font-medium">
@@ -1369,7 +1530,7 @@ export function AssessmentWorkspace() {
                           : t("jobStatusFailed")}
                   </span>
                 </div>
-                <span className="text-xs text-muted-foreground tabular-nums">
+                <span className="text-xs text-[var(--color-text-muted)] tabular-nums">
                   {reportCardJob.generatedCount} / {reportCardJob.totalCount}
                 </span>
               </div>
@@ -1415,7 +1576,7 @@ export function AssessmentWorkspace() {
             </section>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-4">
+          <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4">
             <Input
               className="min-h-11 max-w-sm"
               placeholder={t("unpublishReason")}
@@ -1450,14 +1611,14 @@ export function AssessmentWorkspace() {
       {activeTab === "results" ? (
         <div className="space-y-4">
           {!isFamilyOnly ? (
-            <div className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-3">
+            <div className="flex flex-wrap items-end gap-3 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-3">
               <div className="min-w-[180px] flex-1">
                 <Label htmlFor="results-class-select">{t("selectClass")}</Label>
                 <select
                   id="results-class-select"
                   value={selectedClassId}
                   onChange={(e) => setSelectedClassId(e.target.value)}
-                  className="mt-1 min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                  className="mt-1 min-h-11 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] px-3 text-sm"
                 >
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -1479,24 +1640,24 @@ export function AssessmentWorkspace() {
           ) : null}
 
           {examResultsError ? (
-            <div className="rounded-lg border bg-card p-4 text-sm">
+            <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 text-sm">
               <div className="font-semibold">
                 {examResultsError.code === "RESULTS_NOT_PUBLISHED"
                   ? t("notPublishedTitle")
                   : t("errorGeneric")}
               </div>
-              <p className="mt-1 text-muted-foreground">{examResultsError.message}</p>
+              <p className="mt-1 text-[var(--color-text-muted)]">{examResultsError.message}</p>
             </div>
           ) : examResultsData?.releaseStatus === "revision_required" ? (
-            <div className="rounded-lg border border-border bg-muted/50 p-4 text-sm">
+            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-muted)] p-4 text-sm">
               <div className="font-semibold">{t("revisionRequiredTitle")}</div>
-              <p className="mt-1 text-muted-foreground">{t("revisionRequiredBody")}</p>
+              <p className="mt-1 text-[var(--color-text-muted)]">{t("revisionRequiredBody")}</p>
             </div>
           ) : examResultsData ? (
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <div className="overflow-x-auto rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)]">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b bg-muted/40 text-left text-xs uppercase text-muted-foreground">
+                  <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-muted)] text-left text-xs uppercase text-[var(--color-text-muted)]">
                     <th className="px-3 py-2">Student</th>
                     <th className="px-3 py-2 text-right">Total</th>
                     <th className="px-3 py-2 text-right">%</th>
@@ -1549,10 +1710,10 @@ export function AssessmentWorkspace() {
 
           {/* Term Weighted Results */}
           {termResultsData ? (
-            <section className="space-y-2 rounded-lg border bg-card p-4 text-sm">
+            <section className="space-y-2 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 text-sm">
               <h3 className="font-semibold">Term Results</h3>
               {termResultsData.termStatus === "incomplete" ? (
-                <div className="text-muted-foreground">
+                <div className="text-[var(--color-text-muted)]">
                   <div className="font-medium text-foreground">{t("termIncompleteTitle")}</div>
                   <p>
                     {t("termIncompleteBody")} ({termResultsData.publishedExamCount} /{" "}
@@ -1589,7 +1750,7 @@ export function AssessmentWorkspace() {
 
           {/* Family dispute submission */}
           {isFamilyOnly && examResultsData?.releaseStatus === "published" ? (
-            <section className="space-y-2 rounded-lg border bg-card p-4">
+            <section className="space-y-2 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4">
               <h3 className="text-sm font-semibold">{t("raiseDispute")}</h3>
               <div className="flex flex-wrap gap-2">
                 <Input
@@ -1631,7 +1792,7 @@ export function AssessmentWorkspace() {
           ) : null}
 
           {Array.isArray(disputesQuery.data) && disputesQuery.data.length > 0 ? (
-            <section className="space-y-2 rounded-lg border bg-card p-4 text-sm">
+            <section className="space-y-2 rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 text-sm">
               <h3 className="font-semibold">Disputes ({disputesQuery.data.length})</h3>
               {(
                 disputesQuery.data as unknown as Array<{
@@ -1670,6 +1831,236 @@ export function AssessmentWorkspace() {
           ) : null}
         </div>
       ) : null}
+
+      {/* Create / Edit Grading Scheme Dialog */}
+      <Dialog open={schemeDialogOpen} onOpenChange={setSchemeDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingSchemeId ? t("editScheme") : t("createScheme")}</DialogTitle>
+            <DialogDescription>{t("schemesHeading")}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label htmlFor="scheme-name-input">{t("schemeNameLabel")}</Label>
+              <Input
+                id="scheme-name-input"
+                className="mt-1 min-h-11"
+                value={schemeName}
+                onChange={(e) => setSchemeName(e.target.value)}
+                placeholder="Custom 5-Point"
+              />
+            </div>
+            <div>
+              <Label htmlFor="scheme-pass-input">{t("passPercentageLabel")}</Label>
+              <Input
+                id="scheme-pass-input"
+                type="number"
+                min={0}
+                max={100}
+                className="mt-1 min-h-11"
+                value={schemePassPct}
+                onChange={(e) => setSchemePassPct(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="scheme-bands-input">{t("bandsLabel")}</Label>
+              <textarea
+                id="scheme-bands-input"
+                rows={4}
+                className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-2 text-sm text-[var(--color-text)]"
+                value={schemeBandsText}
+                onChange={(e) => setSchemeBandsText(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setSchemeDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              className="min-h-11"
+              disabled={!schemeName.trim()}
+              onClick={async () => {
+                setActionError(null);
+                try {
+                  const bands = parseBandsText(schemeBandsText);
+                  if (editingSchemeId) {
+                    await assessmentControllerUpdateScheme(editingSchemeId, {
+                      name: schemeName.trim(),
+                      passPercentage: Number(schemePassPct),
+                      bands,
+                    });
+                    setActionNotice("Grading scheme updated.");
+                  } else {
+                    await assessmentControllerCreateScheme({
+                      name: schemeName.trim(),
+                      templateSource: "custom",
+                      passPercentage: Number(schemePassPct),
+                      bands,
+                    });
+                    setActionNotice("Grading scheme created.");
+                  }
+                  setSchemeDialogOpen(false);
+                  await queryClient.invalidateQueries({
+                    queryKey: getAssessmentControllerListSchemesQueryKey(),
+                  });
+                } catch (err) {
+                  setActionError(mapAssessmentError(err, t));
+                }
+              }}
+            >
+              {t("saveScheme")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Exam Subject Confirm Dialog */}
+      <Dialog
+        open={Boolean(deleteSubjectTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteSubjectTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("deleteSubject")}</DialogTitle>
+            <DialogDescription>
+              {t("deleteSubjectConfirm")} {deleteSubjectTarget?.label}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setDeleteSubjectTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              className="min-h-11"
+              onClick={async () => {
+                if (!examDetail || !deleteSubjectTarget) return;
+                setActionError(null);
+                try {
+                  await assessmentControllerDeleteExamSubject(
+                    examDetail.id,
+                    deleteSubjectTarget.id,
+                  );
+                  setDeleteSubjectTarget(null);
+                  await refreshExamDetail();
+                  setActionNotice("Exam subject removed.");
+                } catch (err) {
+                  setDeleteSubjectTarget(null);
+                  setActionError(mapAssessmentError(err, t));
+                }
+              }}
+            >
+              {t("deleteSubject")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Request Moderation on Locked Mark Dialog */}
+      <Dialog
+        open={Boolean(moderationTargetRow)}
+        onOpenChange={(open) => {
+          if (!open) setModerationTargetRow(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("requestModeration")}</DialogTitle>
+            <DialogDescription>{moderationTargetRow?.studentName}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label htmlFor="mod-status-select">{t("proposedStatusLabel")}</Label>
+              <select
+                id="mod-status-select"
+                value={modProposedStatus}
+                onChange={(e) => setModProposedStatus(e.target.value as AssessmentMarkStatus)}
+                className="mt-1 min-h-11 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
+              >
+                <option value="present">{t("statusPresent")}</option>
+                <option value="absent">{t("statusAbsent")}</option>
+                <option value="exempt">{t("statusExempt")}</option>
+              </select>
+            </div>
+            {modProposedStatus === "present" ? (
+              <div>
+                <Label htmlFor="mod-marks-input">{t("proposedMarksLabel")}</Label>
+                <Input
+                  id="mod-marks-input"
+                  type="number"
+                  min={0}
+                  max={Number(activeExamSubject?.maxMarks ?? 100)}
+                  className="mt-1 min-h-11"
+                  value={modProposedMarks}
+                  onChange={(e) => setModProposedMarks(e.target.value)}
+                />
+              </div>
+            ) : null}
+            <div>
+              <Label htmlFor="mod-reason-input">{t("moderationReasonLabel")}</Label>
+              <Input
+                id="mod-reason-input"
+                className="mt-1 min-h-11"
+                value={modReason}
+                onChange={(e) => setModReason(e.target.value)}
+                placeholder="Recount verified on answer sheet"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setModerationTargetRow(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              className="min-h-11"
+              disabled={modReason.trim().length < 3 || !moderationTargetRow?.markId}
+              onClick={async () => {
+                if (!moderationTargetRow?.markId) return;
+                setActionError(null);
+                try {
+                  await assessmentControllerCreateModeration({
+                    examMarkId: moderationTargetRow.markId,
+                    proposedStatus: modProposedStatus,
+                    proposedMarks:
+                      modProposedStatus === "present" && modProposedMarks !== ""
+                        ? Number(modProposedMarks)
+                        : null,
+                    reason: modReason.trim(),
+                  });
+                  setModerationTargetRow(null);
+                  await moderationsQuery.refetch();
+                  setActionNotice("Moderation request submitted.");
+                } catch (err) {
+                  setActionError(mapAssessmentError(err, t));
+                }
+              }}
+            >
+              {t("submitModeration")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

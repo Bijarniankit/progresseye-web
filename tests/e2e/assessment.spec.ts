@@ -22,6 +22,7 @@ async function mockAssessmentRoutes(
     revisionRequired?: boolean;
     termIncomplete?: boolean;
     jobInitialFailed?: boolean;
+    marksLocked?: boolean;
   } = {},
 ) {
   await page.clock.setFixedTime(new Date("2026-09-15T09:00:00.000Z"));
@@ -37,6 +38,10 @@ async function mockAssessmentRoutes(
   ];
 
   let jobRetried = false;
+  let schemeCreated = false;
+  let schemeUpdated = false;
+  let subjectDeleted = false;
+  let moderationCreated = false;
 
   await page.addInitScript(() => {
     document.cookie = "pe_last_school_slug=heritage-academy; Path=/";
@@ -151,21 +156,82 @@ async function mockAssessmentRoutes(
       });
     }
     if (url.includes("/assessment/grading-schemes")) {
+      if (method === "POST" && !url.includes("seed-templates")) {
+        schemeCreated = true;
+        return route.fulfill({
+          status: 201,
+          contentType: "application/json",
+          body: JSON.stringify({
+            id: "66666666-6666-4666-8666-666666666667",
+            name: "Custom 5-Point",
+            templateSource: "custom",
+            isStartingTemplate: false,
+            passPercentage: 40,
+          }),
+        });
+      }
+      if (method === "PUT") {
+        schemeUpdated = true;
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            id: SCHEME_ID,
+            name: "CBSE Edited",
+            templateSource: "cbse_style",
+            isStartingTemplate: true,
+            passPercentage: 35,
+          }),
+        });
+      }
+      const list = [
+        {
+          id: SCHEME_ID,
+          name: schemeUpdated ? "CBSE Edited" : "CBSE-Style 9-Point",
+          templateSource: "cbse_style",
+          isStartingTemplate: true,
+          passPercentage: schemeUpdated ? 35 : 33,
+        },
+      ];
+      if (schemeCreated) {
+        list.push({
+          id: "66666666-6666-4666-8666-666666666667",
+          name: "Custom 5-Point",
+          templateSource: "custom",
+          isStartingTemplate: false,
+          passPercentage: 40,
+        });
+      }
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify([
-          {
-            id: SCHEME_ID,
-            name: "CBSE-Style 9-Point",
-            templateSource: "cbse_style",
-            isStartingTemplate: true,
-            passPercentage: 33,
-          },
-        ]),
+        body: JSON.stringify(list),
       });
     }
+    if (
+      url.includes(`/assessment/exams/${EXAM_ID}/subjects/${EXAM_SUB_ID}`) &&
+      method === "DELETE"
+    ) {
+      subjectDeleted = true;
+      return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+    }
     if (url.includes(`/assessment/exams/${EXAM_ID}/subjects/${EXAM_SUB_ID}/marks`)) {
+      if (options.marksLocked) {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify([
+            {
+              id: "m-locked-1",
+              studentId: STU_1_ID,
+              status: "present",
+              marksObtained: 92,
+              version: 1,
+              isLocked: true,
+            },
+          ]),
+        });
+      }
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -320,20 +386,22 @@ async function mockAssessmentRoutes(
           weightage: 100,
           scheduleReleasedAt: "2026-09-10T00:00:00.000Z",
           classReleases: [],
-          subjects: [
-            {
-              id: EXAM_SUB_ID,
-              sectionId: SECTION_ID,
-              subjectId: SUBJECT_ID,
-              examDate: "2026-09-15T00:00:00.000Z",
-              startMinute: 540,
-              endMinute: 660,
-              maxMarks: 100,
-              passMarks: 33,
-              section: { id: SECTION_ID, name: "A", classId: CLASS_ID },
-              subject: { id: SUBJECT_ID, name: "Mathematics", code: "MATH" },
-            },
-          ],
+          subjects: subjectDeleted
+            ? []
+            : [
+                {
+                  id: EXAM_SUB_ID,
+                  sectionId: SECTION_ID,
+                  subjectId: SUBJECT_ID,
+                  examDate: "2026-09-15T00:00:00.000Z",
+                  startMinute: 540,
+                  endMinute: 660,
+                  maxMarks: 100,
+                  passMarks: 33,
+                  section: { id: SECTION_ID, name: "A", classId: CLASS_ID },
+                  subject: { id: SUBJECT_ID, name: "Mathematics", code: "MATH" },
+                },
+              ],
         }),
       });
     }
@@ -354,7 +422,40 @@ async function mockAssessmentRoutes(
         ]),
       });
     }
-    if (url.includes("/assessment/moderations") || url.includes("/assessment/disputes")) {
+    if (url.includes("/assessment/moderations")) {
+      if (method === "POST") {
+        moderationCreated = true;
+        return route.fulfill({
+          status: 201,
+          contentType: "application/json",
+          body: JSON.stringify({
+            id: "mod-new-1",
+            status: "pending",
+            proposedStatus: "present",
+            proposedMarks: 95,
+            reason: "Recount verified",
+          }),
+        });
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(
+          moderationCreated
+            ? [
+                {
+                  id: "mod-new-1",
+                  status: "pending",
+                  proposedStatus: "present",
+                  proposedMarks: 95,
+                  reason: "Recount verified",
+                },
+              ]
+            : [],
+        ),
+      });
+    }
+    if (url.includes("/assessment/disputes")) {
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -436,5 +537,47 @@ test.describe("Phase 17 Assessment E2E & Axe", () => {
     // Browser Back
     await page.goBack();
     await expect(page.getByText("Unsaved attendance marks")).toBeVisible();
+  });
+
+  test("creates and edits grading schemes, deletes exam subject, hides unlock until locked, and requests moderation", async ({
+    page,
+  }) => {
+    await mockAssessmentRoutes(page, { marksLocked: false });
+    await page.goto("/assessment");
+
+    // 1. Create grading scheme
+    await page.getByRole("button", { name: "Create Scheme" }).click();
+    await page.getByLabel("Scheme name").fill("Custom 5-Point");
+    await page.getByLabel("Pass percentage (%)").fill("40");
+    await page.getByRole("button", { name: "Save Scheme" }).click();
+    await expect(page.getByText("Custom 5-Point")).toBeVisible();
+
+    // 2. Edit grading scheme
+    await page.getByRole("button", { name: /Edit Scheme: CBSE-Style 9-Point/i }).click();
+    await page.getByLabel("Scheme name").fill("CBSE Edited");
+    await page.getByRole("button", { name: "Save Scheme" }).click();
+    await expect(page.getByText("CBSE Edited")).toBeVisible();
+
+    // 3. Unlock controls hidden when marks are NOT locked
+    await page.getByRole("tab", { name: "Marks Entry" }).click();
+    await expect(page.getByRole("button", { name: "Unlock Marks" })).toHaveCount(0);
+
+    // 4. Delete exam subject
+    await page.getByRole("tab", { name: "Exams & Schedules" }).click();
+    await page.getByRole("button", { name: /Remove Mathematics/i }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+    await expect(page.getByText("Exam subject removed.")).toBeVisible();
+
+    // 5. Locked marks show unlock controls + Request Moderation -> Pending status
+    await mockAssessmentRoutes(page, { marksLocked: true });
+    await page.goto("/assessment");
+    await page.getByRole("tab", { name: "Marks Entry" }).click();
+    await expect(page.getByRole("button", { name: "Unlock Marks" })).toBeVisible();
+    await page.getByRole("button", { name: "Request Moderation" }).click();
+    await page.getByLabel("Proposed marks").fill("95");
+    await page.getByLabel("Moderation reason").fill("Recount verified");
+    await page.getByRole("button", { name: "Submit Moderation" }).click();
+    await expect(page.getByText("Moderation Requests")).toBeVisible();
+    await expect(page.getByText("Pending", { exact: true })).toBeVisible();
   });
 });

@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 export type AssessmentMarkStatus = "present" | "absent" | "exempt";
 
 export interface MarksGridRow {
+  markId?: string;
   studentId: string;
   admissionNumber: string;
   studentName: string;
@@ -39,6 +40,7 @@ export interface MarksGridProps {
   rows: MarksGridRow[];
   maxMarks: number;
   canEdit: boolean;
+  onRequestModeration?: (row: MarksGridRow) => void;
   onSave: (
     entries: Array<{
       studentId: string;
@@ -55,7 +57,13 @@ function formatServerMark(status: AssessmentMarkStatus, marks: number | null): s
   return marks !== null ? String(marks) : "-";
 }
 
-export function MarksGrid({ rows, maxMarks, canEdit, onSave }: MarksGridProps) {
+export function MarksGrid({
+  rows,
+  maxMarks,
+  canEdit,
+  onRequestModeration,
+  onSave,
+}: MarksGridProps) {
   const t = useTranslations("app.assessment");
   const { setUnsavedState } = useUnsavedChanges();
 
@@ -229,7 +237,7 @@ export function MarksGrid({ rows, maxMarks, canEdit, onSave }: MarksGridProps) {
       {errorMessage ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+          className="flex items-start gap-2 rounded-md border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] p-3 text-sm text-[var(--color-status-danger-text)]"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           <span>{errorMessage}</span>
@@ -239,21 +247,21 @@ export function MarksGrid({ rows, maxMarks, canEdit, onSave }: MarksGridProps) {
       {conflicts.length > 0 ? (
         <section
           aria-label={t("conflictTitle")}
-          className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4"
+          className="space-y-3 rounded-lg border border-[var(--color-status-danger-border)] bg-[var(--color-status-danger-bg)] p-4"
         >
           <div>
-            <h3 className="text-sm font-semibold text-foreground">{t("conflictTitle")}</h3>
-            <p className="text-xs text-muted-foreground">{t("conflictBody")}</p>
+            <h3 className="text-sm font-semibold text-[var(--color-text)]">{t("conflictTitle")}</h3>
+            <p className="text-xs text-[var(--color-text-muted)]">{t("conflictBody")}</p>
           </div>
           <div className="space-y-2">
             {conflicts.map((c) => (
               <div
                 key={c.studentId}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background p-2.5 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface-card)] p-2.5 text-sm"
               >
                 <div>
                   <div className="font-medium">{c.studentName}</div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-xs text-[var(--color-text-muted)]">
                     {t("conflictYours")}:{" "}
                     <strong>
                       {c.yoursStatus === "present" ? c.yoursMarks : c.yoursStatus.toUpperCase()}
@@ -288,10 +296,10 @@ export function MarksGrid({ rows, maxMarks, canEdit, onSave }: MarksGridProps) {
         </section>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border bg-card">
+      <div className="overflow-x-auto rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)]">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b bg-muted/40 text-left text-xs uppercase text-muted-foreground">
+            <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-muted)] text-left text-xs uppercase text-[var(--color-text-muted)]">
               <th className="px-3 py-2.5">#</th>
               <th className="px-3 py-2.5">Student</th>
               <th className="px-3 py-2.5">Status</th>
@@ -307,17 +315,29 @@ export function MarksGrid({ rows, maxMarks, canEdit, onSave }: MarksGridProps) {
                 (row.marksObtained !== null ? String(row.marksObtained) : "");
               const rowDisabled = !canEdit || row.isLocked || isSaving;
               return (
-                <tr key={row.studentId} className="border-b last:border-b-0">
-                  <td className="px-3 py-2 text-xs text-muted-foreground">{idx + 1}</td>
+                <tr
+                  key={row.studentId}
+                  className="border-b border-[var(--color-border)] last:border-b-0"
+                >
+                  <td className="px-3 py-2 text-xs text-[var(--color-text-muted)]">{idx + 1}</td>
                   <td className="px-3 py-2">
-                    <div className="font-medium text-foreground">{row.studentName}</div>
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <div className="font-medium text-[var(--color-text)]">{row.studentName}</div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
                       <span>{row.admissionNumber}</span>
                       {row.isLocked ? (
-                        <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[11px]">
+                        <span className="inline-flex items-center gap-1 rounded bg-[var(--color-surface-muted)] px-1.5 py-0.5 text-[11px]">
                           <Lock className="size-3" />
                           {t("lockedBadge")}
                         </span>
+                      ) : null}
+                      {row.isLocked && row.markId && onRequestModeration ? (
+                        <button
+                          type="button"
+                          onClick={() => onRequestModeration(row)}
+                          className="text-xs font-medium text-[var(--color-status-info)] underline underline-offset-2 hover:opacity-80"
+                        >
+                          {t("requestModeration")}
+                        </button>
                       ) : null}
                     </div>
                   </td>
@@ -329,7 +349,7 @@ export function MarksGrid({ rows, maxMarks, canEdit, onSave }: MarksGridProps) {
                       onChange={(e) =>
                         updateDraft(row, { status: e.target.value as AssessmentMarkStatus })
                       }
-                      className="min-h-11 rounded-md border bg-background px-2 py-1 text-sm"
+                      className="min-h-11 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-sm text-[var(--color-text)]"
                     >
                       <option value="present">{t("statusPresent")}</option>
                       <option value="absent">{t("statusAbsent")}</option>
@@ -366,12 +386,12 @@ export function MarksGrid({ rows, maxMarks, canEdit, onSave }: MarksGridProps) {
       {canEdit ? (
         <section
           aria-label={t("saveMarks")}
-          className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:left-64"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-border)] bg-[var(--color-surface)]/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:left-64"
         >
           <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3">
-            <div className="text-xs text-muted-foreground">
+            <div className="text-xs text-[var(--color-text-muted)]">
               {isDirty ? (
-                <span className="font-medium text-foreground">
+                <span className="font-medium text-[var(--color-text)]">
                   {t("unsavedNotice")} ({t("unsavedCount", { count: dirtyEntries.length })})
                 </span>
               ) : (

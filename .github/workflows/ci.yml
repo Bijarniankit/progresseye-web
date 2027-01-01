@@ -90,8 +90,7 @@ jobs:
         env:
           CI: true
 
-      - name: Visual Regression Suite (Non-blocking — CI Runner Baselines)
-        continue-on-error: true
+      - name: Visual Regression Suite (CI Runner Baselines)
         run: |
           if [ "${{ inputs.update_visual_baselines }}" = "true" ]; then
             pnpm exec playwright test tests/visual --update-snapshots=all
