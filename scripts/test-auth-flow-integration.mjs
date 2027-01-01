@@ -1603,12 +1603,13 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
   const page = await context.newPage();
   try {
     await page.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
-    await page.getByLabel("Email").fill(principalEmail);
+    await page.getByLabel("School Identifier").fill(schoolSlug);
+    await page.getByLabel("Email Address").fill(principalEmail);
     await page.getByLabel("Password").fill(principalPassword);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByRole("button", { name: "Sign In" }).click();
     await page.waitForURL("**/2fa/verify", { timeout: 15000 });
     const { code } = await principalNextTotp(principalTotpSecret);
-    await page.getByLabel("Verification code").fill(code);
+    await page.getByLabel("Authentication code").fill(code);
     await page.getByRole("button", { name: "Verify" }).click();
     await page.waitForURL("**/dashboard", { timeout: 15000 });
 
