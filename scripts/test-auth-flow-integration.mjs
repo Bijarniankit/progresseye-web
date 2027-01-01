@@ -1613,8 +1613,16 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
     await page.getByRole("button", { name: "Verify code" }).click();
     await page.waitForURL("**/login", { timeout: 15000 });
 
-    await page.goto(`${WEB_URL}/assessment`, { waitUntil: "networkidle" });
+    await page.goto(`${WEB_URL}/dashboard`, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "Exams & Results" }).click();
+    await page.waitForURL("**/assessment**", { timeout: 15000 });
     await page.getByRole("tab", { name: "Exams & Schedules" }).waitFor({ timeout: 15000 });
+  } catch (err) {
+    const bodyText = await page
+      .locator("body")
+      .innerText()
+      .catch(() => "");
+    throw new Error(`${err.message} (url=${page.url()}, body=${bodyText.slice(0, 300)})`);
   } finally {
     await context.close();
   }
