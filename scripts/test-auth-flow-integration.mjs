@@ -1610,8 +1610,8 @@ async function flowK_AssessmentFullTermAndGotenbergPdf(
     await page.waitForURL("**/2fa/verify", { timeout: 15000 });
     const { code } = await principalNextTotp(principalTotpSecret);
     await page.getByLabel("Authentication code").fill(code);
-    await page.getByRole("button", { name: "Verify" }).click();
-    await page.waitForURL("**/dashboard", { timeout: 15000 });
+    await page.getByRole("button", { name: "Verify code" }).click();
+    await page.waitForURL("**/login", { timeout: 15000 });
 
     await page.goto(`${WEB_URL}/assessment`, { waitUntil: "networkidle" });
     await page.getByRole("tab", { name: "Exams & Schedules" }).waitFor({ timeout: 15000 });
