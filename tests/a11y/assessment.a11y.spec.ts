@@ -308,7 +308,7 @@ test.describe("Phase 17 Assessment Accessibility (axe)", () => {
 
       // 6. Results tab
       await page.getByRole("tab", { name: "Results" }).click();
-      await expect(page.getByText("Aarav Sharma")).toBeVisible();
+      await expect(page.getByText("Aarav Sharma").first()).toBeVisible();
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     });
   }
