@@ -2,6 +2,7 @@
 
 import {
   AlertCircle,
+  Award,
   Bell,
   BookOpen,
   Calendar,
@@ -96,6 +97,7 @@ const ICON_MAP = {
   subjects: BookOpen,
   timetable: CalendarDays,
   attendance: ClipboardCheck,
+  assessment: Award,
   staff: Users,
   students: GraduationCap,
   requests: UserPlus,

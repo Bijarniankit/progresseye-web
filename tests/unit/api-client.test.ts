@@ -144,7 +144,7 @@ describe("api client", () => {
         }
       }
     }
-    expect(operationCount).toBe(144);
+    expect(operationCount).toBe(179);
     expect(classifyApiEndpoint("/api/v1/academic/years", "GET")).toBe("tenant_bearer");
     expect(classifyApiEndpoint("/api/v1/people/students", "GET")).toBe("tenant_bearer");
     expect(classifyApiEndpoint("/api/v1/imports/jobs", "GET")).toBe("tenant_bearer");

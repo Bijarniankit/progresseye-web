@@ -20,6 +20,8 @@ export type ErrorUiAction =
   | "SHOW_NOT_FOUND"
   | "SHOW_CONFLICT"
   | "SHOW_STRUCTURE_IN_USE"
+  | "SHOW_MARKS_LOCKED"
+  | "SHOW_RESULTS_NOT_PUBLISHED"
   | "SHOW_PAYLOAD_TOO_LARGE"
   | "SHOW_RATE_LIMIT"
   | "SHOW_SERVICE_UNAVAILABLE"
@@ -122,6 +124,16 @@ export const ERROR_CODE_ACTIONS: Record<ErrorCode, ErrorActionSpec> = {
     code: ErrorCode.STRUCTURE_IN_USE,
     status: 409,
     action: "SHOW_STRUCTURE_IN_USE",
+  },
+  [ErrorCode.MARKS_LOCKED]: {
+    code: ErrorCode.MARKS_LOCKED,
+    status: 409,
+    action: "SHOW_MARKS_LOCKED",
+  },
+  [ErrorCode.RESULTS_NOT_PUBLISHED]: {
+    code: ErrorCode.RESULTS_NOT_PUBLISHED,
+    status: 409,
+    action: "SHOW_RESULTS_NOT_PUBLISHED",
   },
   [ErrorCode.UNPROCESSABLE_ENTITY]: {
     code: ErrorCode.UNPROCESSABLE_ENTITY,

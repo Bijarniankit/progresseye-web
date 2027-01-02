@@ -7,6 +7,7 @@ export interface AppNavItem {
     | "/academic/subjects"
     | "/timetable"
     | "/attendance"
+    | "/assessment"
     | "/people/staff"
     | "/people/students"
     | "/people/parent-requests"
@@ -21,6 +22,7 @@ export interface AppNavItem {
     | "navAcademicSubjects"
     | "navTimetable"
     | "navAttendance"
+    | "navAssessment"
     | "navPeopleStaff"
     | "navPeopleStudents"
     | "navPeopleParentRequests"
@@ -35,6 +37,7 @@ export interface AppNavItem {
     | "subjects"
     | "timetable"
     | "attendance"
+    | "assessment"
     | "staff"
     | "students"
     | "requests"
@@ -100,6 +103,18 @@ export const APP_NAV_ITEMS: readonly AppNavItem[] = [
       "attendance.record.read",
       "attendance.record.write",
       "attendance.override.manage",
+    ],
+  },
+  {
+    id: "assessment",
+    href: "/assessment",
+    labelKey: "navAssessment",
+    icon: "assessment",
+    requiredPermissions: [
+      "assessment.exam.read",
+      "assessment.exam.write",
+      "assessment.grade.manage",
+      "assessment.grade.unlock",
     ],
   },
   {

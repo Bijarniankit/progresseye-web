@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
+import http from "node:http";
 import { chromium } from "@playwright/test";
 
 const WEB_URL = "http://localhost:3000";
@@ -1377,15 +1378,253 @@ async function main() {
         }),
     );
 
+    await runFlow(
+      "k: full assessment term through real API, BullMQ worker, MinIO & Gotenberg PDF download",
+      () =>
+        flowK_AssessmentFullTermAndGotenbergPdf(browser, {
+          schoolSlug,
+          principalEmail: principalCtx.principalEmail,
+          principalPassword: principalCtx.principalPassword,
+          principalTotpSecret: principalCtx.totpSecret,
+          principalNextTotp: principalCtx.nextTotp,
+          principalToken,
+        }),
+    );
+
     assert.strictEqual(
       cspViolations.length,
       0,
-      `Expected 0 Report-Only CSP violations across flows (a)-(j), got ${cspViolations.length}: ${cspViolations.join(" | ")}`,
+      `Expected 0 Report-Only CSP violations across flows (a)-(k), got ${cspViolations.length}: ${cspViolations.join(" | ")}`,
     );
     console.log(`CSP REPORT-ONLY VIOLATIONS: ${cspViolations.length}`);
-    console.log("SUCCESS: All Phase 14-16 Compose E2E flows (a)-(j) passed.");
+    console.log("SUCCESS: All Phase 14-17 Compose E2E flows (a)-(k) passed.");
   } finally {
     await browser.close();
+  }
+}
+
+async function flowK_AssessmentFullTermAndGotenbergPdf(
+  browser,
+  {
+    schoolSlug,
+    principalEmail,
+    principalPassword,
+    principalTotpSecret,
+    principalNextTotp,
+    principalToken,
+  },
+) {
+  async function apiReq(method, path, body) {
+    const reqHeaders = {
+      Authorization: `Bearer ${principalToken}`,
+      "x-tenant-slug": schoolSlug,
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+    };
+    const res = await fetch(`${API_URL}${path}`, {
+      method,
+      headers: reqHeaders,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+    const text = await res.text();
+    let json = null;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      // non-JSON
+    }
+    if (!res.ok) {
+      throw new Error(`Flow (k) ${method} ${path} failed (${res.status}): ${text}`);
+    }
+    return json;
+  }
+
+  // 1. Seed CBSE & ICSE templates + academic structure
+  const schemes = await apiReq("POST", "/assessment/grading-schemes/seed-templates");
+  const schemeId = schemes[0].id;
+
+  const year = await apiReq("POST", "/academic/years", {
+    name: `AY-17-${Date.now().toString().slice(-4)}`,
+    startDate: "2028-04-01",
+    endDate: "2029-03-31",
+    isCurrent: false,
+  });
+  const term = await apiReq("POST", `/academic/years/${year.id}/terms`, {
+    name: "Term 1",
+    startDate: "2028-04-01",
+    endDate: "2028-09-30",
+    sortOrder: 1,
+  });
+  await apiReq("PUT", `/assessment/terms/${term.id}/grading-scheme`, {
+    gradingSchemeId: schemeId,
+  });
+
+  const cls = await apiReq("POST", "/academic/classes", {
+    name: `Class-K-${Date.now().toString().slice(-4)}`,
+    sortOrder: 10,
+  });
+  const sec = await apiReq("POST", "/academic/sections", {
+    academicYearId: year.id,
+    classId: cls.id,
+    name: "A",
+    capacity: 40,
+  });
+  const subj = await apiReq("POST", "/academic/subjects", {
+    name: `Physics-${Date.now().toString().slice(-4)}`,
+    code: `PHY${Date.now().toString().slice(-3)}`,
+  });
+  await apiReq("POST", `/academic/sections/${sec.id}/subjects`, {
+    subjectId: subj.id,
+  });
+
+  const stu = await apiReq("POST", "/people/students", {
+    firstName: "Kavya",
+    lastName: "Assessment",
+    dateOfBirth: "2013-07-10",
+    gender: "female",
+    classId: cls.id,
+    sectionId: sec.id,
+    academicYearId: year.id,
+    guardian: {
+      firstName: "Ramesh",
+      lastName: "Assessment",
+      phone: "+919876500123",
+      relationship: "father",
+    },
+  });
+
+  // 2. Create 2 exams (weightage 40 + 60), schedule subject, release schedule, enter & lock marks, publish both
+  const exam1 = await apiReq("POST", "/assessment/exams", {
+    academicYearId: year.id,
+    termId: term.id,
+    gradingSchemeId: schemeId,
+    name: "Unit Test 1",
+    examType: "unit_test",
+    weightage: 40,
+  });
+  const exam2 = await apiReq("POST", "/assessment/exams", {
+    academicYearId: year.id,
+    termId: term.id,
+    gradingSchemeId: schemeId,
+    name: "Term Final",
+    examType: "final",
+    weightage: 60,
+  });
+
+  const es1 = await apiReq("POST", `/assessment/exams/${exam1.id}/subjects`, {
+    sectionId: sec.id,
+    subjectId: subj.id,
+    examDate: "2028-06-15",
+    startMinute: 540,
+    endMinute: 660,
+    maxMarks: 100,
+    passMarks: 33,
+  });
+  const es2 = await apiReq("POST", `/assessment/exams/${exam2.id}/subjects`, {
+    sectionId: sec.id,
+    subjectId: subj.id,
+    examDate: "2028-09-15",
+    startMinute: 540,
+    endMinute: 660,
+    maxMarks: 100,
+    passMarks: 33,
+  });
+
+  await apiReq("POST", `/assessment/exams/${exam1.id}/release-schedule`);
+  await apiReq("POST", `/assessment/exams/${exam2.id}/release-schedule`);
+
+  await apiReq("PUT", `/assessment/exams/${exam1.id}/subjects/${es1.id}/marks`, {
+    entries: [{ studentId: stu.id, status: "present", marksObtained: 80, expectedVersion: null }],
+  });
+  await apiReq("POST", `/assessment/exams/${exam1.id}/subjects/${es1.id}/lock`, {});
+  await apiReq("POST", `/assessment/exams/${exam1.id}/classes/${cls.id}/publish`);
+
+  await apiReq("PUT", `/assessment/exams/${exam2.id}/subjects/${es2.id}/marks`, {
+    entries: [{ studentId: stu.id, status: "present", marksObtained: 90, expectedVersion: null }],
+  });
+  await apiReq("POST", `/assessment/exams/${exam2.id}/subjects/${es2.id}/lock`, {});
+  await apiReq("POST", `/assessment/exams/${exam2.id}/classes/${cls.id}/publish`);
+
+  // 3. Verify term weighted results (80*0.4 + 90*0.6 = 86)
+  const termRes = await apiReq("GET", `/assessment/terms/${term.id}/results?classId=${cls.id}`);
+  assert.strictEqual(termRes.termStatus, "complete");
+  assert.strictEqual(termRes.results[0].weightedPercentage, 86);
+
+  // 4. Verify real Gotenberg hall ticket PDF
+  const htRes = await fetch(
+    `${API_URL}/assessment/exams/${exam1.id}/hall-tickets/pdf?sectionId=${sec.id}`,
+    { headers: { Authorization: `Bearer ${principalToken}`, "x-tenant-slug": schoolSlug } },
+  );
+  assert.strictEqual(
+    htRes.status,
+    200,
+    `Hall ticket PDF expected 200, got ${htRes.status}: ${await htRes.clone().text()}`,
+  );
+  const htBuf = Buffer.from(await htRes.arrayBuffer());
+  assert.strictEqual(htBuf.subarray(0, 5).toString("ascii"), "%PDF-");
+
+  // 5. Generate report cards via real BullMQ worker + Gotenberg + MinIO, then download PDF
+  const job = await apiReq(
+    "POST",
+    `/assessment/exams/${exam1.id}/classes/${cls.id}/report-cards/generate`,
+  );
+  let completed = false;
+  for (let i = 0; i < 60; i++) {
+    const status = await apiReq("GET", `/assessment/report-card-jobs/${job.id}`);
+    if (status.status === "completed") {
+      completed = true;
+      break;
+    }
+    if (status.status === "failed") {
+      throw new Error(`Report card job failed in compose: ${status.errorMessage}`);
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  assert(completed, "Report card job did not complete in compose");
+
+  const dl = await apiReq("GET", `/assessment/exams/${exam1.id}/report-cards/${stu.id}/pdf`);
+  const signedUrl = dl.url.replace("http://minio:9000", "http://127.0.0.1:9000");
+  const { status: pdfStatus, buf: pdfBuf } = await new Promise((resolve, reject) => {
+    const req = http.get(signedUrl, { headers: { Host: "minio:9000" } }, (res) => {
+      const chunks = [];
+      res.on("data", (chunk) => chunks.push(chunk));
+      res.on("end", () => resolve({ status: res.statusCode, buf: Buffer.concat(chunks) }));
+    });
+    req.on("error", reject);
+  });
+  assert.strictEqual(
+    pdfStatus,
+    200,
+    `MinIO PDF download expected 200, got ${pdfStatus}: ${pdfBuf.toString("utf8")}`,
+  );
+  assert.strictEqual(pdfBuf.subarray(0, 5).toString("ascii"), "%PDF-");
+
+  // 6. Open /assessment in the real Next.js browser UI as principal
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    await page.goto(`${WEB_URL}/login`, { waitUntil: "networkidle" });
+    await page.getByLabel("School Identifier").fill(schoolSlug);
+    await page.getByLabel("Email Address").fill(principalEmail);
+    await page.getByLabel("Password").fill(principalPassword);
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await page.waitForURL("**/2fa/verify", { timeout: 15000 });
+    const { code } = await principalNextTotp(principalTotpSecret);
+    await page.getByLabel("Authentication code").fill(code);
+    await page.getByRole("button", { name: "Verify code" }).click();
+    await page.waitForURL("**/login", { timeout: 15000 });
+
+    await page.goto(`${WEB_URL}/dashboard`, { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "Exams & Results" }).click();
+    await page.waitForURL("**/assessment**", { timeout: 15000 });
+    await page.getByRole("tab", { name: "Exams & Schedules" }).waitFor({ timeout: 15000 });
+  } catch (err) {
+    const bodyText = await page
+      .locator("body")
+      .innerText()
+      .catch(() => "");
+    throw new Error(`${err.message} (url=${page.url()}, body=${bodyText.slice(0, 300)})`);
+  } finally {
+    await context.close();
   }
 }
 

@@ -192,21 +192,23 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
           ? t("navTimetable")
           : pathname?.startsWith("/attendance")
             ? t("navAttendance")
-            : pathname?.startsWith("/people/staff")
-              ? t("navPeopleStaff")
-              : pathname?.startsWith("/people/students")
-                ? t("navPeopleStudents")
-                : pathname?.startsWith("/people/parent-requests")
-                  ? t("navPeopleParentRequests")
-                  : pathname?.startsWith("/people/import")
-                    ? t("navPeopleImport")
-                    : pathname?.startsWith("/people/link-child")
-                      ? t("navPeopleLinkChild")
-                      : pathname?.startsWith("/roles")
-                        ? t("navRoles")
-                        : pathname?.startsWith("/settings/security")
-                          ? t("navSecurity")
-                          : t("navDashboard");
+            : pathname?.startsWith("/assessment")
+              ? t("navAssessment")
+              : pathname?.startsWith("/people/staff")
+                ? t("navPeopleStaff")
+                : pathname?.startsWith("/people/students")
+                  ? t("navPeopleStudents")
+                  : pathname?.startsWith("/people/parent-requests")
+                    ? t("navPeopleParentRequests")
+                    : pathname?.startsWith("/people/import")
+                      ? t("navPeopleImport")
+                      : pathname?.startsWith("/people/link-child")
+                        ? t("navPeopleLinkChild")
+                        : pathname?.startsWith("/roles")
+                          ? t("navRoles")
+                          : pathname?.startsWith("/settings/security")
+                            ? t("navSecurity")
+                            : t("navDashboard");
 
   const mobilePageTitle = pathname?.startsWith("/academic/years")
     ? t("navAcademicYearsShort")
@@ -218,7 +220,9 @@ export function AppSessionGate({ children }: { children: React.ReactNode }) {
           ? t("navPeopleImportShort")
           : pathname?.startsWith("/people/link-child")
             ? t("navPeopleLinkChildShort")
-            : pageTitle;
+            : pathname?.startsWith("/assessment")
+              ? t("navAssessmentShort")
+              : pageTitle;
 
   const resolvedUser = {
     email: user?.email ?? "",

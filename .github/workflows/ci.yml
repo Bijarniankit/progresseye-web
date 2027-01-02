@@ -90,8 +90,7 @@ jobs:
         env:
           CI: true
 
-      - name: Visual Regression Suite (Non-blocking — CI Runner Baselines)
-        continue-on-error: true
+      - name: Visual Regression Suite (CI Runner Baselines)
         run: |
           if [ "${{ inputs.update_visual_baselines }}" = "true" ]; then
             pnpm exec playwright test tests/visual --update-snapshots=all
@@ -247,7 +246,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Bijarniankit/progresseye-api
-          ref: 9616924adb921e16c0d3176e3533885ec40c5d00
+          ref: 114e32ac6299358d2ec12fa3d6e6541ae13b8ea4
           path: progresseye-api
 
       - name: Setup Node.js
