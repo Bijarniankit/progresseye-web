@@ -433,7 +433,7 @@ test.describe("Phase 17 Assessment Visual Regression", () => {
       });
 
       await page.getByRole("tab", { name: "Results" }).click();
-      await expect(page.getByText("Aarav Sharma").first()).toBeVisible();
+      await expect(page.locator("text=Aarav Sharma >> visible=true").first()).toBeVisible();
       await assertControlsInsideViewport(page, vp.width);
       await expect(page).toHaveScreenshot(`assessment-results-${vp.name}.png`, {
         fullPage: false,

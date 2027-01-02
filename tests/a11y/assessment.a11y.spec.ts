@@ -322,7 +322,7 @@ test.describe("Phase 17 Assessment Accessibility (axe)", () => {
 
       // 6. Results tab + Resolve Dispute dialog
       await page.getByRole("tab", { name: "Results" }).click();
-      await expect(page.getByText("Aarav Sharma").first()).toBeVisible();
+      await expect(page.locator("text=Aarav Sharma >> visible=true").first()).toBeVisible();
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
       await page.getByRole("button", { name: "Resolve Dispute" }).click();
