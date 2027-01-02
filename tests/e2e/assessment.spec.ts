@@ -42,6 +42,8 @@ async function mockAssessmentRoutes(
   let schemeUpdated = false;
   let subjectDeleted = false;
   let moderationCreated = false;
+  let disputeStatus = "open";
+  let disputeNote: string | null = null;
 
   await page.addInitScript(() => {
     document.cookie = "pe_last_school_slug=heritage-academy; Path=/";
@@ -456,10 +458,38 @@ async function mockAssessmentRoutes(
       });
     }
     if (url.includes("/assessment/disputes")) {
+      if (url.includes("/resolve") && method === "POST") {
+        const body = route.request().postDataJSON() as {
+          action: "propose_moderation" | "reject";
+          resolutionNote: string;
+        };
+        disputeStatus = body.action === "propose_moderation" ? "moderation_proposed" : "rejected";
+        disputeNote = body.resolutionNote;
+        if (body.action === "propose_moderation") {
+          moderationCreated = true;
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            id: "disp-1",
+            status: disputeStatus,
+            reason: "Please recheck Q4 total",
+            resolutionNote: disputeNote,
+          }),
+        });
+      }
       return route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify([]),
+        body: JSON.stringify([
+          {
+            id: "disp-1",
+            status: disputeStatus,
+            reason: "Please recheck Q4 total",
+            resolutionNote: disputeNote,
+          },
+        ]),
       });
     }
 
@@ -579,5 +609,23 @@ test.describe("Phase 17 Assessment E2E & Axe", () => {
     await page.getByRole("button", { name: "Submit Moderation" }).click();
     await expect(page.getByText("Moderation Requests")).toBeVisible();
     await expect(page.getByText("Pending", { exact: true })).toBeVisible();
+  });
+
+  test("staff resolves disputes by proposing moderation or rejecting with a typed note, and family sees status and note", async ({
+    page,
+  }) => {
+    await mockAssessmentRoutes(page, { marksLocked: true });
+    await page.goto("/assessment");
+    await page.getByRole("tab", { name: "Results" }).click();
+
+    await page.getByRole("button", { name: "Resolve Dispute" }).click();
+    await expect(page.getByRole("button", { name: "Submit Resolution" })).toBeDisabled();
+
+    await page.getByLabel("Proposed marks").fill("96");
+    await page.getByLabel("Resolution note").fill("Q4 totalling corrected");
+    await page.getByRole("button", { name: "Submit Resolution" }).click();
+
+    await expect(page.getByText("moderation_proposed")).toBeVisible();
+    await expect(page.getByText("Resolution note: Q4 totalling corrected")).toBeVisible();
   });
 });

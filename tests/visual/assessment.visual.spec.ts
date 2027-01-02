@@ -355,8 +355,55 @@ async function mockAssessmentVisual(page: Page, options: VisualMockOptions = {})
         ]),
       });
     }
+    if (url.includes("/assessment/disputes")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "disp-1",
+            status: "open",
+            reason: "Please recheck Q4 total",
+            resolutionNote: null,
+          },
+        ]),
+      });
+    }
     return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
   });
+}
+
+async function assertControlsInsideViewport(page: Page, vpWidth: number) {
+  const pageOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(pageOverflow).toBe(false);
+
+  const tableOverflow = await page.evaluate(() => {
+    const containers = Array.from(document.querySelectorAll("main .overflow-x-auto"));
+    return containers.some((el) => {
+      const style = window.getComputedStyle(el);
+      if (style.display === "none") return false;
+      return el.scrollWidth > el.clientWidth + 1;
+    });
+  });
+  expect(tableOverflow).toBe(false);
+
+  const outOfBounds = await page.evaluate((maxW) => {
+    const controls = Array.from(document.querySelectorAll("main input, main select, main button"));
+    const bad: string[] = [];
+    for (const el of controls) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+      if (rect.left < -1 || rect.right > maxW + 1) {
+        bad.push(
+          `${el.tagName}(${el.textContent?.trim() || el.getAttribute("aria-label") || ""}): left=${rect.left}, right=${rect.right}`,
+        );
+      }
+    }
+    return bad;
+  }, vpWidth);
+  expect(outOfBounds).toEqual([]);
 }
 
 test.describe("Phase 17 Assessment Visual Regression", () => {
@@ -373,23 +420,36 @@ test.describe("Phase 17 Assessment Visual Regression", () => {
       await expect(page.getByRole("tab", { name: "Exams & Schedules" })).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
 
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth > window.innerWidth,
-      );
-      expect(overflow).toBe(false);
+      await assertControlsInsideViewport(page, vp.width);
       await expect(page).toHaveScreenshot(`assessment-exams-${vp.name}.png`, {
         fullPage: false,
       });
 
       await page.getByRole("tab", { name: "Marks Entry" }).click();
       await expect(page.getByLabel("Marks for Aarav Sharma")).toBeVisible();
+      await assertControlsInsideViewport(page, vp.width);
       await expect(page).toHaveScreenshot(`assessment-marks-${vp.name}.png`, {
         fullPage: false,
       });
 
       await page.getByRole("tab", { name: "Results" }).click();
       await expect(page.getByText("Aarav Sharma").first()).toBeVisible();
+      await assertControlsInsideViewport(page, vp.width);
       await expect(page).toHaveScreenshot(`assessment-results-${vp.name}.png`, {
+        fullPage: false,
+      });
+    });
+
+    test(`/assessment staff dispute dialog (${vp.name})`, async ({ page }) => {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await setTheme(page, vp.theme);
+      await mockAssessmentVisual(page);
+
+      await page.goto("/assessment");
+      await page.getByRole("tab", { name: "Results" }).click();
+      await page.getByRole("button", { name: "Resolve Dispute" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expect(page).toHaveScreenshot(`assessment-dispute-dialog-${vp.name}.png`, {
         fullPage: false,
       });
     });

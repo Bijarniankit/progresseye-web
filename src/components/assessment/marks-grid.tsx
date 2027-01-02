@@ -296,91 +296,92 @@ export function MarksGrid({
         </section>
       ) : null}
 
-      <div className="overflow-x-auto rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)]">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-muted)] text-left text-xs uppercase text-[var(--color-text-muted)]">
-              <th className="px-3 py-2.5">#</th>
-              <th className="px-3 py-2.5">Student</th>
-              <th className="px-3 py-2.5">Status</th>
-              <th className="px-3 py-2.5 text-right">Marks / {maxMarks}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, idx) => {
-              const draft = drafts[row.studentId];
-              const status = draft?.status ?? row.status;
-              const markVal =
-                draft?.marksObtained ??
-                (row.marksObtained !== null ? String(row.marksObtained) : "");
-              const rowDisabled = !canEdit || row.isLocked || isSaving;
-              return (
-                <tr
-                  key={row.studentId}
-                  className="border-b border-[var(--color-border)] last:border-b-0"
-                >
-                  <td className="px-3 py-2 text-xs text-[var(--color-text-muted)]">{idx + 1}</td>
-                  <td className="px-3 py-2">
-                    <div className="font-medium text-[var(--color-text)]">{row.studentName}</div>
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
-                      <span>{row.admissionNumber}</span>
-                      {row.isLocked ? (
-                        <span className="inline-flex items-center gap-1 rounded bg-[var(--color-surface-muted)] px-1.5 py-0.5 text-[11px]">
-                          <Lock className="size-3" />
-                          {t("lockedBadge")}
-                        </span>
-                      ) : null}
-                      {row.isLocked && row.markId && onRequestModeration ? (
-                        <button
-                          type="button"
-                          onClick={() => onRequestModeration(row)}
-                          className="text-xs font-medium text-[var(--color-status-info)] underline underline-offset-2 hover:opacity-80"
-                        >
-                          {t("requestModeration")}
-                        </button>
-                      ) : null}
-                    </div>
-                  </td>
-                  <td className="px-3 py-2">
-                    <select
-                      aria-label={`Status for ${row.studentName}`}
-                      value={status}
-                      disabled={rowDisabled}
-                      onChange={(e) =>
-                        updateDraft(row, { status: e.target.value as AssessmentMarkStatus })
-                      }
-                      className="min-h-11 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-sm text-[var(--color-text)]"
-                    >
-                      <option value="present">{t("statusPresent")}</option>
-                      <option value="absent">{t("statusAbsent")}</option>
-                      <option value="exempt">{t("statusExempt")}</option>
-                    </select>
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    <Input
-                      ref={(el) => {
-                        inputRefs.current[idx] = el;
-                      }}
-                      type="number"
-                      min={0}
-                      max={maxMarks}
-                      step="0.5"
-                      aria-label={`Marks for ${row.studentName}`}
-                      value={status === "present" ? markVal : ""}
-                      disabled={rowDisabled || status !== "present"}
-                      onChange={(e) => updateDraft(row, { marksObtained: e.target.value })}
-                      onKeyDown={(e) => handleKeyDown(idx, e)}
-                      className={cn(
-                        "ml-auto min-h-11 w-24 text-right tabular-nums",
-                        status !== "present" && "opacity-50",
-                      )}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)]">
+        <div className="hidden border-b border-[var(--color-border)] bg-[var(--color-surface-muted)] px-3 py-2.5 text-xs font-semibold uppercase text-[var(--color-text-muted)] sm:grid sm:grid-cols-[2.5rem_1fr_8.5rem_7rem] sm:items-center sm:gap-3">
+          <span>#</span>
+          <span>Student</span>
+          <span>Status</span>
+          <span className="text-right">Marks / {maxMarks}</span>
+        </div>
+        <div className="divide-y divide-[var(--color-border)]">
+          {rows.map((row, idx) => {
+            const draft = drafts[row.studentId];
+            const status = draft?.status ?? row.status;
+            const markVal =
+              draft?.marksObtained ?? (row.marksObtained !== null ? String(row.marksObtained) : "");
+            const rowDisabled = !canEdit || row.isLocked || isSaving;
+            return (
+              <div
+                key={row.studentId}
+                className="flex flex-col gap-2.5 p-3 sm:grid sm:grid-cols-[2.5rem_1fr_8.5rem_7rem] sm:items-center sm:gap-3"
+              >
+                <div className="hidden text-xs text-[var(--color-text-muted)] sm:block">
+                  {idx + 1}
+                </div>
+                <div className="min-w-0">
+                  <div className="font-medium text-[var(--color-text)]">
+                    <span className="mr-1.5 text-xs text-[var(--color-text-muted)] sm:hidden">
+                      #{idx + 1}
+                    </span>
+                    {row.studentName}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--color-text-muted)]">
+                    <span>{row.admissionNumber}</span>
+                    {row.isLocked ? (
+                      <span className="inline-flex items-center gap-1 rounded bg-[var(--color-surface-muted)] px-1.5 py-0.5 text-[11px]">
+                        <Lock className="size-3" />
+                        {t("lockedBadge")}
+                      </span>
+                    ) : null}
+                    {row.isLocked && row.markId && onRequestModeration ? (
+                      <button
+                        type="button"
+                        onClick={() => onRequestModeration(row)}
+                        className="text-xs font-medium text-[var(--color-status-info)] underline underline-offset-2 hover:opacity-80"
+                      >
+                        {t("requestModeration")}
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:contents">
+                  <select
+                    aria-label={`Status for ${row.studentName}`}
+                    value={status}
+                    disabled={rowDisabled}
+                    onChange={(e) =>
+                      updateDraft(row, { status: e.target.value as AssessmentMarkStatus })
+                    }
+                    className="min-h-11 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-2 py-1 text-sm text-[var(--color-text)]"
+                  >
+                    <option value="present">{t("statusPresent")}</option>
+                    <option value="absent">{t("statusAbsent")}</option>
+                    <option value="exempt">{t("statusExempt")}</option>
+                  </select>
+                  <Input
+                    ref={(el) => {
+                      inputRefs.current[idx] = el;
+                    }}
+                    type="number"
+                    min={0}
+                    max={maxMarks}
+                    step="0.5"
+                    aria-label={`Marks for ${row.studentName}`}
+                    placeholder={`0-${maxMarks}`}
+                    value={status === "present" ? markVal : ""}
+                    disabled={rowDisabled || status !== "present"}
+                    onChange={(e) => updateDraft(row, { marksObtained: e.target.value })}
+                    onKeyDown={(e) => handleKeyDown(idx, e)}
+                    className={cn(
+                      "min-h-11 w-full text-right tabular-nums sm:ml-auto sm:w-24",
+                      status !== "present" && "opacity-50",
+                    )}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {canEdit ? (

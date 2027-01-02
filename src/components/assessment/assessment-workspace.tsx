@@ -425,6 +425,19 @@ export function AssessmentWorkspace() {
   const [modProposedMarks, setModProposedMarks] = React.useState("");
   const [modReason, setModReason] = React.useState("");
 
+  // Resolve dispute dialog state
+  const [disputeTarget, setDisputeTarget] = React.useState<{
+    id: string;
+    reason: string;
+  } | null>(null);
+  const [disputeAction, setDisputeAction] = React.useState<"propose_moderation" | "reject">(
+    "propose_moderation",
+  );
+  const [disputeProposedStatus, setDisputeProposedStatus] =
+    React.useState<AssessmentMarkStatus>("present");
+  const [disputeProposedMarks, setDisputeProposedMarks] = React.useState("");
+  const [disputeResolutionNote, setDisputeResolutionNote] = React.useState("");
+
   const anyMarksLocked = React.useMemo(() => marksRows.some((r) => r.isLocked), [marksRows]);
 
   // Publish & Report Cards state
@@ -991,57 +1004,95 @@ export function AssessmentWorkspace() {
               </div>
 
               {examDetail.subjects && examDetail.subjects.length > 0 ? (
-                <div className="overflow-x-auto rounded border border-[var(--color-border)]">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-muted)] text-left text-xs uppercase text-[var(--color-text-muted)]">
-                        <th className="px-3 py-2">Subject</th>
-                        <th className="px-3 py-2">Section</th>
-                        <th className="px-3 py-2">Date</th>
-                        <th className="px-3 py-2">Time</th>
-                        <th className="px-3 py-2 text-right">Max</th>
-                        {canWriteExams ? <th className="px-3 py-2 text-right">Actions</th> : null}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {examDetail.subjects.map((sub) => (
-                        <tr
-                          key={sub.id}
-                          className="border-b border-[var(--color-border)] last:border-b-0"
-                        >
-                          <td className="px-3 py-2 font-medium">
-                            {sub.subject?.name ?? sub.subjectId}
-                          </td>
-                          <td className="px-3 py-2">{sub.section?.name ?? sub.sectionId}</td>
-                          <td className="px-3 py-2">{sub.examDate.slice(0, 10)}</td>
-                          <td className="px-3 py-2">
-                            {formatMinute(sub.startMinute)} - {formatMinute(sub.endMinute)}
-                          </td>
-                          <td className="px-3 py-2 text-right">{sub.maxMarks}</td>
+                <div className="rounded border border-[var(--color-border)]">
+                  <div className="divide-y divide-[var(--color-border)] sm:hidden">
+                    {examDetail.subjects.map((sub) => (
+                      <div key={sub.id} className="space-y-2 p-3 text-sm">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="font-medium">{sub.subject?.name ?? sub.subjectId}</div>
+                            <div className="text-xs text-[var(--color-text-muted)]">
+                              Section {sub.section?.name ?? sub.sectionId} · Max {sub.maxMarks}
+                            </div>
+                          </div>
                           {canWriteExams ? (
-                            <td className="px-3 py-2 text-right">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                className="min-h-9"
-                                aria-label={`${t("deleteSubject")} ${sub.subject?.name ?? sub.subjectId}`}
-                                onClick={() =>
-                                  setDeleteSubjectTarget({
-                                    id: sub.id,
-                                    label: `${sub.subject?.name ?? sub.subjectId} (${sub.section?.name ?? sub.sectionId})`,
-                                  })
-                                }
-                              >
-                                <Trash2 className="mr-1 size-3.5" />
-                                {t("deleteSubject")}
-                              </Button>
-                            </td>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="min-h-11 shrink-0"
+                              aria-label={`${t("deleteSubject")} ${sub.subject?.name ?? sub.subjectId}`}
+                              onClick={() =>
+                                setDeleteSubjectTarget({
+                                  id: sub.id,
+                                  label: `${sub.subject?.name ?? sub.subjectId} (${sub.section?.name ?? sub.sectionId})`,
+                                })
+                              }
+                            >
+                              <Trash2 className="mr-1 size-3.5" />
+                              {t("deleteSubject")}
+                            </Button>
                           ) : null}
+                        </div>
+                        <div className="text-xs text-[var(--color-text-muted)]">
+                          {sub.examDate.slice(0, 10)} · {formatMinute(sub.startMinute)} -{" "}
+                          {formatMinute(sub.endMinute)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hidden overflow-x-auto sm:block">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-muted)] text-left text-xs uppercase text-[var(--color-text-muted)]">
+                          <th className="px-3 py-2">Subject</th>
+                          <th className="px-3 py-2">Section</th>
+                          <th className="px-3 py-2">Date</th>
+                          <th className="px-3 py-2">Time</th>
+                          <th className="px-3 py-2 text-right">Max</th>
+                          {canWriteExams ? <th className="px-3 py-2 text-right">Actions</th> : null}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {examDetail.subjects.map((sub) => (
+                          <tr
+                            key={sub.id}
+                            className="border-b border-[var(--color-border)] last:border-b-0"
+                          >
+                            <td className="px-3 py-2 font-medium">
+                              {sub.subject?.name ?? sub.subjectId}
+                            </td>
+                            <td className="px-3 py-2">{sub.section?.name ?? sub.sectionId}</td>
+                            <td className="px-3 py-2">{sub.examDate.slice(0, 10)}</td>
+                            <td className="px-3 py-2">
+                              {formatMinute(sub.startMinute)} - {formatMinute(sub.endMinute)}
+                            </td>
+                            <td className="px-3 py-2 text-right">{sub.maxMarks}</td>
+                            {canWriteExams ? (
+                              <td className="px-3 py-2 text-right">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="min-h-9"
+                                  aria-label={`${t("deleteSubject")} ${sub.subject?.name ?? sub.subjectId}`}
+                                  onClick={() =>
+                                    setDeleteSubjectTarget({
+                                      id: sub.id,
+                                      label: `${sub.subject?.name ?? sub.subjectId} (${sub.section?.name ?? sub.sectionId})`,
+                                    })
+                                  }
+                                >
+                                  <Trash2 className="mr-1 size-3.5" />
+                                  {t("deleteSubject")}
+                                </Button>
+                              </td>
+                            ) : null}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               ) : (
                 <p className="text-sm text-[var(--color-text-muted)]">{t("examsEmpty")}</p>
@@ -1654,57 +1705,98 @@ export function AssessmentWorkspace() {
               <p className="mt-1 text-[var(--color-text-muted)]">{t("revisionRequiredBody")}</p>
             </div>
           ) : examResultsData ? (
-            <div className="overflow-x-auto rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)]">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-muted)] text-left text-xs uppercase text-[var(--color-text-muted)]">
-                    <th className="px-3 py-2">Student</th>
-                    <th className="px-3 py-2 text-right">Total</th>
-                    <th className="px-3 py-2 text-right">%</th>
-                    <th className="px-3 py-2">Grade</th>
-                    <th className="px-3 py-2 text-right">Rank</th>
-                    <th className="px-3 py-2 text-right">PDF</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {examResultsData.results
-                    .filter(
-                      (r) => !isFamilyOnly || !selectedChildId || r.studentId === selectedChildId,
-                    )
-                    .map((r) => {
-                      const stu = students.find((s) => s.id === r.studentId);
-                      return (
-                        <tr key={r.studentId} className="border-b last:border-b-0">
-                          <td className="px-3 py-2 font-medium">
+            <div className="rounded-[var(--radius-xl)] border border-[var(--color-border)] bg-[var(--color-surface-card)]">
+              <div className="divide-y divide-[var(--color-border)] sm:hidden">
+                {examResultsData.results
+                  .filter(
+                    (r) => !isFamilyOnly || !selectedChildId || r.studentId === selectedChildId,
+                  )
+                  .map((r) => {
+                    const stu = students.find((s) => s.id === r.studentId);
+                    return (
+                      <div key={r.studentId} className="space-y-2 p-3 text-sm">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium">
                             {stu ? `${stu.firstName} ${stu.lastName}` : r.studentId}
-                          </td>
-                          <td className="px-3 py-2 text-right tabular-nums">
-                            {r.totalObtained} / {r.totalMax}
-                          </td>
-                          <td className="px-3 py-2 text-right tabular-nums">
-                            {r.percentage !== null ? `${r.percentage}%` : "EXEMPT"}
-                          </td>
-                          <td className="px-3 py-2">{r.grade ?? "-"}</td>
-                          <td className="px-3 py-2 text-right tabular-nums">
-                            {r.classRank ?? "-"}
-                          </td>
-                          <td className="px-3 py-2 text-right">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="min-h-11"
-                              onClick={() => void handleDownloadReportCard(r.studentId)}
-                            >
-                              <Download className="mr-1.5 size-4" />
-                              PDF
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="min-h-11 shrink-0"
+                            onClick={() => void handleDownloadReportCard(r.studentId)}
+                          >
+                            <Download className="mr-1.5 size-4" />
+                            PDF
+                          </Button>
+                        </div>
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-[var(--color-text-muted)] tabular-nums">
+                          <span>
+                            Total: {r.totalObtained} / {r.totalMax}
+                          </span>
+                          <span>%: {r.percentage !== null ? `${r.percentage}%` : "EXEMPT"}</span>
+                          <span>Grade: {r.grade ?? "-"}</span>
+                          <span>Rank: {r.classRank ?? "-"}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+              <div className="hidden overflow-x-auto sm:block">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-muted)] text-left text-xs uppercase text-[var(--color-text-muted)]">
+                      <th className="px-3 py-2">Student</th>
+                      <th className="px-3 py-2 text-right">Total</th>
+                      <th className="px-3 py-2 text-right">%</th>
+                      <th className="px-3 py-2">Grade</th>
+                      <th className="px-3 py-2 text-right">Rank</th>
+                      <th className="px-3 py-2 text-right">PDF</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {examResultsData.results
+                      .filter(
+                        (r) => !isFamilyOnly || !selectedChildId || r.studentId === selectedChildId,
+                      )
+                      .map((r) => {
+                        const stu = students.find((s) => s.id === r.studentId);
+                        return (
+                          <tr
+                            key={r.studentId}
+                            className="border-b border-[var(--color-border)] last:border-b-0"
+                          >
+                            <td className="px-3 py-2 font-medium">
+                              {stu ? `${stu.firstName} ${stu.lastName}` : r.studentId}
+                            </td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {r.totalObtained} / {r.totalMax}
+                            </td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {r.percentage !== null ? `${r.percentage}%` : "EXEMPT"}
+                            </td>
+                            <td className="px-3 py-2">{r.grade ?? "-"}</td>
+                            <td className="px-3 py-2 text-right tabular-nums">
+                              {r.classRank ?? "-"}
+                            </td>
+                            <td className="px-3 py-2 text-right">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="min-h-11"
+                                onClick={() => void handleDownloadReportCard(r.studentId)}
+                              >
+                                <Download className="mr-1.5 size-4" />
+                                PDF
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           ) : null}
 
@@ -1799,30 +1891,38 @@ export function AssessmentWorkspace() {
                   id: string;
                   status: string;
                   reason: string;
+                  resolutionNote?: string | null;
                 }>
               ).map((d) => (
                 <div
                   key={d.id}
-                  className="flex flex-wrap items-center justify-between gap-2 border-t pt-2"
+                  className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] pt-2"
                 >
-                  <span>
-                    <strong>{d.status}</strong>: {d.reason}
-                  </span>
+                  <div className="space-y-0.5">
+                    <div>
+                      <strong className="uppercase">{d.status}</strong>: {d.reason}
+                    </div>
+                    {d.resolutionNote ? (
+                      <div className="text-xs text-[var(--color-text-muted)]">
+                        {t("disputeNoteLabel")}: {d.resolutionNote}
+                      </div>
+                    ) : null}
+                  </div>
                   {!isFamilyOnly && d.status === "open" && canManageMarks ? (
                     <Button
                       type="button"
                       size="sm"
                       variant="outline"
                       className="min-h-11"
-                      onClick={async () => {
-                        await assessmentControllerResolveDispute(d.id, {
-                          action: "reject",
-                          resolutionNote: "Reviewed and confirmed.",
-                        });
-                        await disputesQuery.refetch();
+                      onClick={() => {
+                        setDisputeTarget({ id: d.id, reason: d.reason });
+                        setDisputeAction("propose_moderation");
+                        setDisputeProposedStatus("present");
+                        setDisputeProposedMarks("");
+                        setDisputeResolutionNote("");
                       }}
                     >
-                      Reject Dispute
+                      {t("resolveDispute")}
                     </Button>
                   ) : null}
                 </div>
@@ -2057,6 +2157,121 @@ export function AssessmentWorkspace() {
               }}
             >
               {t("submitModeration")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Staff Resolve Dispute Dialog */}
+      <Dialog
+        open={Boolean(disputeTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDisputeTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("resolveDispute")}</DialogTitle>
+            <DialogDescription>{disputeTarget?.reason}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label htmlFor="dispute-action-select">{t("disputeActionLabel")}</Label>
+              <select
+                id="dispute-action-select"
+                value={disputeAction}
+                onChange={(e) =>
+                  setDisputeAction(e.target.value as "propose_moderation" | "reject")
+                }
+                className="mt-1 min-h-11 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
+              >
+                <option value="propose_moderation">{t("disputeAcceptPropose")}</option>
+                <option value="reject">{t("disputeReject")}</option>
+              </select>
+            </div>
+            {disputeAction === "propose_moderation" ? (
+              <>
+                <div>
+                  <Label htmlFor="dispute-status-select">{t("proposedStatusLabel")}</Label>
+                  <select
+                    id="dispute-status-select"
+                    value={disputeProposedStatus}
+                    onChange={(e) =>
+                      setDisputeProposedStatus(e.target.value as AssessmentMarkStatus)
+                    }
+                    className="mt-1 min-h-11 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-text)]"
+                  >
+                    <option value="present">{t("statusPresent")}</option>
+                    <option value="absent">{t("statusAbsent")}</option>
+                    <option value="exempt">{t("statusExempt")}</option>
+                  </select>
+                </div>
+                {disputeProposedStatus === "present" ? (
+                  <div>
+                    <Label htmlFor="dispute-marks-input">{t("proposedMarksLabel")}</Label>
+                    <Input
+                      id="dispute-marks-input"
+                      type="number"
+                      min={0}
+                      max={10000}
+                      className="mt-1 min-h-11"
+                      value={disputeProposedMarks}
+                      onChange={(e) => setDisputeProposedMarks(e.target.value)}
+                    />
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+            <div>
+              <Label htmlFor="dispute-note-input">{t("disputeNoteLabel")}</Label>
+              <Input
+                id="dispute-note-input"
+                className="mt-1 min-h-11"
+                value={disputeResolutionNote}
+                onChange={(e) => setDisputeResolutionNote(e.target.value)}
+                placeholder="Enter resolution note (min 3 characters)"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              onClick={() => setDisputeTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              className="min-h-11"
+              disabled={disputeResolutionNote.trim().length < 3}
+              onClick={async () => {
+                if (!disputeTarget) return;
+                setActionError(null);
+                try {
+                  await assessmentControllerResolveDispute(disputeTarget.id, {
+                    action: disputeAction,
+                    resolutionNote: disputeResolutionNote.trim(),
+                    ...(disputeAction === "propose_moderation"
+                      ? {
+                          proposedStatus: disputeProposedStatus,
+                          proposedMarks:
+                            disputeProposedStatus === "present" && disputeProposedMarks !== ""
+                              ? Number(disputeProposedMarks)
+                              : null,
+                        }
+                      : {}),
+                  });
+                  setDisputeTarget(null);
+                  await Promise.all([disputesQuery.refetch(), moderationsQuery.refetch()]);
+                  setActionNotice("Dispute resolved.");
+                } catch (err) {
+                  setActionError(mapAssessmentError(err, t));
+                }
+              }}
+            >
+              {t("submitResolution")}
             </Button>
           </DialogFooter>
         </DialogContent>

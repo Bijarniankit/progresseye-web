@@ -258,6 +258,20 @@ async function mockAssessmentA11yRoutes(page: Page) {
         ]),
       });
     }
+    if (url.includes("/assessment/disputes")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([
+          {
+            id: "disp-1",
+            status: "open",
+            reason: "Please recheck Q4 total",
+            resolutionNote: null,
+          },
+        ]),
+      });
+    }
     return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
   });
 }
@@ -306,10 +320,16 @@ test.describe("Phase 17 Assessment Accessibility (axe)", () => {
       ).toBeVisible();
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
-      // 6. Results tab
+      // 6. Results tab + Resolve Dispute dialog
       await page.getByRole("tab", { name: "Results" }).click();
       await expect(page.getByText("Aarav Sharma").first()).toBeVisible();
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+      await page.getByRole("button", { name: "Resolve Dispute" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      await page.getByRole("button", { name: "Cancel" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
     });
   }
 });
